@@ -3,15 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  Alerta,
-  EstadoCarga,
-  IconoBombilla,
-  IconoCarpeta,
-  IconoDado,
-  IconoDocumento,
-  IconoUrna,
-} from '@/components/ui';
+import { Alerta, EstadoCarga, IconoCarpeta, IconoDado, IconoLibro, IconoPaquete } from '@/components/ui';
 import { SiteNav } from '@/components/site-nav';
 import { api, ApiError } from '@/lib/api';
 
@@ -54,20 +46,19 @@ export default function AdminPage() {
 
         {estado === 'ok' && esAdmin ? (
           <div className="tarjeta" style={{ padding: '1.2rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-            <Link className="boton boton--fantasma" href="/admin/categorias">
-              <IconoCarpeta size={18} /> Categorías del catálogo
-            </Link>
+            {/* CU-30 (v2) · Gestión de catálogo. Categorías, recursos, encuestas y propuestas pasan a Fase 2:
+                se ocultan del panel (decisión del 2026-12-02); su código se retira al final de v2. */}
             <Link className="boton boton--fantasma" href="/admin/productos">
-              <IconoDado size={18} /> Productos
+              <IconoDado size={18} /> Juegos físicos
             </Link>
-            <Link className="boton boton--fantasma" href="/admin/recursos">
-              <IconoDocumento size={18} /> Recursos
+            <Link className="boton boton--fantasma" href="/admin/editoriales">
+              <IconoLibro size={18} /> Editoriales
             </Link>
-            <Link className="boton boton--fantasma" href="/admin/encuestas">
-              <IconoUrna size={18} /> Encuestas
+            <Link className="boton boton--fantasma" href="/admin/taxonomia">
+              <IconoCarpeta size={18} /> Taxonomía pedagógica
             </Link>
-            <Link className="boton boton--fantasma" href="/admin/propuestas">
-              <IconoBombilla size={18} /> Propuestas de juegos
+            <Link className="boton boton--fantasma" href="/admin/paquetes">
+              <IconoPaquete size={18} /> Paquetes base de ludoteca
             </Link>
           </div>
         ) : null}

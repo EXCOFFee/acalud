@@ -778,50 +778,122 @@ export interface CategoriaAdmin {
   nombre: string;
 }
 
-// CU-19/CU-22 (F2, admin): ABM de productos, incluye los 2 campos de descuento mayorista en el
-// mismo formulario (no hay un recurso de "tramos" separado, a diferencia del ecommerce personal).
+// CU-30 (v2, admin): ABM de juegos físicos. Sin stock editable (RN-30.2), sin URL de compra
+// externa (RN-07), sin categoría ni demo (Fase 2).
 export interface ProductoAdminResumen {
   id: string;
+  sku: string | null;
   titulo: string;
+  editorial_nombre: string | null;
   precio: number;
+  /** Solo lectura (RN-30.2). */
   stock: number;
   activo: boolean;
-  tiene_demo: boolean;
   umbral_mayorista: number | null;
   descuento_mayorista_porcentaje: number | null;
-  // CU-22 A11: advertencia no bloqueante antes de guardar cambios de descuento mayorista.
-  tiene_ordenes: boolean;
-}
-
-export interface ProductoAdminDetalle {
-  id: string;
-  titulo: string;
-  descripcion: string;
-  precio: number;
-  stock: number;
-  marca_propia: boolean;
-  url_externa: string | null;
-  categoria_id: string | null;
-  umbral_mayorista: number | null;
-  descuento_mayorista_porcentaje: number | null;
-  imagen_url: string | null;
-  activo: boolean;
-  creado_en: string;
-  actualizado_en: string;
 }
 
 export interface ProductoAdminInput {
+  editorial_id: string;
+  sku: string;
   titulo: string;
   descripcion: string;
+  imagen_url: string | null;
+  resumen_pedagogico: string;
+  notas_continuidad: string | null;
+  tutorial_url: string | null;
+  niveles: string[];
+  materias: string[];
+  habilidades: string[];
+  edad_minima: number;
+  edad_maxima: number | null;
+  jugadores_min: number;
+  jugadores_max: number;
+  duracion_minutos: number;
+  peso_gramos: number;
+  largo_cm: number | null;
+  ancho_cm: number | null;
+  alto_cm: number | null;
   precio: number;
-  stock: number;
-  marca_propia: boolean;
-  url_externa: string | null;
-  categoria_id: string | null;
   umbral_mayorista: number | null;
   descuento_mayorista_porcentaje: number | null;
-  imagen_url: string | null;
+  activo: boolean;
 }
+
+/** Los juegos v1 pueden traer en null lo que v2 vuelve obligatorio: el formulario lo pide al editar. */
+export type ProductoAdminDetalle = {
+  [K in keyof ProductoAdminInput]: ProductoAdminInput[K] extends string ? string | null
+    : ProductoAdminInput[K] extends number ? number | null
+    : ProductoAdminInput[K];
+} & { id: string; editorial_nombre: string | null; stock: number; creado_en: string; actualizado_en: string };
+
+// CU-30 A2: editoriales.
+export interface EditorialAdmin {
+  id: string;
+  nombre: string;
+  slug: string;
+  descripcion: string | null;
+  logo_url: string | null;
+  email_contacto: string | null;
+  margen_mayorista_pct: number | null;
+  marca_propia: boolean;
+  activa: boolean;
+  productos_activos: number;
+}
+export interface EditorialAdminInput {
+  nombre: string;
+  slug: string;
+  descripcion: string;
+  logo_url: string | null;
+  email_contacto: string | null;
+  margen_mayorista_pct: number | null;
+  marca_propia: boolean;
+  activa: boolean;
+  confirmar_con_productos_activos?: boolean;
+}
+
+// CU-30 A3: taxonomía pedagógica.
+export interface NivelTaxonomia {
+  id: string;
+  nombre: string;
+  habilitado_b2b: boolean;
+  orden: number;
+}
+export interface TerminoTaxonomia {
+  id: string;
+  nombre: string;
+  descripcion?: string | null;
+  juegos_que_la_usan: number;
+  perfiles_que_la_usan: number;
+}
+export type TipoTaxonomia = 'materias' | 'habilidades';
+
+// CU-30 A4: paquetes base B2B.
+export interface PaqueteBase {
+  id: string;
+  nombre: string;
+  descripcion: string;
+  nivel_id: string;
+  nivel_nombre: string;
+  precio_mensual: number;
+  precio_anual: number;
+  jornadas_incluidas: number;
+  activo: boolean;
+  items: { producto_id: string; producto_nombre: string; cantidad: number }[];
+}
+export interface PaqueteBaseInput {
+  nombre: string;
+  descripcion: string;
+  nivel_id: string;
+  precio_mensual: number;
+  precio_anual: number;
+  jornadas_incluidas: number;
+  activo: boolean;
+  items: { producto_id: string; cantidad: number }[];
+}
+
+/** Problemas que la UI del Backoffice distingue por `type`. */
+export const PROBLEMA_EDITORIAL_CON_PRODUCTOS = 'urn:acalud:problema:editorial-con-productos';
 
 export interface PaginaProductosAdmin {
   datos: ProductoAdminResumen[];
@@ -1246,9 +1318,19 @@ export const api = {
     pedir<CategoriaAdmin>('PUT', `/admin/categories/${id}`, { nombre }),
   eliminarCategoriaAdmin: (id: string) => pedir<void>('DELETE', `/admin/categories/${id}`),
   // CU-19/CU-22 (admin): ABM de productos.
-  listarProductosAdmin: (params?: { q?: string | undefined; pagina?: number | undefined; tamanio?: number | undefined }) => {
+  listarProductosAdmin: (params?: {
+    q?: string | undefined;
+    editorial_id?: string | undefined;
+    nivel_id?: string | undefined;
+    estado?: 'activo' | 'inactivo' | undefined;
+    pagina?: number | undefined;
+    tamanio?: number | undefined;
+  }) => {
     const qs = new URLSearchParams();
     if (params?.q) qs.set('q', params.q);
+    if (params?.editorial_id) qs.set('editorial_id', params.editorial_id);
+    if (params?.nivel_id) qs.set('nivel_id', params.nivel_id);
+    if (params?.estado) qs.set('estado', params.estado);
     if (params?.pagina) qs.set('pagina', String(params.pagina));
     if (params?.tamanio) qs.set('tamanio', String(params.tamanio));
     const cola = qs.toString() ? `?${qs.toString()}` : '';
@@ -1267,6 +1349,24 @@ export const api = {
   desactivarProductoAdmin: (id: string) => pedir<ProductoAdminDetalle>('DELETE', `/admin/products/${id}`),
   // F2: inverso de la baja lógica.
   reactivarProductoAdmin: (id: string) => pedir<ProductoAdminDetalle>('POST', `/admin/products/${id}/reactivar`),
+  // CU-30 A2 · editoriales.
+  listarEditorialesAdmin: (q?: string) =>
+    pedir<{ editoriales: EditorialAdmin[] }>('GET', `/admin/editoriales${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+  crearEditorialAdmin: (d: EditorialAdminInput) => pedir<{ editorial: EditorialAdmin }>('POST', '/admin/editoriales', d),
+  actualizarEditorialAdmin: (id: string, d: EditorialAdminInput) =>
+    pedir<{ editorial: EditorialAdmin }>('PUT', `/admin/editoriales/${id}`, d),
+  // CU-30 A3 · taxonomía pedagógica.
+  verTaxonomiaAdmin: () =>
+    pedir<{ niveles: NivelTaxonomia[]; materias: TerminoTaxonomia[]; habilidades: TerminoTaxonomia[] }>('GET', '/admin/taxonomia'),
+  crearTerminoTaxonomia: (tipo: TipoTaxonomia, d: { nombre: string; descripcion?: string | null }) =>
+    pedir<{ termino: TerminoTaxonomia }>('POST', `/admin/taxonomia/${tipo}`, d),
+  editarTerminoTaxonomia: (tipo: TipoTaxonomia, id: string, d: { nombre: string; descripcion?: string | null }) =>
+    pedir<{ termino: TerminoTaxonomia }>('PUT', `/admin/taxonomia/${tipo}/${id}`, d),
+  eliminarTerminoTaxonomia: (tipo: TipoTaxonomia, id: string) => pedir<void>('DELETE', `/admin/taxonomia/${tipo}/${id}`),
+  // CU-30 A4 · paquetes base B2B.
+  listarPaquetesAdmin: () => pedir<{ paquetes: PaqueteBase[] }>('GET', '/admin/paquetes'),
+  crearPaqueteAdmin: (d: PaqueteBaseInput) => pedir<{ paquete: PaqueteBase }>('POST', '/admin/paquetes', d),
+  actualizarPaqueteAdmin: (id: string, d: PaqueteBaseInput) => pedir<{ paquete: PaqueteBase }>('PUT', `/admin/paquetes/${id}`, d),
   // CU-19 A8 (admin): demo por producto — GET para precargar el form, PUT hace upsert.
   verDemoAdmin: (productoId: string) => pedir<DemoAdminDetalle>('GET', `/admin/products/${productoId}/demo`),
   asignarDemoAdmin: (productoId: string, d: DemoAdminInput) =>

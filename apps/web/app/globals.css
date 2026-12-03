@@ -1333,3 +1333,22 @@ a {
     max-width: none;
   }
 }
+
+/* ---------- Formularios largos en diálogos (Backoffice) ---------- */
+.dialogo__seccion {
+  font-size: 1rem;
+  margin: 1.4rem 0 0.6rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--borde);
+}
+.dialogo__seccion:first-of-type {
+  margin-top: 0.4rem;
+  padding-top: 0;
+  border-top: 0;
+}
+/* Campos cortos (números) en grilla que se adapta al ancho disponible; una columna en celular. */
+.grilla-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0 0.9rem;
+}
