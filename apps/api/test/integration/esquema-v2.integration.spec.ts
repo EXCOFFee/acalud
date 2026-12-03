@@ -101,6 +101,10 @@ const TABLAS_V2: string[] = [
   'ludoteca_package_items',
   'supplier_purchases',
   'supplier_purchase_items',
+  'b2b_quotes',
+  'b2b_quote_items',
+  'subscriptions',
+  'subscription_payments',
 ];
 
 const FK_VIOLADA = '23503';
@@ -350,6 +354,115 @@ describe('0026 · compras mayoristas e inventario segregado (CU-31, RN-10)', () 
       expect(
         await codigoDeError(`UPDATE supplier_purchase_items SET line_cost = 1 WHERE supplier_purchase_id = $1`, [compra]),
       ).toBe('428C9');
+    });
+  });
+});
+
+// ── 0027 ─────────────────────────────────────────────────────────────────────
+describe('0027 · cotizaciones, suscripciones y pagos B2B (CU-17, 18, 33, 34, 37)', () => {
+  const CHECK = '23514';
+
+  /** Escuela + encargado (miembro) + cotización; devuelve los ids. */
+  async function escenarioB2B(): Promise<{ institucion: string; miembro: string; cotizacion: string }> {
+    const cuit = `30-${Math.floor(10_000_000 + Math.random() * 89_999_999)}-9`;
+    const institucion = primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO institutions (legal_name, tax_id, email) VALUES ('Escuela B2B', $1, $2) RETURNING id`,
+        [cuit, `${cuit}@escuela.edu.ar`],
+      ),
+    ).id;
+    const miembro = primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO institutional_teachers (institution_id, invited_email, status, is_admin)
+         VALUES ($1, 'encargado@escuela.edu.ar', 'active', true) RETURNING id`,
+        [institucion],
+      ),
+    ).id;
+    const cotizacion = primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO b2b_quotes (institution_id, requested_by_member_id, billing_cycle)
+         VALUES ($1, $2, 'monthly') RETURNING id`,
+        [institucion, miembro],
+      ),
+    ).id;
+    return { institucion, miembro, cotizacion };
+  }
+
+  async function crearSuscripcion(): Promise<string> {
+    const e = await escenarioB2B();
+    return primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO subscriptions (institution_id, quote_id, billing_cycle, agreed_price)
+         VALUES ($1, $2, 'monthly', 50000) RETURNING id`,
+        [e.institucion, e.cotizacion],
+      ),
+    ).id;
+  }
+
+  it('CU-33 RN-33.1: no se emite (sent) una cotización sin precio ni vigencia', async () => {
+    await enTransaccion(async () => {
+      const { cotizacion } = await escenarioB2B();
+      expect(await codigoDeError(`UPDATE b2b_quotes SET status = 'sent' WHERE id = $1`, [cotizacion])).toBe(CHECK);
+      expect(
+        await codigoDeError(
+          `UPDATE b2b_quotes SET status = 'sent', custom_price = 50000, valid_until = CURRENT_DATE + 30 WHERE id = $1`,
+          [cotizacion],
+        ),
+      ).toBeUndefined();
+    });
+  });
+
+  it('CU-17 RN-17.2: un juego no se repite dentro de una cotización', async () => {
+    await enTransaccion(async () => {
+      const { cotizacion } = await escenarioB2B();
+      const juego = await crearJuego();
+      const item = `INSERT INTO b2b_quote_items (quote_id, product_id, quantity) VALUES ($1, $2, 2)`;
+      await db.query(item, [cotizacion, juego]);
+      expect(await codigoDeError(item, [cotizacion, juego])).toBe(UNIQUE_VIOLADO);
+    });
+  });
+
+  it('RN-18.2: una cotización origina una sola suscripción; V3: existe el estado cancelled', async () => {
+    await enTransaccion(async () => {
+      const e = await escenarioB2B();
+      const sus = `INSERT INTO subscriptions (institution_id, quote_id, billing_cycle, agreed_price)
+                   VALUES ($1, $2, 'annual', 1) RETURNING id`;
+      const id = primeraFila(await db.query<{ id: string }>(sus, [e.institucion, e.cotizacion])).id;
+      expect(await codigoDeError(sus, [e.institucion, e.cotizacion])).toBe(UNIQUE_VIOLADO);
+      expect(await codigoDeError(`UPDATE subscriptions SET status = 'cancelled' WHERE id = $1`, [id])).toBeUndefined();
+      expect(await codigoDeError(`UPDATE subscriptions SET status = 'suspendida' WHERE id = $1`, [id])).toBe(CHECK);
+    });
+  });
+
+  it('RN-37.2: un solo comprobante vigente por período; uno rechazado no bloquea el reemplazo', async () => {
+    await enTransaccion(async () => {
+      const sus = await crearSuscripcion();
+      const pago = (estado: string, motivo: string | null): Promise<string | undefined> =>
+        codigoDeError(
+          `INSERT INTO subscription_payments
+             (subscription_id, period_start, period_end, amount, payment_method, status, rejection_reason)
+           VALUES ($1, '2027-03-01', '2027-03-31', 50000, 'transfer', $2, $3)`,
+          [sus, estado, motivo],
+        );
+      expect(await pago('rejected', 'El comprobante es ilegible')).toBeUndefined();
+      expect(await pago('pending_review', null)).toBeUndefined();
+      expect(await pago('pending_review', null)).toBe(UNIQUE_VIOLADO);
+    });
+  });
+
+  it('N2: rechazado exige motivo y solo un rechazado puede tenerlo', async () => {
+    await enTransaccion(async () => {
+      const sus = await crearSuscripcion();
+      const pago = (estado: string, motivo: string | null): Promise<string | undefined> =>
+        codigoDeError(
+          `INSERT INTO subscription_payments
+             (subscription_id, period_start, period_end, amount, payment_method, status, rejection_reason)
+           VALUES ($1, '2027-04-01', '2027-04-30', 50000, 'purchase_order', $2, $3)`,
+          [sus, estado, motivo],
+        );
+      expect(await pago('rejected', null)).toBe(CHECK);
+      expect(await pago('rejected', '   ')).toBe(CHECK);
+      expect(await pago('approved', 'no corresponde')).toBe(CHECK);
     });
   });
 });
