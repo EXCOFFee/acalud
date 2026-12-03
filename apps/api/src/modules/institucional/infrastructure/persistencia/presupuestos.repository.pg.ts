@@ -226,4 +226,38 @@ export class PresupuestosRepositoryPg implements PresupuestosRepository {
     );
     return r.rows[0]?.user_id ?? null;
   }
+
+  async rechazar(cotizacionId: string, motivo: string): Promise<void> {
+    await this.client.query(
+      `UPDATE b2b_quotes SET status = 'rejected', admin_notes = $2, updated_at = now() WHERE id = $1`,
+      [cotizacionId, motivo],
+    );
+  }
+
+  async duplicar(cotizacionId: string): Promise<{ id: string; numero: number }> {
+    // Precio, vigencia, notas y PDF NO se copian: la nueva arranca como solicitud a re-cotizar.
+    const r = await this.client.query<{ id: string; quote_number: string }>(
+      `INSERT INTO b2b_quotes (institution_id, requested_by_member_id, base_package_id, billing_cycle, custom_workshops_qty, status)
+       SELECT institution_id, requested_by_member_id, base_package_id, billing_cycle, custom_workshops_qty, 'requested'
+         FROM b2b_quotes WHERE id = $1
+       RETURNING id, quote_number`,
+      [cotizacionId],
+    );
+    const { id, quote_number } = r.rows[0]!;
+    await this.client.query(
+      `INSERT INTO b2b_quote_items (quote_id, product_id, quantity)
+       SELECT $2, product_id, quantity FROM b2b_quote_items WHERE quote_id = $1`,
+      [cotizacionId, id],
+    );
+    return { id, numero: Number(quote_number) };
+  }
+
+  async pdf(cotizacionId: string): Promise<{ institucionId: string; ruta: string | null; numero: number } | null> {
+    const r = await this.client.query<{ institution_id: string; pdf_url: string | null; quote_number: string }>(
+      `SELECT institution_id, pdf_url, quote_number FROM b2b_quotes WHERE id = $1`,
+      [cotizacionId],
+    );
+    const f = r.rows[0];
+    return f ? { institucionId: f.institution_id, ruta: f.pdf_url, numero: Number(f.quote_number) } : null;
+  }
 }

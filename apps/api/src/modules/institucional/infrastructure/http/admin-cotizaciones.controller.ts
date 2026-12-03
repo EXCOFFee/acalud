@@ -19,8 +19,11 @@ import { AuthGuard } from '../../../../platform/auth/auth.guard';
 import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
 import {
+  DescargarPresupuestoAdmin,
+  DuplicarCotizacion,
   EmitirPresupuesto,
   PrevisualizarPresupuesto,
+  RechazarSolicitudCotizacion,
   VerBandejaCotizaciones,
   VerCotizacionAdmin,
 } from '../../application/presupuestos';
@@ -30,6 +33,9 @@ import {
   FlotaInsuficiente,
   JuegosNoDisponibles,
   PdfNoGenerado,
+  PresupuestoSinPdf,
+  SoloSolicitadasSeRechazan,
+  SoloVencidasSeDuplican,
   VigenciaInvalida,
 } from '../../domain/errores';
 import type { CondicionesPresupuesto } from '../../domain/ports/presupuestos.repository';
@@ -85,8 +91,19 @@ const condiciones = (b: PresupuestoBody): CondicionesPresupuesto => ({
   items: b.items.map((i) => ({ productoId: i.producto_id, cantidad: i.cantidad })),
 });
 
+/** A4: motivo obligatorio. */
+const rechazoSchema = z.object({
+  motivo: z.string({ message: 'Ingresá el motivo del rechazo.' }).trim().min(1, 'Ingresá el motivo del rechazo.').max(2000),
+});
+type RechazoBody = z.infer<typeof rechazoSchema>;
+
 function mapearError(error: unknown): never {
-  if (error instanceof CotizacionNoEncontrada) throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
+  if (error instanceof CotizacionNoEncontrada || error instanceof PresupuestoSinPdf) {
+    throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
+  }
+  if (error instanceof SoloSolicitadasSeRechazan || error instanceof SoloVencidasSeDuplican) {
+    throw new HttpException({ title: 'Conflicto', detail: error.message }, 409);
+  }
   if (error instanceof CotizacionNoEditable) {
     throw new HttpException({ type: PROBLEMA_COTIZACION_NO_EDITABLE, title: 'Cotización cerrada', detail: error.message }, 409); // A5
   }
@@ -109,6 +126,9 @@ export class AdminCotizacionesController {
     private readonly verCotizacion: VerCotizacionAdmin,
     private readonly previsualizar: PrevisualizarPresupuesto,
     private readonly emitir: EmitirPresupuesto,
+    private readonly rechazar: RechazarSolicitudCotizacion,
+    private readonly duplicar: DuplicarCotizacion,
+    private readonly descargar: DescargarPresupuestoAdmin,
   ) {}
 
   @Get()
@@ -217,6 +237,45 @@ export class AdminCotizacionesController {
         confirmarFlotaInsuficiente: body.confirmar_flota_insuficiente,
       });
       return { numero: r.numero, institucion: r.institucion, valida_hasta: r.validaHasta, revision: r.revision };
+    } catch (e) {
+      mapearError(e);
+    }
+  }
+
+  /** A4: rechazar o desestimar una solicitud (requested → rejected). */
+  @Post(':id/rechazo')
+  @HttpCode(200)
+  async rechazarSolicitud(
+    @Req() req: RequestAutenticada,
+    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string,
+    @Body(new ZodValidationPipe(rechazoSchema)) body: RechazoBody,
+  ) {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    try {
+      return await this.rechazar.ejecutar({ cotizacionId: id, adminId: req.autenticado.id, motivo: body.motivo });
+    } catch (e) {
+      mapearError(e);
+    }
+  }
+
+  /** A5: "Duplicar como nueva cotización" (solo vencidas). */
+  @Post(':id/duplicado')
+  async duplicarVencida(@Req() req: RequestAutenticada, @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string) {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    try {
+      const r = await this.duplicar.ejecutar({ cotizacionId: id, adminId: req.autenticado.id });
+      return { cotizacion_id: r.cotizacionId, numero: r.numero };
+    } catch (e) {
+      mapearError(e);
+    }
+  }
+
+  /** Paso 12 / RNF-02: enlace firmado y de vida corta al PDF emitido. */
+  @Get(':id/pdf')
+  async pdf(@Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string) {
+    try {
+      const r = await this.descargar.ejecutar(id);
+      return { url: r.url, numero: r.numero, expira_en_segundos: r.expiraEnSegundos };
     } catch (e) {
       mapearError(e);
     }

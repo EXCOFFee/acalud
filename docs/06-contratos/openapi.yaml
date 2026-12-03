@@ -1386,6 +1386,30 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '422': { $ref: '#/components/responses/Problem422' }
 
+  /instituciones/{institucion_id}/cotizaciones/{cotizacion_id}/pdf:
+    get:
+      tags: [institucional]
+      summary: El Encargado descarga el PDF del presupuesto de su escuela (CU-33 v2, RNF-02)
+      description: Solo encargados activos de la institución destinataria. Docente → 403; ajeno o cotización de otra escuela → 404.
+      operationId: descargarPresupuestoEncargado
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: cotizacion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Enlace firmado de vida corta al bucket privado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnlacePresupuestoPdf' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
   /instituciones/{institucion_id}/inventario:
     get:
       tags: [institucional]
@@ -3032,6 +3056,94 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /admin/cotizaciones/{cotizacion_id}/rechazo:
+    post:
+      tags: [admin-cotizaciones]
+      summary: Rechazar una solicitud no viable (CU-33 v2, A4)
+      description: requested → rejected con motivo obligatorio (queda en admin_notes). Audita b2b_quote_rejected_by_admin y avisa al Encargado.
+      operationId: rechazarSolicitudCotizacion
+      parameters:
+        - name: cotizacion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              properties:
+                motivo: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '200':
+          description: Solicitud rechazada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [numero]
+                properties:
+                  numero: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: La cotización no está en estado requested
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /admin/cotizaciones/{cotizacion_id}/duplicado:
+    post:
+      tags: [admin-cotizaciones]
+      summary: Duplicar una cotización vencida como nueva solicitud (CU-33 v2, A5)
+      description: Copia escuela, encargado, paquete, ciclo, jornadas e ítems; sin precio, vigencia ni PDF. La vencida no cambia.
+      operationId: duplicarCotizacion
+      parameters:
+        - name: cotizacion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Nueva solicitud (requested)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cotizacion_id, numero]
+                properties:
+                  cotizacion_id: { type: string, format: uuid }
+                  numero: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Solo se duplican cotizaciones vencidas
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /admin/cotizaciones/{cotizacion_id}/pdf:
+    get:
+      tags: [admin-cotizaciones]
+      summary: Enlace de descarga del PDF emitido (CU-33 v2, paso 12, RNF-02)
+      operationId: descargarPresupuestoAdmin
+      parameters:
+        - name: cotizacion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Enlace firmado de vida corta al bucket privado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EnlacePresupuestoPdf' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
   /admin/categories:
     get:
       tags: [admin-catalogo]
@@ -3998,6 +4110,13 @@ components:
               producto_id: { type: string, format: uuid }
               cantidad: { type: integer, minimum: 1 }
         confirmar_flota_insuficiente: { type: boolean, default: false, description: 'A2' }
+    EnlacePresupuestoPdf:
+      type: object
+      required: [url, numero, expira_en_segundos]
+      properties:
+        url: { type: string, format: uri }
+        numero: { type: integer }
+        expira_en_segundos: { type: integer }
     PaqueteBase:
       type: object
       required: [id, nombre, descripcion, nivel_id, nivel_nombre, precio_mensual, precio_anual, jornadas_incluidas, activo, items]

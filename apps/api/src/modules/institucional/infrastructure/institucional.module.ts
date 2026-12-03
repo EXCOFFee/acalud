@@ -26,8 +26,12 @@ import { InvitacionesController } from './http/invitaciones.controller';
 import { CotizacionesController } from './http/cotizaciones.controller';
 import { SolicitarCotizacion, VerOpcionesCotizacion } from '../application/cotizaciones';
 import {
+  DescargarPresupuestoAdmin,
+  DescargarPresupuestoEncargado,
+  DuplicarCotizacion,
   EmitirPresupuesto,
   PrevisualizarPresupuesto,
+  RechazarSolicitudCotizacion,
   VerBandejaCotizaciones,
   VerCotizacionAdmin,
 } from '../application/presupuestos';
@@ -96,6 +100,28 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider, emisor: DatosEmisorAcalud): EmitirPresupuesto =>
         new EmitirPresupuesto(uow, storage, emisor),
       inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER, EMISOR_ACALUD],
+    },
+    {
+      provide: RechazarSolicitudCotizacion,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): RechazarSolicitudCotizacion => new RechazarSolicitudCotizacion(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: DuplicarCotizacion,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): DuplicarCotizacion => new DuplicarCotizacion(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: DescargarPresupuestoAdmin,
+      useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): DescargarPresupuestoAdmin =>
+        new DescargarPresupuestoAdmin(uow, storage),
+      inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
+    },
+    {
+      provide: DescargarPresupuestoEncargado,
+      useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): DescargarPresupuestoEncargado =>
+        new DescargarPresupuestoEncargado(uow, storage),
+      inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
     },
     {
       provide: VerBandejaCotizaciones,

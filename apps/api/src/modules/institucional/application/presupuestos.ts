@@ -5,6 +5,11 @@ import {
   FlotaInsuficiente,
   JuegosNoDisponibles,
   PdfNoGenerado,
+  PlantelNoVisible,
+  PresupuestoSinPdf,
+  SoloEncargadoDescargaPresupuesto,
+  SoloSolicitadasSeRechazan,
+  SoloVencidasSeDuplican,
   VigenciaInvalida,
 } from '../domain/errores';
 import type { ReposInstitucional, UnidadDeTrabajoInstitucional } from '../domain/ports/institucion.repository';
@@ -16,6 +21,10 @@ import type {
   FilaBandeja,
 } from '../domain/ports/presupuestos.repository';
 import { type DatosEmisorAcalud, fechaAr, generarPdfPresupuesto } from './generar-pdf-presupuesto';
+import { autorizarEncargado } from './plantel';
+
+/** RNF-02: vida corta del enlace firmado de descarga (segundos). */
+const VIGENCIA_ENLACE_PDF = 300;
 
 /** Bucket PRIVADO de Supabase Storage (RNF-02): `pdf_url` guarda la ruta, nunca una URL pública. */
 export const BUCKET_PRESUPUESTOS = 'presupuestos';
@@ -226,5 +235,121 @@ export class EmitirPresupuesto {
       if (subido !== null) await this.storage.eliminarArchivo(BUCKET_PRESUPUESTOS, subido).catch(() => undefined);
       throw e;
     }
+  }
+}
+
+/**
+ * CU-33 A4 · El Administrador rechaza una solicitud no viable (requested → rejected) con un
+ * motivo obligatorio, que queda en admin_notes. Audita y avisa cordialmente al Encargado.
+ */
+export class RechazarSolicitudCotizacion {
+  constructor(private readonly uow: UnidadDeTrabajoInstitucional) {}
+
+  async ejecutar(input: { cotizacionId: string; adminId: string; motivo: string }): Promise<{ numero: number }> {
+    return this.uow.transaccion(async (repos) => {
+      const fila = await repos.presupuestos.bloquear(input.cotizacionId);
+      if (fila === null) throw new CotizacionNoEncontrada();
+      if (fila.estado !== 'requested') throw new SoloSolicitadasSeRechazan();
+      const d = (await repos.presupuestos.detalle(input.cotizacionId))!;
+      await repos.presupuestos.rechazar(input.cotizacionId, input.motivo);
+      await repos.auditoria.registrar({
+        tipo: 'b2b_quote_rejected_by_admin',
+        modulo: 'backoffice',
+        sujetoTipo: 'b2b_quotes',
+        sujetoId: input.cotizacionId,
+        actorId: input.adminId,
+        datos: { numero: d.numero, motivo: input.motivo },
+      });
+      const usuario = await repos.presupuestos.usuarioEncargado(input.cotizacionId);
+      if (usuario !== null) {
+        await repos.notificaciones.crear({
+          destinatarioId: usuario,
+          tipo: 'cotizacion_rechazada',
+          titulo: `Solicitud de cotización #${d.numero}`,
+          mensaje: `No podemos avanzar con la solicitud de ${d.institucion.razonSocial}. Motivo: ${input.motivo}`,
+          entidadTipo: 'b2b_quotes',
+          entidadId: input.cotizacionId,
+        });
+      }
+      if (d.encargado.email) {
+        await repos.outbox.encolar({
+          tipo: 'cotizacion_rechazada',
+          destinatario: d.encargado.email,
+          payload: { numero: d.numero, institucion: d.institucion.razonSocial, motivo: input.motivo },
+        });
+      }
+      return { numero: d.numero };
+    });
+  }
+}
+
+/**
+ * CU-33 A5 · "Duplicar como nueva cotización" sobre un presupuesto vencido: nueva solicitud
+ * 'requested' con la misma composición, para volver a cotizarla en el editor. La vencida no cambia.
+ */
+export class DuplicarCotizacion {
+  constructor(private readonly uow: UnidadDeTrabajoInstitucional) {}
+
+  async ejecutar(input: { cotizacionId: string; adminId: string }): Promise<{ cotizacionId: string; numero: number }> {
+    return this.uow.transaccion(async (repos) => {
+      const fila = await repos.presupuestos.bloquear(input.cotizacionId);
+      if (fila === null) throw new CotizacionNoEncontrada();
+      if (fila.estado !== 'expired') throw new SoloVencidasSeDuplican();
+      const nueva = await repos.presupuestos.duplicar(input.cotizacionId);
+      await repos.auditoria.registrar({
+        tipo: 'b2b_quote_duplicated',
+        modulo: 'backoffice',
+        sujetoTipo: 'b2b_quotes',
+        sujetoId: nueva.id,
+        actorId: input.adminId,
+        datos: { numero: nueva.numero, duplicada_de: input.cotizacionId },
+      });
+      return { cotizacionId: nueva.id, numero: nueva.numero };
+    });
+  }
+}
+
+/** RNF-02 · Enlace firmado y de vida corta al PDF del bucket privado. */
+async function enlacePdf(
+  storage: StorageProvider,
+  pdf: { ruta: string | null; numero: number },
+): Promise<{ url: string; numero: number; expiraEnSegundos: number }> {
+  if (pdf.ruta === null) throw new PresupuestoSinPdf();
+  const url = await storage.generarUrlFirmada(BUCKET_PRESUPUESTOS, pdf.ruta, VIGENCIA_ENLACE_PDF);
+  return { url, numero: pdf.numero, expiraEnSegundos: VIGENCIA_ENLACE_PDF };
+}
+
+/** CU-33 paso 12 / RNF-02 · Descarga del PDF desde el Backoffice (el guard exige admin). */
+export class DescargarPresupuestoAdmin {
+  constructor(
+    private readonly uow: UnidadDeTrabajoInstitucional,
+    private readonly storage: StorageProvider,
+  ) {}
+
+  async ejecutar(cotizacionId: string): Promise<{ url: string; numero: number; expiraEnSegundos: number }> {
+    const pdf = await this.uow.transaccion((repos) => repos.presupuestos.pdf(cotizacionId));
+    if (pdf === null) throw new CotizacionNoEncontrada();
+    return enlacePdf(this.storage, pdf);
+  }
+}
+
+/**
+ * CU-33 RNF-02 · Descarga del PDF por un Encargado de la institución destinataria (el acceso
+ * del CU-18). Un docente de la escuela → 403; alguien ajeno o una cotización de otra escuela → 404.
+ */
+export class DescargarPresupuestoEncargado {
+  constructor(
+    private readonly uow: UnidadDeTrabajoInstitucional,
+    private readonly storage: StorageProvider,
+  ) {}
+
+  async ejecutar(input: { institucionId: string; cotizacionId: string; usuarioId: string }): Promise<{ url: string; numero: number; expiraEnSegundos: number }> {
+    const pdf = await this.uow.transaccion(async (repos) => {
+      await autorizarEncargado(repos, input.institucionId, input.usuarioId, () => new SoloEncargadoDescargaPresupuesto());
+      const p = await repos.presupuestos.pdf(input.cotizacionId);
+      if (p === null || p.institucionId !== input.institucionId) throw new PlantelNoVisible();
+      return p;
+    });
+    return enlacePdf(this.storage, pdf);
   }
 }

@@ -404,3 +404,118 @@ describe('CU-33 · previsualizar el PDF (paso 6)', () => {
     expect(await estado(s.cotizacionId)).toEqual({ status: 'requested', pdf_url: null, custom_price: null });
   });
 });
+
+describe('CU-33 · A4 rechazar una solicitud', () => {
+  const rechazar = (id: string, body: Record<string, unknown>, token = admin) =>
+    ctx.request.post(`/api/v1/admin/cotizaciones/${id}/rechazo`).set(bearer(token)).send(body);
+
+  it('requested → rejected con el motivo, audita y avisa al Encargado', async () => {
+    const s = await solicitud(`Escuela Rechazo ${randomUUID().slice(0, 8)}`);
+    const res = await rechazar(s.cotizacionId, { motivo: '  Fuera de la zona de cobertura logística  ' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ numero: s.numero });
+    const q = await ctx.pg.query<{ status: string; admin_notes: string }>(`SELECT status, admin_notes FROM b2b_quotes WHERE id = $1`, [s.cotizacionId]);
+    expect(q.rows[0]).toEqual({ status: 'rejected', admin_notes: 'Fuera de la zona de cobertura logística' });
+    const audit = await ctx.pg.query<{ module: string }>(
+      `SELECT module FROM audit_log WHERE action = 'b2b_quote_rejected_by_admin' AND entity_id = $1`,
+      [s.cotizacionId],
+    );
+    expect(audit.rows).toEqual([{ module: 'backoffice' }]);
+    const correo = await ctx.pg.query<{ subject: string }>(`SELECT subject FROM outbox_emails WHERE template = 'cotizacion_rechazada' AND recipient = $1`, [s.email]);
+    expect(correo.rows[0]!.subject).toBe(`Sobre tu solicitud de cotización #${s.numero}`);
+    const aviso = await ctx.pg.query(
+      `SELECT 1 FROM notifications n JOIN users u ON u.id = n.recipient_user_id WHERE u.email = $1 AND n.type = 'cotizacion_rechazada'`,
+      [s.email],
+    );
+    expect(aviso.rows).toHaveLength(1);
+  });
+
+  it('motivo obligatorio (422) y solo desde requested (409)', async () => {
+    const s = await solicitud(`Escuela RechazoInv ${randomUUID().slice(0, 8)}`);
+    expect((await rechazar(s.cotizacionId, {})).status).toBe(422);
+    expect((await rechazar(s.cotizacionId, { motivo: '   ' })).status).toBe(422);
+    expect((await emitir(s.cotizacionId, await cuerpo())).status).toBe(200);
+    expect((await rechazar(s.cotizacionId, { motivo: 'Tarde' })).status).toBe(409);
+    expect((await estado(s.cotizacionId)).status).toBe('sent');
+    expect((await rechazar(randomUUID(), { motivo: 'x' })).status).toBe(404);
+    expect((await rechazar(s.cotizacionId, { motivo: 'x' }, (await cuenta()).token)).status).toBe(403);
+  });
+});
+
+describe('CU-33 · A5 duplicar una cotización vencida', () => {
+  const duplicar = (id: string) => ctx.request.post(`/api/v1/admin/cotizaciones/${id}/duplicado`).set(bearer(admin));
+
+  it('crea una solicitud nueva con la misma composición; la vencida no cambia', async () => {
+    const s = await solicitud(`Escuela Vencida ${randomUUID().slice(0, 8)}`);
+    expect((await emitir(s.cotizacionId, await cuerpo())).status).toBe(200);
+    await ctx.pg.query(`UPDATE b2b_quotes SET status = 'expired' WHERE id = $1`, [s.cotizacionId]);
+
+    const res = await duplicar(s.cotizacionId);
+    expect(res.status).toBe(201);
+    expect(res.body.numero).toBeGreaterThan(s.numero);
+    const nueva = await ctx.pg.query<{ status: string; custom_price: string | null; valid_until: string | null; pdf_url: string | null; billing_cycle: string; custom_workshops_qty: number }>(
+      `SELECT status, custom_price, valid_until, pdf_url, billing_cycle, custom_workshops_qty FROM b2b_quotes WHERE id = $1`,
+      [res.body.cotizacion_id],
+    );
+    expect(nueva.rows[0]).toEqual({ status: 'requested', custom_price: null, valid_until: null, pdf_url: null, billing_cycle: 'monthly', custom_workshops_qty: 3 });
+    const items = await ctx.pg.query<{ product_id: string; quantity: number }>(
+      `SELECT product_id, quantity FROM b2b_quote_items WHERE quote_id = $1 ORDER BY quantity`,
+      [res.body.cotizacion_id],
+    );
+    expect(items.rows).toEqual([
+      { product_id: juegoC, quantity: 2 },
+      { product_id: juegoA, quantity: 3 },
+    ]);
+    expect((await estado(s.cotizacionId)).status).toBe('expired');
+    const audit = await ctx.pg.query(`SELECT 1 FROM audit_log WHERE action = 'b2b_quote_duplicated' AND entity_id = $1`, [res.body.cotizacion_id]);
+    expect(audit.rows).toHaveLength(1);
+  });
+
+  it('solo vencidas (409)', async () => {
+    const s = await solicitud(`Escuela NoVencida ${randomUUID().slice(0, 8)}`);
+    expect((await duplicar(s.cotizacionId)).status).toBe(409);
+  });
+});
+
+describe('CU-33 · RNF-02 descarga del PDF (admin y encargados de la escuela)', () => {
+  it('admin y Encargado reciben un enlace firmado de vida corta; antes de emitir, 404', async () => {
+    const encargado = await cuenta();
+    const inst = await ctx.request
+      .post('/api/v1/instituciones')
+      .set(bearer(encargado.token))
+      .send(cuerpoInstitucion({ nombre_legal: `Escuela Pdf ${randomUUID().slice(0, 8)}` }));
+    const institucionId = inst.body.institucion_id as string;
+    const cot = await ctx.request
+      .post(`/api/v1/instituciones/${institucionId}/cotizaciones`)
+      .set(bearer(encargado.token))
+      .send({ paquete_id: null, ciclo: 'annual', jornadas: 0, items: [{ producto_id: juegoA, cantidad: 1 }] });
+    const id = cot.body.cotizacion_id as string;
+    const delEncargado = () => ctx.request.get(`/api/v1/instituciones/${institucionId}/cotizaciones/${id}/pdf`).set(bearer(encargado.token));
+
+    expect((await ctx.request.get(`/api/v1/admin/cotizaciones/${id}/pdf`).set(bearer(admin))).status).toBe(404);
+    expect((await delEncargado()).status).toBe(404);
+
+    expect((await emitir(id, await cuerpo())).status).toBe(200);
+    const ruta = (await estado(id)).pdf_url!;
+    const a = await ctx.request.get(`/api/v1/admin/cotizaciones/${id}/pdf`).set(bearer(admin));
+    expect(a.status).toBe(200);
+    expect(a.body).toEqual({ url: `https://mock-storage.com/presupuestos/${ruta}?token=mock&exp=300`, numero: cot.body.numero, expira_en_segundos: 300 });
+    const e = await delEncargado();
+    expect(e.status).toBe(200);
+    expect(e.body.url).toContain(`/presupuestos/${ruta}`);
+
+    // Docente de la misma escuela → 403; ajeno → 404; cotización de otra escuela con la ruta propia → 404.
+    const docente = await cuenta();
+    const idDocente = (await ctx.pg.query<{ id: string }>(`SELECT id FROM users WHERE email = $1`, [docente.email])).rows[0]!.id;
+    await ctx.pg.query(
+      `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at) VALUES ($1, $2, $3, 'docente', 'active', now())`,
+      [institucionId, idDocente, docente.email],
+    );
+    const comoDocente = await ctx.request.get(`/api/v1/instituciones/${institucionId}/cotizaciones/${id}/pdf`).set(bearer(docente.token));
+    expect(comoDocente.status).toBe(403);
+    expect(comoDocente.body.detail).toBe('Solo el Encargado Institucional puede descargar el presupuesto.');
+    expect((await ctx.request.get(`/api/v1/instituciones/${institucionId}/cotizaciones/${id}/pdf`).set(bearer((await cuenta()).token))).status).toBe(404);
+    const otra = await solicitud(`Escuela Otra ${randomUUID().slice(0, 8)}`);
+    expect((await ctx.request.get(`/api/v1/instituciones/${institucionId}/cotizaciones/${otra.cotizacionId}/pdf`).set(bearer(encargado.token))).status).toBe(404);
+  });
+});

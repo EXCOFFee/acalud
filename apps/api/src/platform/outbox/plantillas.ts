@@ -280,6 +280,21 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         ),
       };
     }
+    // CU-33 A4: el Backoffice desestima la solicitud (con motivo).
+    case 'cotizacion_rechazada': {
+      const numero = escaparHtml(String(payload['numero'] ?? ''));
+      const escuela = escaparHtml(String(payload['institucion'] ?? ''));
+      const motivo = escaparHtml(String(payload['motivo'] ?? ''));
+      return {
+        asunto: `Sobre tu solicitud de cotización #${enLinea(String(payload['numero'] ?? ''))}`,
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">Solicitud de cotización #${numero}</h1>
+           <p style="margin:0 0 12px;">Gracias por el interés de <strong>${escuela}</strong> en la ludoteca de Acalud. Revisamos la solicitud y por ahora no podemos avanzar con ella.</p>
+           <p style="margin:0 0 20px;"><strong>Motivo:</strong> ${motivo}</p>
+           <p style="margin:0;">${boton(`${WEB}/institucion`, 'Ir a mi institución')}</p>`,
+        ),
+      };
+    }
     default:
       return null;
   }

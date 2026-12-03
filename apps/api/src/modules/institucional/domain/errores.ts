@@ -359,3 +359,35 @@ export class PdfNoGenerado extends ErrorDeDominio {
     super('No pudimos generar el PDF del presupuesto en este momento. Intentá nuevamente');
   }
 }
+
+/** CU-33 A4: el Backoffice solo rechaza solicitudes todavía no cotizadas (requested → rejected). → 409. */
+export class SoloSolicitadasSeRechazan extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Solo se pueden rechazar solicitudes en estado Solicitada.');
+  }
+}
+
+/** CU-33 A5: "Duplicar como nueva cotización" se ofrece para presupuestos vencidos. → 409. */
+export class SoloVencidasSeDuplican extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Solo se pueden duplicar cotizaciones vencidas.');
+  }
+}
+
+/** CU-33 RNF-02: la cotización existe pero todavía no tiene un presupuesto emitido. → 404. */
+export class PresupuestoSinPdf extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Esta cotización todavía no tiene un presupuesto emitido.');
+  }
+}
+
+/** CU-33 RNF-02: el PDF solo lo descargan el Administrador y los encargados de la institución. → 403. */
+export class SoloEncargadoDescargaPresupuesto extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Solo el Encargado Institucional puede descargar el presupuesto.');
+  }
+}

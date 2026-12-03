@@ -101,4 +101,10 @@ export interface PresupuestosRepository {
   guardarEmision(cotizacionId: string, condiciones: CondicionesPresupuesto, pdfPath: string): Promise<void>;
   /** Paso 12: usuario del Encargado solicitante (para la alerta interna). */
   usuarioEncargado(cotizacionId: string): Promise<string | null>;
+  /** A4: requested → rejected con el motivo en admin_notes. */
+  rechazar(cotizacionId: string, motivo: string): Promise<void>;
+  /** A5: copia una vencida como nueva solicitud 'requested' (misma escuela, encargado, paquete, ciclo, jornadas e ítems). */
+  duplicar(cotizacionId: string): Promise<{ id: string; numero: number }>;
+  /** RNF-02: ruta del PDF en el bucket privado y a qué institución pertenece. null si la cotización no existe. */
+  pdf(cotizacionId: string): Promise<{ institucionId: string; ruta: string | null; numero: number } | null>;
 }

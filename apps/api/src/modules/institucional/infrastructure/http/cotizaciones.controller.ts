@@ -4,13 +4,16 @@ import { AuthGuard } from '../../../../platform/auth/auth.guard';
 import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
 import { SolicitarCotizacion, VerOpcionesCotizacion } from '../../application/cotizaciones';
+import { DescargarPresupuestoEncargado } from '../../application/presupuestos';
 import {
   CotizacionEnCurso,
   InstitucionSinNiveles,
   JuegosNoDisponibles,
   PaqueteNoDisponible,
   PlantelNoVisible,
+  PresupuestoSinPdf,
   SoloEncargadoCotiza,
+  SoloEncargadoDescargaPresupuesto,
 } from '../../domain/errores';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -38,6 +41,8 @@ type SolicitudBody = z.infer<typeof solicitudSchema>;
 
 function mapearError(error: unknown): never {
   if (error instanceof PlantelNoVisible) throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
+  if (error instanceof PresupuestoSinPdf) throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
+  if (error instanceof SoloEncargadoDescargaPresupuesto) throw new HttpException({ title: 'Sin permiso', detail: error.message }, 403);
   if (error instanceof SoloEncargadoCotiza) throw new HttpException({ title: 'Sin permiso', detail: error.message }, 403); // A1
   if (error instanceof InstitucionSinNiveles) throw new HttpException({ title: 'Conflicto', detail: error.message }, 409);
   if (error instanceof CotizacionEnCurso) {
@@ -56,6 +61,7 @@ export class CotizacionesController {
   constructor(
     private readonly verOpciones: VerOpcionesCotizacion,
     private readonly solicitar: SolicitarCotizacion,
+    private readonly descargarPresupuesto: DescargarPresupuestoEncargado,
   ) {}
 
   @Get('opciones')
@@ -112,6 +118,23 @@ export class CotizacionesController {
         items: body.items.map((i) => ({ productoId: i.producto_id, cantidad: i.cantidad })),
         confirmarAunqueHayaEnCurso: body.confirmar_aunque_haya_en_curso,
       });
+    } catch (e) {
+      mapearError(e);
+    }
+  }
+
+  /** CU-33 RNF-02 (acceso del CU-18): el Encargado descarga el PDF del presupuesto de su escuela. */
+  @Get(':cotizacion_id/pdf')
+  async pdf(
+    @Req() req: RequestAutenticada,
+    @Param('institucion_id') institucionId: string,
+    @Param('cotizacion_id') cotizacionId: string,
+  ) {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    if (!UUID_RE.test(institucionId) || !UUID_RE.test(cotizacionId)) mapearError(new PlantelNoVisible());
+    try {
+      const r = await this.descargarPresupuesto.ejecutar({ institucionId, cotizacionId, usuarioId: req.autenticado.id });
+      return { url: r.url, numero: r.numero, expira_en_segundos: r.expiraEnSegundos };
     } catch (e) {
       mapearError(e);
     }
