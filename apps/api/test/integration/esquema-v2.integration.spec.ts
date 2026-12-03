@@ -96,6 +96,9 @@ const TABLAS_V2: string[] = [
   'product_soft_skills',
   'teacher_profile_levels',
   'teacher_profile_subjects',
+  'institution_levels',
+  'ludoteca_packages',
+  'ludoteca_package_items',
 ];
 
 const FK_VIOLADA = '23503';
@@ -233,6 +236,62 @@ describe('0024 · columnas v2 de editoriales y juegos (CU-07, CU-08, CU-30)', ()
       expect(await codigoDeError(`UPDATE products SET min_age = 2 WHERE id = $1`, [a])).toBe(CHECK);
       await db.query(`UPDATE products SET sku = 'MAT01' WHERE id = $1`, [a]);
       expect(await codigoDeError(`UPDATE products SET sku = 'MAT01' WHERE id = $1`, [b])).toBe(UNIQUE_VIOLADO);
+    });
+  });
+});
+
+// ── 0025 ─────────────────────────────────────────────────────────────────────
+describe('0025 · institución B2B y paquetes base (CU-16, CU-17, CU-30, RN-08)', () => {
+  const CHECK = '23514';
+
+  async function crearInstitucion(): Promise<string> {
+    const cuit = `30-${Math.floor(10_000_000 + Math.random() * 89_999_999)}-9`;
+    const r = await db.query<{ id: string }>(
+      `INSERT INTO institutions (legal_name, tax_id, email) VALUES ('Escuela v2', $1, $2) RETURNING id`,
+      [cuit, `${cuit}@escuela.edu.ar`],
+    );
+    return primeraFila(r).id;
+  }
+
+  it('una escuela puede tener varios niveles B2B, pero no Superior / Adultos (RN-08, trigger)', async () => {
+    await enTransaccion(async () => {
+      const esc = await crearInstitucion();
+      for (const n of ['Primaria', 'Secundaria']) {
+        await db.query(`INSERT INTO institution_levels (institution_id, level_id) VALUES ($1, $2)`, [
+          esc,
+          await idNivel(n),
+        ]);
+      }
+      expect(
+        await codigoDeError(`INSERT INTO institution_levels (institution_id, level_id) VALUES ($1, $2)`, [
+          esc,
+          await idNivel('Superior / Adultos'),
+        ]),
+      ).toBe(CHECK);
+    });
+  });
+
+  it('un paquete base solo apunta a un nivel B2B (RN-08) y no admite precios negativos', async () => {
+    await enTransaccion(async () => {
+      const insertar = async (nivel: string, mensual: number): Promise<string | undefined> =>
+        codigoDeError(
+          `INSERT INTO ludoteca_packages (name, description, target_level_id, base_monthly_price, base_annual_price)
+           VALUES ($1, 'Paquete orientativo', $2, $3, 1000)`,
+          [`Paquete ${nivel} ${mensual}`, await idNivel(nivel), mensual],
+        );
+      expect(await insertar('Primaria', 100)).toBeUndefined();
+      expect(await insertar('Superior / Adultos', 100)).toBe(CHECK);
+      expect(await insertar('Secundaria', -1)).toBe(CHECK);
+    });
+  });
+
+  it('management_type solo admite estatal o privada', async () => {
+    await enTransaccion(async () => {
+      const esc = await crearInstitucion();
+      expect(await codigoDeError(`UPDATE institutions SET management_type = 'mixta' WHERE id = $1`, [esc])).toBe(CHECK);
+      expect(
+        await codigoDeError(`UPDATE institutions SET management_type = 'privada' WHERE id = $1`, [esc]),
+      ).toBeUndefined();
     });
   });
 });
