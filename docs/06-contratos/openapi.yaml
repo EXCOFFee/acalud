@@ -1530,6 +1530,48 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /instituciones/{institucion_id}/cotizaciones/{cotizacion_id}/rechazo:
+    post:
+      tags: [institucional]
+      summary: El Encargado rechaza el presupuesto (CU-18 v2, A3)
+      description: sent → rejected, sin suscripción. Motivo opcional (va a la auditoría y al aviso a Acalud).
+      operationId: rechazarPresupuestoEncargado
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: cotizacion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                motivo: { type: [string, 'null'], maxLength: 2000 }
+      responses:
+        '200':
+          description: Presupuesto rechazado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [numero]
+                properties:
+                  numero: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Vencido o ya procesado (mismos type que la aprobación)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
   /instituciones/{institucion_id}/inventario:
     get:
       tags: [institucional]

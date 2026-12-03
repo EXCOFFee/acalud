@@ -102,4 +102,8 @@ export class AprobacionRepositoryPg implements AprobacionRepository {
     );
     return { suscripcionId, pagoId: p.rows[0]!.id };
   }
+
+  async rechazar(cotizacionId: string): Promise<void> {
+    await this.client.query(`UPDATE b2b_quotes SET status = 'rejected' WHERE id = $1`, [cotizacionId]);
+  }
 }

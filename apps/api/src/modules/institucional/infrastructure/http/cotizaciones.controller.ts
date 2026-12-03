@@ -19,7 +19,12 @@ import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
 import { SolicitarCotizacion, VerOpcionesCotizacion } from '../../application/cotizaciones';
 import { DescargarPresupuestoEncargado } from '../../application/presupuestos';
-import { AprobarPresupuestoConComprobante, VerPresupuestoEncargado, VerPresupuestosPorAprobar } from '../../application/aprobacion';
+import {
+  AprobarPresupuestoConComprobante,
+  RechazarPresupuestoEncargado,
+  VerPresupuestoEncargado,
+  VerPresupuestosPorAprobar,
+} from '../../application/aprobacion';
 import {
   CotizacionEnCurso,
   InstitucionSinNiveles,
@@ -49,6 +54,10 @@ const aprobacionSchema = z.object({
   acepta_comodato: z.enum(['true', 'false']).default('false'),
 });
 type AprobacionBody = z.infer<typeof aprobacionSchema>;
+
+/** A3: motivo opcional. */
+const rechazoSchema = z.object({ motivo: z.string().trim().max(2000).nullish() });
+type RechazoBody = z.infer<typeof rechazoSchema>;
 
 interface ArchivoSubido {
   buffer: Buffer;
@@ -111,6 +120,7 @@ export class CotizacionesController {
     private readonly porAprobar: VerPresupuestosPorAprobar,
     private readonly verPresupuesto: VerPresupuestoEncargado,
     private readonly aprobar: AprobarPresupuestoConComprobante,
+    private readonly rechazar: RechazarPresupuestoEncargado,
   ) {}
 
   @Get('opciones')
@@ -238,6 +248,24 @@ export class CotizacionesController {
         comprobante: archivo?.buffer ?? null,
       });
       return { suscripcion_id: r.suscripcionId, numero: r.numero };
+    } catch (e) {
+      mapearError(e);
+    }
+  }
+
+  /** CU-18 A3: el Encargado rechaza el presupuesto (motivo opcional). */
+  @Post(':cotizacion_id/rechazo')
+  @HttpCode(200)
+  async rechazarPresupuesto(
+    @Req() req: RequestAutenticada,
+    @Param('institucion_id') institucionId: string,
+    @Param('cotizacion_id') cotizacionId: string,
+    @Body(new ZodValidationPipe(rechazoSchema)) body: RechazoBody,
+  ) {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    if (!UUID_RE.test(institucionId) || !UUID_RE.test(cotizacionId)) mapearError(new PlantelNoVisible());
+    try {
+      return await this.rechazar.ejecutar({ institucionId, cotizacionId, usuarioId: req.autenticado.id, motivo: body.motivo || null });
     } catch (e) {
       mapearError(e);
     }

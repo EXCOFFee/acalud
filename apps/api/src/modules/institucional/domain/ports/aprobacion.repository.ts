@@ -53,6 +53,8 @@ export interface AprobacionRepository {
     comprobante: string | null;
     pagoAprobado: boolean;
   }): Promise<{ suscripcionId: string; pagoId: string }>;
+  /** A3: sent → rejected por decisión de la institución (no se crea suscripción). */
+  rechazar(cotizacionId: string): Promise<void>;
   /** A2: las 'sent' de la institución con vigencia anterior a hoy (Argentina) pasan a 'expired'. Devuelve cuántas. */
   vencerPresupuestos(institucionId: string): Promise<number>;
   /** Paso 1: presupuestos enviados y vigentes, esperando la aprobación del Encargado. */

@@ -309,3 +309,35 @@ describe('CU-18 · aprobar y registrar el pago (pasos 4–11)', () => {
     expect(await estadoCotizacion(e.cotizacionId)).toBe('sent');
   });
 });
+
+describe('CU-18 · A3 el Encargado rechaza el presupuesto', () => {
+  const rechazar = (e: Escenario, body: Record<string, unknown> = {}) =>
+    ctx.request.post(`/api/v1/instituciones/${e.institucionId}/cotizaciones/${e.cotizacionId}/rechazo`).set(bearer(e.encargado.token)).send(body);
+
+  it('sent → rejected sin suscripción; audita con el motivo y avisa a Acalud sin pisar las notas de Acalud', async () => {
+    const e = await presupuestoEmitido();
+    const res = await rechazar(e, { motivo: 'La Cooperadora no aprobó el gasto este año.' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ numero: e.numero });
+    const q = await ctx.pg.query<{ status: string; admin_notes: string }>(`SELECT status, admin_notes FROM b2b_quotes WHERE id = $1`, [e.cotizacionId]);
+    expect(q.rows[0]).toEqual({ status: 'rejected', admin_notes: 'Incluye una jornada de capacitación docente.' });
+    expect((await ctx.pg.query(`SELECT 1 FROM subscriptions WHERE quote_id = $1`, [e.cotizacionId])).rows).toHaveLength(0);
+    const audit = await ctx.pg.query<{ module: string; new_values: { motivo: string } }>(
+      `SELECT module, new_values FROM audit_log WHERE action = 'b2b_quote_rejected_by_institution' AND entity_id = $1`,
+      [e.cotizacionId],
+    );
+    expect(audit.rows[0]).toMatchObject({ module: 'b2b', new_values: { motivo: 'La Cooperadora no aprobó el gasto este año.' } });
+    const aviso = await ctx.pg.query(`SELECT 1 FROM notifications WHERE type = 'presupuesto_rechazado' AND related_entity_id = $1`, [e.cotizacionId]);
+    expect(aviso.rows.length).toBeGreaterThan(0);
+  });
+
+  it('motivo opcional; un presupuesto ya aprobado no se rechaza (409)', async () => {
+    const e = await presupuestoEmitido();
+    expect((await rechazar(e)).status).toBe(200);
+    const otro = await presupuestoEmitido();
+    expect((await aprobar(otro)).status).toBe(201);
+    const res = await rechazar(otro);
+    expect(res.status).toBe(409);
+    expect(res.body.type).toBe('urn:acalud:problema:presupuesto-ya-procesado');
+  });
+});

@@ -219,3 +219,43 @@ export async function avisarAprobacion(
     });
   }
 }
+
+/**
+ * CU-18 A3 · El Encargado rechaza el presupuesto (motivo opcional): sent → rejected, sin
+ * suscripción. Audita y avisa a Acalud. El motivo va a la auditoría y al aviso, no a admin_notes
+ * (que son las condiciones que escribió Acalud).
+ */
+export class RechazarPresupuestoEncargado {
+  constructor(private readonly uow: UnidadDeTrabajoInstitucional) {}
+
+  async ejecutar(input: { institucionId: string; cotizacionId: string; usuarioId: string; motivo: string | null }): Promise<{ numero: number }> {
+    await this.uow.transaccion(async (repos) => {
+      await autorizarAprobacion(repos, input.institucionId, input.usuarioId);
+      await repos.aprobacion.vencerPresupuestos(input.institucionId);
+    });
+    return this.uow.transaccion(async (repos) => {
+      const { nombreInstitucion } = await autorizarAprobacion(repos, input.institucionId, input.usuarioId);
+      const c = exigirAprobable(await repos.aprobacion.bloquear(input.cotizacionId), input.institucionId);
+      await repos.aprobacion.rechazar(input.cotizacionId);
+      await repos.auditoria.registrar({
+        tipo: 'b2b_quote_rejected_by_institution',
+        modulo: 'b2b',
+        sujetoTipo: 'b2b_quotes',
+        sujetoId: input.cotizacionId,
+        actorId: input.usuarioId,
+        datos: { numero: c.numero, motivo: input.motivo },
+      });
+      for (const admin of await repos.cotizaciones.administradores()) {
+        await repos.notificaciones.crear({
+          destinatarioId: admin,
+          tipo: 'presupuesto_rechazado',
+          titulo: `Presupuesto #${c.numero} rechazado`,
+          mensaje: `${nombreInstitucion} rechazó el presupuesto #${c.numero}.${input.motivo ? ` Motivo: ${input.motivo}` : ''}`,
+          entidadTipo: 'b2b_quotes',
+          entidadId: input.cotizacionId,
+        });
+      }
+      return { numero: c.numero };
+    });
+  }
+}
