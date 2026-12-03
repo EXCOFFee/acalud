@@ -1252,6 +1252,136 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
 
+  /instituciones/{institucion_id}/cotizaciones/opciones:
+    get:
+      tags: [institucional]
+      summary: Opciones para solicitar una cotización (CU-17 v2, pasos 1–5 y A2)
+      description: >
+        Paquetes base activos de los niveles de la escuela (tarifas orientativas, RN-17.1),
+        catálogo curado de esos niveles SIN precios minoristas ni stock (RN-01), datos
+        administrativos de solo lectura y, si hay, la solicitud o suscripción en curso (A5).
+        Solo el encargado activo (A1: 403 a otro miembro, 404 a un ajeno).
+      operationId: verOpcionesCotizacion
+      parameters:
+        - { $ref: '#/components/parameters/institucion_id' }
+      responses:
+        '200':
+          description: Opciones
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [paquetes, catalogo, datos_administrativos, en_curso]
+                properties:
+                  paquetes:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, nombre, descripcion, nivel, precio_mensual_orientativo, precio_anual_orientativo, jornadas_incluidas, items]
+                      properties:
+                        id: { type: string, format: uuid }
+                        nombre: { type: string }
+                        descripcion: { type: string }
+                        nivel: { type: string }
+                        precio_mensual_orientativo: { type: number }
+                        precio_anual_orientativo: { type: number }
+                        jornadas_incluidas: { type: integer }
+                        items:
+                          type: array
+                          items:
+                            type: object
+                            required: [producto_id, titulo, cantidad]
+                            properties:
+                              producto_id: { type: string, format: uuid }
+                              titulo: { type: string }
+                              cantidad: { type: integer }
+                  catalogo:
+                    type: array
+                    items:
+                      type: object
+                      required: [producto_id, titulo, editorial, niveles, imagen_url]
+                      properties:
+                        producto_id: { type: string, format: uuid }
+                        titulo: { type: string }
+                        editorial: { type: [string, 'null'] }
+                        niveles: { type: array, items: { type: string } }
+                        imagen_url: { type: [string, 'null'] }
+                  datos_administrativos:
+                    type: object
+                    required: [razon_social, cuit, entidad_facturacion]
+                    properties:
+                      razon_social: { type: string }
+                      cuit: { type: string }
+                      entidad_facturacion: { type: [string, 'null'] }
+                  en_curso:
+                    type: [object, 'null']
+                    properties:
+                      numero: { type: [integer, 'null'], description: null si lo que hay es una suscripción activa }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: La institución no tiene niveles declarados
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /instituciones/{institucion_id}/cotizaciones:
+    post:
+      tags: [institucional]
+      summary: Solicitar cotización de suscripción B2B (CU-17 v2, pasos 6–11)
+      description: >
+        Crea la cotización en estado requested (sin precio ni vigencia: los fija CU-33) con sus
+        ítems, audita quote_requested, avisa a los administradores y manda acuse al encargado.
+        A5: si hay otra solicitud abierta o suscripción activa responde 409
+        `urn:acalud:problema:cotizacion-en-curso` salvo `confirmar_aunque_haya_en_curso: true`.
+      operationId: solicitarCotizacion
+      parameters:
+        - { $ref: '#/components/parameters/institucion_id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ciclo, jornadas, items]
+              properties:
+                paquete_id: { type: [string, 'null'], format: uuid, description: null = composición a medida (A2) }
+                ciclo: { type: string, enum: [monthly, annual] }
+                jornadas: { type: integer, minimum: 0 }
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  description: Sin juegos repetidos (RN-17.2)
+                  items:
+                    type: object
+                    required: [producto_id, cantidad]
+                    properties:
+                      producto_id: { type: string, format: uuid }
+                      cantidad: { type: integer, minimum: 1 }
+                confirmar_aunque_haya_en_curso: { type: boolean, default: false }
+      responses:
+        '201':
+          description: Solicitud registrada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cotizacion_id, numero]
+                properties:
+                  cotizacion_id: { type: string, format: uuid }
+                  numero: { type: integer, description: Número legible "#N" }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Solicitud o suscripción en curso sin confirmar (A5), o institución sin niveles
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+
   /instituciones/{institucion_id}/inventario:
     get:
       tags: [institucional]

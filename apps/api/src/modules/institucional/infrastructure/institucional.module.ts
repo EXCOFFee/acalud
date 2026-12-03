@@ -23,6 +23,8 @@ import { UnidadDeTrabajoInstitucionalPg } from './persistencia/unidad-de-trabajo
 import { DocentesController } from './http/docentes.controller';
 import { PlantelController } from './http/plantel.controller';
 import { InvitacionesController } from './http/invitaciones.controller';
+import { CotizacionesController } from './http/cotizaciones.controller';
+import { SolicitarCotizacion, VerOpcionesCotizacion } from '../application/cotizaciones';
 import {
   AceptarInvitacion,
   CambiarRolMiembro,
@@ -40,13 +42,24 @@ import { VerMisJuegosAsignados } from '../application/ver-mis-juegos-asignados';
 
 /** BC Institucional (CU-23 … CU-33). Composición propia: no reutiliza la UoW de Identidad (ADR-002). */
 @Module({
-  controllers: [InstitucionesController, DocentesController, PlantelController, InvitacionesController],
+  controllers: [InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController],
   providers: [
     {
       provide: UOW_INSTITUCIONAL,
       useFactory: (pool: Pool): UnidadDeTrabajoInstitucional =>
         new UnidadDeTrabajoInstitucionalPg(pool),
       inject: [PG_POOL],
+    },
+    // CU-17 (v2) · Solicitar cotización B2B.
+    {
+      provide: VerOpcionesCotizacion,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerOpcionesCotizacion => new VerOpcionesCotizacion(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: SolicitarCotizacion,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): SolicitarCotizacion => new SolicitarCotizacion(uow),
+      inject: [UOW_INSTITUCIONAL],
     },
     // CU-21 (v2) · Plantel docente.
     {

@@ -244,6 +244,19 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         ),
       };
     }
+    // CU-17 paso 10: acuse de recibo de la solicitud de cotización.
+    case 'cotizacion_solicitada': {
+      const numero = escaparHtml(String(payload['numero'] ?? ''));
+      const escuela = escaparHtml(String(payload['institucion'] ?? ''));
+      return {
+        asunto: `Recibimos tu solicitud de cotización #${enLinea(String(payload['numero'] ?? ''))}`,
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">Solicitud de cotización #${numero}</h1>
+           <p style="margin:0 0 20px;">Recibimos la solicitud de ludoteca de <strong>${escuela}</strong>. El equipo de Acalud preparará tu presupuesto formal personalizado en PDF.</p>
+           <p style="margin:0;">${boton(`${WEB}/institucion`, 'Ir a mi institución')}</p>`,
+        ),
+      };
+    }
     default:
       return null;
   }

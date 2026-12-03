@@ -47,12 +47,14 @@ export async function autorizarEncargado(
   repos: ReposInstitucional,
   institucionId: string,
   usuarioId: string,
+  /** Error del A1 de cada CU (cada uno tiene su propio mensaje literal). */
+  sinPermiso: () => Error = () => new SoloEncargadoGestionaPlantel(),
 ): Promise<{ nombreInstitucion: string; miembroCaller: Miembro }> {
   const institucion = await repos.plantel.institucionActiva(institucionId);
   if (institucion === null) throw new PlantelNoVisible();
   const propia = await repos.plantel.membresiaDe(institucionId, usuarioId);
   if (propia === null) throw new PlantelNoVisible();
-  if (propia.rol !== 'encargado' || propia.estado !== 'active') throw new SoloEncargadoGestionaPlantel();
+  if (propia.rol !== 'encargado' || propia.estado !== 'active') throw sinPermiso();
   return { nombreInstitucion: institucion.nombre, miembroCaller: propia };
 }
 

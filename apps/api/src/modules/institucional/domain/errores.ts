@@ -266,3 +266,51 @@ export class SinDatosParaExportar extends ErrorDeDominio {
     super('No hay datos para exportar con los filtros seleccionados. Ajustá los filtros e intentá nuevamente');
   }
 }
+
+/** CU-17 A1: solo el Encargado activo pide cotizaciones. → 403 (mensaje literal del CU). */
+export class SoloEncargadoCotiza extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Solo el Encargado Institucional puede solicitar cotizaciones de suscripción.');
+  }
+}
+
+/** CU-17 precondición: la institución no tiene niveles B2B declarados (CU-16). → 409. */
+export class InstitucionSinNiveles extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Tu institución no tiene niveles educativos declarados. Completalos antes de solicitar una cotización.');
+  }
+}
+
+/** CU-17 paso 4: el paquete base no existe, está inactivo o no corresponde a los niveles de la escuela. → 422. */
+export class PaqueteNoDisponible extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor() {
+    super('El paquete base elegido no está disponible para tu institución.');
+  }
+}
+
+/** CU-17 A4: juegos inexistentes o que pasaron a inactivos; se nombran los que dejaron de estar disponibles. → 422. */
+export class JuegosNoDisponibles extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(readonly titulos: string[]) {
+    super(
+      titulos.length
+        ? `Estos juegos dejaron de estar disponibles: ${titulos.join(', ')}. Quitalos o reemplazalos para continuar.`
+        : 'Algunos juegos seleccionados no existen. Revisá la composición.',
+    );
+  }
+}
+
+/** CU-17 A5: ya hay una cotización abierta o una suscripción activa; se pide confirmar. → 409. */
+export class CotizacionEnCurso extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly numero: number | null) {
+    super(
+      numero !== null
+        ? `Tu institución ya tiene una solicitud en curso #${numero}. ¿Deseás generar una nueva de todas formas?`
+        : 'Tu institución ya tiene una suscripción activa. ¿Deseás generar una nueva solicitud de todas formas?',
+    );
+  }
+}
