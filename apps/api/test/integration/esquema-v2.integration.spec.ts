@@ -914,3 +914,29 @@ describe('0035 · editoriales: nombre único y slug obligatorio (CU-30 A2)', () 
     });
   });
 });
+
+// ── 0036 ─────────────────────────────────────────────────────────────────────
+describe('0036 · reglas v2 de productos (RN-07, RN-30.1)', () => {
+  it('descuento por volumen: umbral >= 2 y porcentaje > 0, los dos o ninguno', async () => {
+    await enTransaccion(async () => {
+      const j = await crearJuego();
+      const regla = (umbral: number | null, pct: number | null): Promise<string | undefined> =>
+        codigoDeError(`UPDATE products SET wholesale_threshold = $2, wholesale_discount_percent = $3 WHERE id = $1`, [j, umbral, pct]);
+      expect(await regla(1, 10)).toBe('23514');
+      expect(await regla(5, 0)).toBe('23514');
+      expect(await regla(5, null)).toBe('23514');
+      expect(await regla(5, 10)).toBeUndefined();
+      expect(await regla(null, null)).toBeUndefined();
+    });
+  });
+
+  it('RN-07: un juego de editorial aliada ya no necesita URL de compra externa', async () => {
+    await enTransaccion(async () => {
+      expect(
+        await codigoDeError(
+          `INSERT INTO products (name, price, weight_grams, stock, is_active, is_own_brand, external_url) VALUES ('Aliado', 1, 1, 0, true, false, NULL)`,
+        ),
+      ).toBeUndefined();
+    });
+  });
+});

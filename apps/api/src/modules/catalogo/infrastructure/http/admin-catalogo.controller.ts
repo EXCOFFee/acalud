@@ -25,8 +25,14 @@ import { DesactivarProducto } from '../../application/desactivar-producto';
 import { ListarProductosAdmin } from '../../application/listar-productos-admin';
 import { ReactivarProducto } from '../../application/reactivar-producto';
 import { SubirImagenProducto } from '../../application/subir-imagen-producto';
-import { ArchivoInvalido, CategoriaInvalida, ProductoAdminNoEncontrado } from '../../domain/errores';
-import type { ProductoAdmin } from '../../domain/producto-admin';
+import {
+  ArchivoInvalido,
+  EditorialNoVigente,
+  ProductoAdminNoEncontrado,
+  SkuDuplicado,
+  TaxonomiaInexistente,
+} from '../../domain/errores';
+import type { DatosProducto, ProductoAdmin } from '../../domain/producto-admin';
 import {
   type ListadoProductosAdminQuery,
   listadoProductosAdminSchema,
@@ -40,47 +46,79 @@ function mapearError(error: unknown): never {
   if (error instanceof ProductoAdminNoEncontrado) {
     throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
   }
-  if (error instanceof CategoriaInvalida || error instanceof ArchivoInvalido) {
+  if (error instanceof SkuDuplicado) {
+    throw new HttpException({ title: 'Conflicto', detail: error.message }, 409); // A6
+  }
+  if (error instanceof EditorialNoVigente || error instanceof TaxonomiaInexistente || error instanceof ArchivoInvalido) {
     throw new HttpException({ title: 'Dato inválido', detail: error.message }, 422);
   }
   throw error;
 }
 
-function aDatosProducto(body: ProductoAdminBody) {
+function aDatosProducto(b: ProductoAdminBody): DatosProducto {
   return {
-    name: body.titulo,
-    description: body.descripcion,
-    price: body.precio,
-    stock: body.stock,
-    isOwnBrand: body.marca_propia,
-    externalUrl: body.url_externa ?? null,
-    categoryId: body.categoria_id ?? null,
-    wholesaleThreshold: body.umbral_mayorista ?? null,
-    wholesaleDiscountPercent: body.descuento_mayorista_porcentaje ?? null,
-    imageUrl: body.imagen_url ?? null,
+    editorialId: b.editorial_id,
+    sku: b.sku,
+    titulo: b.titulo,
+    descripcion: b.descripcion,
+    imagenUrl: b.imagen_url ?? null,
+    resumenPedagogico: b.resumen_pedagogico,
+    notasContinuidad: b.notas_continuidad ?? null,
+    tutorialUrl: b.tutorial_url ?? null,
+    nivelesIds: b.niveles,
+    materiasIds: b.materias,
+    habilidadesIds: b.habilidades,
+    edadMinima: b.edad_minima,
+    edadMaxima: b.edad_maxima ?? null,
+    jugadoresMin: b.jugadores_min,
+    jugadoresMax: b.jugadores_max,
+    duracionMinutos: b.duracion_minutos,
+    pesoGramos: b.peso_gramos,
+    largoCm: b.largo_cm ?? null,
+    anchoCm: b.ancho_cm ?? null,
+    altoCm: b.alto_cm ?? null,
+    precio: b.precio,
+    umbralMayorista: b.umbral_mayorista ?? null,
+    descuentoMayoristaPct: b.descuento_mayorista_porcentaje ?? null,
+    activo: b.activo,
   };
 }
 
 function aRespuesta(p: ProductoAdmin) {
   return {
     id: p.id,
-    titulo: p.name,
-    descripcion: p.description,
-    precio: p.price,
-    stock: p.stock,
-    marca_propia: p.isOwnBrand,
-    url_externa: p.externalUrl,
-    categoria_id: p.categoryId,
-    umbral_mayorista: p.wholesaleThreshold,
-    descuento_mayorista_porcentaje: p.wholesaleDiscountPercent,
-    imagen_url: p.imageUrl,
-    activo: p.isActive,
-    creado_en: p.createdAt,
-    actualizado_en: p.updatedAt,
+    editorial_id: p.editorialId || null,
+    editorial_nombre: p.editorialNombre,
+    sku: p.sku || null,
+    titulo: p.titulo,
+    descripcion: p.descripcion,
+    imagen_url: p.imagenUrl,
+    resumen_pedagogico: p.resumenPedagogico || null,
+    notas_continuidad: p.notasContinuidad,
+    tutorial_url: p.tutorialUrl,
+    niveles: p.nivelesIds,
+    materias: p.materiasIds,
+    habilidades: p.habilidadesIds,
+    edad_minima: p.edadMinima || null,
+    edad_maxima: p.edadMaxima,
+    jugadores_min: p.jugadoresMin || null,
+    jugadores_max: p.jugadoresMax || null,
+    duracion_minutos: p.duracionMinutos || null,
+    peso_gramos: p.pesoGramos || null,
+    largo_cm: p.largoCm,
+    ancho_cm: p.anchoCm,
+    alto_cm: p.altoCm,
+    precio: p.precio,
+    umbral_mayorista: p.umbralMayorista,
+    descuento_mayorista_porcentaje: p.descuentoMayoristaPct,
+    stock: p.stock, // solo lectura (RN-30.2)
+    activo: p.activo,
+    creado_en: p.creadoEn,
+    actualizado_en: p.actualizadoEn,
   };
 }
 
-/** CU-19 · ABM de catálogo — Productos (RN-001: solo `role = admin`). */
+/** CU-30 (v2) · ABM de catálogo — Juegos físicos (solo Administrador, A1). */
 @Controller('admin/products')
 @UseGuards(AuthGuard, AdminGuard)
 export class AdminCatalogoController {
@@ -108,26 +146,31 @@ export class AdminCatalogoController {
 
   @Get()
   async listar(@Query(new ZodValidationPipe(listadoProductosAdminSchema)) query: ListadoProductosAdminQuery) {
-    const pagina = await this.listarProductos.ejecutar(query);
+    const pagina = await this.listarProductos.ejecutar({
+      q: query.q,
+      editorialId: query.editorial_id,
+      nivelId: query.nivel_id,
+      activo: query.estado === undefined ? undefined : query.estado === 'activo',
+      pagina: query.pagina,
+      tamanio: query.tamanio,
+    });
     return {
       datos: pagina.datos.map((p) => ({
         id: p.id,
-        titulo: p.name,
-        precio: p.price,
-        stock: p.stock,
-        activo: p.isActive,
-        tiene_demo: p.tieneDemo,
-        // CU-22 A8/RNF-005: "Umbral: X unidades - Descuento: Y%" o "Sin configuración" si es null.
-        umbral_mayorista: p.wholesaleThreshold,
-        descuento_mayorista_porcentaje: p.wholesaleDiscountPercent,
-        // CU-22 A11: advertencia no bloqueante antes de guardar cambios de config mayorista.
-        tiene_ordenes: p.tieneOrdenes,
+        sku: p.sku,
+        titulo: p.titulo,
+        editorial_nombre: p.editorialNombre,
+        precio: p.precio,
+        stock: p.stock, // solo lectura (RN-30.2)
+        activo: p.activo,
+        umbral_mayorista: p.umbralMayorista,
+        descuento_mayorista_porcentaje: p.descuentoMayoristaPct,
       })),
       paginacion: { pagina: query.pagina, tamanio: query.tamanio, total: pagina.total },
     };
   }
 
-  // CU-19 A1: detalle completo, para precargar el formulario de edición (F2 del frontend).
+  // CU-30 paso 4: detalle completo, para precargar el formulario de edición.
   @Get(':product_id')
   async detalle(@Param('product_id') productId: string) {
     try {

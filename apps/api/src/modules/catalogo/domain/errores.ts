@@ -178,3 +178,27 @@ export class TerminoTaxonomiaEnUso extends ErrorDeDominio {
     super(`No se puede eliminar porque está en uso (${partes.join('; ')}).`);
   }
 }
+
+/** CU-30 paso 8: el SKU ya pertenece a otro producto (A6). → 409. */
+export class SkuDuplicado extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Ya existe otro juego con ese SKU.');
+  }
+}
+
+/** CU-30 paso 8: la editorial no existe o no está activa ("vigencia de editorial_partner_id"). → 422. */
+export class EditorialNoVigente extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor() {
+    super('La editorial seleccionada no existe o no está activa.');
+  }
+}
+
+/** CU-30 paso 8: algún nivel, materia o habilidad blanda no existe. → 422. */
+export class TaxonomiaInexistente extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(que: string) {
+    super(`Alguno de los ${que} seleccionados no existe.`);
+  }
+}

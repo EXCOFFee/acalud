@@ -1,514 +1,239 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type CtxApp, levantarApp } from './helpers/app';
 
-// CU-19 · Gestionar Catálogo (ABM) — solo Productos, contra la app real + PostgreSQL real.
-describe('CU-19 · ABM de Productos (admin)', () => {
-  let ctx: CtxApp;
-  let adminToken: string;
-  let docenteToken: string;
-  let categoriaId: string;
+// CU-30 (v2) · ABM de Juegos Físicos, contra la app real + PostgreSQL real.
+const PW = 'correcta-bateria-caballo-grapa';
 
-  beforeAll(async () => {
-    ctx = await levantarApp();
+let ctx: CtxApp;
+let admin: string;
+let docente: string;
+let editorialId: string;
+let editorialPropiaId: string;
+let nivel: Record<string, string>;
+let habilidadId: string;
+let materiaId: string;
 
-    const PW = 'Password123!';
+async function token(esAdmin: boolean): Promise<string> {
+  const email = `${randomUUID()}@acalud.test`;
+  await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, nombre: 'Ana', apellido: 'Admin' });
+  await ctx.pg.query(`UPDATE users SET email_verified = true${esAdmin ? ", role = 'admin'" : ''} WHERE email = $1`, [email]);
+  return (await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW })).body.token as string;
+}
 
-    const crearUsuario = async (email: string, esAdmin: boolean): Promise<string> => {
-      await ctx.request
-        .post('/api/v1/auth/registro')
-        .send({ email, contrasena: PW, nombre: 'Test', apellido: 'User' });
-      await ctx.pg.query(`UPDATE users SET email_verified = true WHERE email = $1`, [email]);
-      if (esAdmin) {
-        await ctx.pg.query(`UPDATE users SET role = 'admin' WHERE email = $1`, [email]);
-      }
-      const login = await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW });
-      return login.body.token as string;
-    };
+async function editorial(propia: boolean, activa = true): Promise<string> {
+  const s = randomUUID().slice(0, 8);
+  const r = await ctx.pg.query<{ id: string }>(
+    `INSERT INTO editorial_partners (name, slug, description, is_own_brand, is_active) VALUES ($1, $2, 'Editorial', $3, $4) RETURNING id`,
+    [`Editorial ${s}`, `editorial-${s}`, propia, activa],
+  );
+  return r.rows[0]!.id;
+}
 
-    adminToken = await crearUsuario('admin@test.com', true);
-    docenteToken = await crearUsuario('docente@test.com', false);
+beforeAll(async () => {
+  ctx = await levantarApp();
+  admin = await token(true);
+  docente = await token(false);
+  editorialId = await editorial(false);
+  editorialPropiaId = await editorial(true);
+  const niveles = await ctx.pg.query<{ id: string; name: string }>(`SELECT id, name FROM levels`);
+  nivel = Object.fromEntries(niveles.rows.map((n) => [n.name, n.id]));
+  habilidadId = (await ctx.pg.query<{ id: string }>(`INSERT INTO soft_skills (name) VALUES ('Cooperación') RETURNING id`)).rows[0]!.id;
+  materiaId = (await ctx.pg.query<{ id: string }>(`SELECT id FROM subjects LIMIT 1`)).rows[0]!.id;
+});
 
-    const cat = await ctx.pg.query(
-      `INSERT INTO categories (name) VALUES ('Ciencias ABM Test') RETURNING id`,
-    );
-    categoriaId = cat.rows[0].id;
-  });
+afterAll(async () => {
+  await ctx?.detener();
+});
 
-  afterAll(async () => {
-    await ctx?.detener();
-  });
+const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
 
-  const productoValido = {
-    titulo: 'Juego Nuevo',
-    descripcion: 'Descripción de prueba',
-    precio: 1000,
-    stock: 20,
-    marca_propia: true,
-    url_externa: null,
-    categoria_id: null,
-    umbral_mayorista: null,
-    descuento_mayorista_porcentaje: null,
-    imagen_url: null,
+function cuerpo(extra: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    editorial_id: editorialId,
+    sku: `MAT-${randomUUID().slice(0, 8)}`,
+    titulo: 'Fracciones en Juego',
+    descripcion: 'Juego de cartas para trabajar fracciones.',
+    imagen_url: 'https://cdn.example.com/fracciones.png',
+    resumen_pedagogico: 'Comparar y ordenar fracciones con apoyo visual.',
+    notas_continuidad: 'Se puede jugar en casa con una sola baraja.',
+    tutorial_url: 'https://video.example.com/fracciones',
+    niveles: [nivel['Primaria']],
+    materias: [materiaId],
+    habilidades: [habilidadId],
+    edad_minima: 8,
+    edad_maxima: 12,
+    jugadores_min: 2,
+    jugadores_max: 6,
+    duracion_minutos: 30,
+    peso_gramos: 450,
+    largo_cm: 20,
+    ancho_cm: 15,
+    alto_cm: 5,
+    precio: 12500,
+    umbral_mayorista: 5,
+    descuento_mayorista_porcentaje: 10,
+    ...extra,
   };
+}
 
-  describe('Autorización (RN-001)', () => {
-    it('sin sesión responde 401', async () => {
-      const res = await ctx.request.post('/api/v1/admin/products').send(productoValido);
-      expect(res.status).toBe(401);
-    });
+const crear = (body: Record<string, unknown>) => ctx.request.post('/api/v1/admin/products').set(bearer(admin)).send(body);
+const editar = (id: string, body: Record<string, unknown>) =>
+  ctx.request.put(`/api/v1/admin/products/${id}`).set(bearer(admin)).send(body);
 
-    it('autenticado pero sin rol admin responde 403', async () => {
-      const res = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${docenteToken}`)
-        .send(productoValido);
-      expect(res.status).toBe(403);
+describe('CU-30 · permisos (A1)', () => {
+  it('sin sesión 401; con otro rol 403', async () => {
+    expect((await ctx.request.get('/api/v1/admin/products')).status).toBe(401);
+    expect((await ctx.request.post('/api/v1/admin/products').set(bearer(docente)).send(cuerpo())).status).toBe(403);
+  });
+});
+
+describe('CU-30 · alta de juego (pasos 4–10)', () => {
+  it('guarda ficha completa, etiquetas pedagógicas, nace con stock 0 y audita product_created', async () => {
+    const res = await crear(cuerpo());
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      titulo: 'Fracciones en Juego',
+      editorial_id: editorialId,
+      resumen_pedagogico: 'Comparar y ordenar fracciones con apoyo visual.',
+      niveles: [nivel['Primaria']],
+      materias: [materiaId],
+      habilidades: [habilidadId],
+      edad_minima: 8,
+      jugadores_max: 6,
+      peso_gramos: 450,
+      umbral_mayorista: 5,
+      descuento_mayorista_porcentaje: 10,
+      stock: 0,
+      activo: true,
     });
+    const fila = await ctx.pg.query<{ external_url: string | null; is_own_brand: boolean }>(
+      `SELECT external_url, is_own_brand FROM products WHERE id = $1`,
+      [res.body.id],
+    );
+    expect(fila.rows[0]).toEqual({ external_url: null, is_own_brand: false }); // RN-07; marca según editorial
+    const evento = await ctx.pg.query<{ module: string }>(
+      `SELECT module FROM audit_log WHERE action = 'product_created' AND entity_type = 'products' AND entity_id = $1`,
+      [res.body.id],
+    );
+    expect(evento.rows).toEqual([{ module: 'backoffice' }]);
   });
 
-  describe('Alta de producto (flujo principal + A3/A4/A5)', () => {
-    it('A3: rechaza título vacío con 422', async () => {
-      const res = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({ ...productoValido, titulo: '' });
-      expect(res.status).toBe(422);
-    });
-
-    it('RN-006: rechaza precio negativo con 422', async () => {
-      const res = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({ ...productoValido, precio: -1 });
-      expect(res.status).toBe(422);
-    });
-
-    it('A4/RN-003: producto de terceros sin url_externa responde 422', async () => {
-      const res = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({ ...productoValido, marca_propia: false, url_externa: null });
-      expect(res.status).toBe(422);
-    });
-
-    it('RN-004: producto propio con url_externa responde 422', async () => {
-      const res = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({ ...productoValido, marca_propia: true, url_externa: 'https://externo.com/x' });
-      expect(res.status).toBe(422);
-    });
-
-    it('A5/RN-005: umbral mayorista sin porcentaje responde 422', async () => {
-      const res = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({ ...productoValido, umbral_mayorista: 5, descuento_mayorista_porcentaje: null });
-      expect(res.status).toBe(422);
-    });
-
-    it('categoría inexistente responde 422', async () => {
-      const res = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({ ...productoValido, categoria_id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' });
-      expect(res.status).toBe(422);
-    });
-
-    it('crea el producto, lo activa y registra la auditoría (p9-p18)', async () => {
-      const res = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({ ...productoValido, categoria_id: categoriaId, precio: 2500, stock: 15 });
-
-      expect(res.status).toBe(201);
-      expect(res.body.id).toBeDefined();
-      expect(res.body.titulo).toBe('Juego Nuevo');
-      expect(res.body.activo).toBe(true);
-
-      const fila = await ctx.pg.query('SELECT * FROM products WHERE id = $1', [res.body.id]);
-      expect(fila.rows[0].is_active).toBe(true);
-      expect(Number(fila.rows[0].price)).toBe(2500);
-
-      const auditoria = await ctx.pg.query(
-        `SELECT * FROM audit_log WHERE entity_type = 'product' AND entity_id = $1 AND action = 'create'`,
-        [res.body.id],
-      );
-      expect(auditoria.rows).toHaveLength(1);
-      expect(auditoria.rows[0].actor_user_id).not.toBeNull();
-    });
+  it('RN-30.2: el stock no se carga desde el ABM (aunque lo manden)', async () => {
+    const res = await crear(cuerpo({ stock: 50 }));
+    expect(res.status).toBe(201);
+    expect(res.body.stock).toBe(0);
   });
 
-  describe('Subida de imagen (CU-19: "subida de archivo", no URL a mano)', () => {
-    it('sin sesión responde 401', async () => {
-      const res = await ctx.request
-        .post('/api/v1/admin/products/imagen')
-        .attach('archivo', Buffer.from('fake-png'), { filename: 'x.png', contentType: 'image/png' });
-      expect(res.status).toBe(401);
-    });
-
-    it('autenticado pero sin rol admin responde 403', async () => {
-      const res = await ctx.request
-        .post('/api/v1/admin/products/imagen')
-        .set('Cookie', `acalud_sesion=${docenteToken}`)
-        .attach('archivo', Buffer.from('fake-png'), { filename: 'x.png', contentType: 'image/png' });
-      expect(res.status).toBe(403);
-    });
-
-    it('mimetype inválido responde 422', async () => {
-      const res = await ctx.request
-        .post('/api/v1/admin/products/imagen')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .attach('archivo', Buffer.from('no-es-una-imagen'), { filename: 'x.txt', contentType: 'text/plain' });
-      expect(res.status).toBe(422);
-    });
-
-    it('sube la imagen y devuelve una URL pública del bucket productos', async () => {
-      const res = await ctx.request
-        .post('/api/v1/admin/products/imagen')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .attach('archivo', Buffer.from('fake-png-bytes'), { filename: 'foto.png', contentType: 'image/png' });
-
-      expect(res.status).toBe(201);
-      expect(res.body.imagen_url).toContain('mock-storage.com/productos/');
-    });
-
-    it('al reemplazar la imagen de un producto, borra la vieja del bucket', async () => {
-      const primera = await ctx.request
-        .post('/api/v1/admin/products/imagen')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .attach('archivo', Buffer.from('imagen-vieja'), { filename: 'vieja.png', contentType: 'image/png' });
-      const imagenVieja = primera.body.imagen_url as string;
-
-      const alta = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({ ...productoValido, titulo: 'Producto Con Imagen Test', imagen_url: imagenVieja });
-      const id = alta.body.id as string;
-      expect(ctx.storageMock.has(`productos/${imagenVieja.split('/').pop()}`)).toBe(true);
-
-      const segunda = await ctx.request
-        .post('/api/v1/admin/products/imagen')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .attach('archivo', Buffer.from('imagen-nueva'), { filename: 'nueva.png', contentType: 'image/png' });
-      const imagenNueva = segunda.body.imagen_url as string;
-
-      const edicion = await ctx.request
-        .put(`/api/v1/admin/products/${id}`)
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({ ...productoValido, titulo: 'Producto Con Imagen Test', imagen_url: imagenNueva });
-      expect(edicion.status).toBe(200);
-
-      expect(ctx.storageMock.has(`productos/${imagenVieja.split('/').pop()}`)).toBe(false);
-      expect(ctx.storageMock.has(`productos/${imagenNueva.split('/').pop()}`)).toBe(true);
-    });
-
-    it('reemplazar una imagen propia por una URL externa pegada a mano sí borra la vieja', async () => {
-      const subida = await ctx.request
-        .post('/api/v1/admin/products/imagen')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .attach('archivo', Buffer.from('imagen-propia'), { filename: 'propia.png', contentType: 'image/png' });
-      const imagenPropia = subida.body.imagen_url as string;
-
-      const alta = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({ ...productoValido, titulo: 'Producto URL Externa Test', imagen_url: imagenPropia });
-      const id = alta.body.id as string;
-
-      // La imagen anterior era nuestra (subida por este mismo endpoint): al reemplazarla
-      // por una URL externa pegada a mano, igual se borra del bucket (RN: no dejar huérfanos).
-      const edicion = await ctx.request
-        .put(`/api/v1/admin/products/${id}`)
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({ ...productoValido, titulo: 'Producto URL Externa Test', imagen_url: 'https://externo.com/otra.png' });
-      expect(edicion.status).toBe(200);
-      expect(ctx.storageMock.has(`productos/${imagenPropia.split('/').pop()}`)).toBe(false);
-    });
-
-    it('reemplazar una URL externa por otra no intenta borrar nada del bucket', async () => {
-      const alta = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({ ...productoValido, titulo: 'Producto URL Externa Test 2', imagen_url: 'https://externo.com/original.png' });
-      const id = alta.body.id as string;
-
-      const tamanioPrevio = ctx.storageMock.size;
-
-      // La imagen anterior NUNCA fue nuestra (URL externa pegada a mano): no debe intentar
-      // borrar nada del bucket ni fallar al no encontrar un path propio.
-      const edicion = await ctx.request
-        .put(`/api/v1/admin/products/${id}`)
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({ ...productoValido, titulo: 'Producto URL Externa Test 2', imagen_url: 'https://externo.com/otra.png' });
-      expect(edicion.status).toBe(200);
-      expect(ctx.storageMock.size).toBe(tamanioPrevio);
-    });
+  it('la marca propia sale de la editorial; un juego puede etiquetarse Superior / Adultos (RN-08)', async () => {
+    const res = await crear(cuerpo({ editorial_id: editorialPropiaId, niveles: [nivel['Superior / Adultos']] }));
+    expect(res.status).toBe(201);
+    const fila = await ctx.pg.query<{ is_own_brand: boolean }>(`SELECT is_own_brand FROM products WHERE id = $1`, [res.body.id]);
+    expect(fila.rows[0]!.is_own_brand).toBe(true);
   });
 
-  describe('Detalle de producto (A1: precarga del formulario de edición)', () => {
-    it('devuelve todos los campos del producto, no solo el resumen del listado', async () => {
-      const alta = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({
-          ...productoValido,
-          titulo: 'Producto Detalle Test',
-          descripcion: 'Descripción completa de prueba',
-          categoria_id: categoriaId,
-          imagen_url: 'https://ejemplo.com/img.png',
-        });
-      const id = alta.body.id as string;
-
-      const res = await ctx.request
-        .get(`/api/v1/admin/products/${id}`)
-        .set('Cookie', `acalud_sesion=${adminToken}`);
-
-      expect(res.status).toBe(200);
-      expect(res.body.id).toBe(id);
-      expect(res.body.titulo).toBe('Producto Detalle Test');
-      expect(res.body.descripcion).toBe('Descripción completa de prueba');
-      expect(res.body.categoria_id).toBe(categoriaId);
-      expect(res.body.imagen_url).toBe('https://ejemplo.com/img.png');
-      expect(res.body.marca_propia).toBe(true);
-      expect(res.body.activo).toBe(true);
-    });
-
-    it('producto inexistente responde 404', async () => {
-      const res = await ctx.request
-        .get('/api/v1/admin/products/dddddddd-dddd-4ddd-8ddd-dddddddddddd')
-        .set('Cookie', `acalud_sesion=${adminToken}`);
-      expect(res.status).toBe(404);
-    });
-
-    it('sin rol admin responde 403', async () => {
-      const alta = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send(productoValido);
-
-      const res = await ctx.request
-        .get(`/api/v1/admin/products/${alta.body.id}`)
-        .set('Cookie', `acalud_sesion=${docenteToken}`);
-      expect(res.status).toBe(403);
-    });
+  it('paso 7 / A6: validaciones de campos → 422', async () => {
+    const casos: Record<string, unknown>[] = [
+      { niveles: [] },
+      { habilidades: [] },
+      { resumen_pedagogico: '' },
+      { edad_minima: 2 },
+      { edad_minima: 10, edad_maxima: 8 },
+      { jugadores_min: 4, jugadores_max: 2 },
+      { duracion_minutos: 0 },
+      { peso_gramos: 0 },
+      { umbral_mayorista: 1 }, // RN-30.1: mínimo 2 unidades
+      { umbral_mayorista: 5, descuento_mayorista_porcentaje: null },
+      { descuento_mayorista_porcentaje: 0 },
+      { tutorial_url: 'javascript:alert(1)' },
+      { niveles: [nivel['Primaria'], nivel['Primaria']] },
+    ];
+    for (const extra of casos) {
+      const res = await crear(cuerpo(extra));
+      expect(res.status, JSON.stringify(extra)).toBe(422);
+    }
   });
 
-  describe('Edición de producto (A1)', () => {
-    it('edita un producto existente', async () => {
-      const alta = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send(productoValido);
-      const id = alta.body.id as string;
-
-      const res = await ctx.request
-        .put(`/api/v1/admin/products/${id}`)
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({ ...productoValido, stock: 999 });
-
-      expect(res.status).toBe(200);
-      expect(res.body.stock).toBe(999);
-
-      const auditoria = await ctx.pg.query(
-        `SELECT * FROM audit_log WHERE entity_type = 'product' AND entity_id = $1 AND action = 'update'`,
-        [id],
-      );
-      expect(auditoria.rows).toHaveLength(1);
-    });
-
-    it('editar un producto inexistente responde 404', async () => {
-      const res = await ctx.request
-        .put('/api/v1/admin/products/dddddddd-dddd-4ddd-8ddd-dddddddddddd')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send(productoValido);
-      expect(res.status).toBe(404);
-    });
+  it('A6: SKU duplicado → 409', async () => {
+    const body = cuerpo();
+    expect((await crear(body)).status).toBe(201);
+    const otro = await crear(cuerpo({ sku: body['sku'] }));
+    expect(otro.status).toBe(409);
+    expect(otro.body.detail).toBe('Ya existe otro juego con ese SKU.');
   });
 
-  describe('Baja lógica de producto (A2/RNF-008)', () => {
-    it('desactiva el producto sin borrarlo físicamente y dispara auditoría', async () => {
-      const alta = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send(productoValido);
-      const id = alta.body.id as string;
+  it('paso 8: editorial inactiva/inexistente o taxonomía inexistente → 422', async () => {
+    const inactiva = await editorial(false, false);
+    expect((await crear(cuerpo({ editorial_id: inactiva }))).status).toBe(422);
+    expect((await crear(cuerpo({ editorial_id: randomUUID() }))).status).toBe(422);
+    expect((await crear(cuerpo({ niveles: [randomUUID()] }))).status).toBe(422);
+    expect((await crear(cuerpo({ habilidades: [randomUUID()] }))).status).toBe(422);
+  });
+});
 
-      const res = await ctx.request
-        .delete(`/api/v1/admin/products/${id}`)
-        .set('Cookie', `acalud_sesion=${adminToken}`);
-      expect(res.status).toBe(200);
-      expect(res.body.activo).toBe(false);
-
-      const fila = await ctx.pg.query('SELECT is_active FROM products WHERE id = $1', [id]);
-      expect(fila.rows).toHaveLength(1); // sigue existiendo la fila: baja lógica, no física
-      expect(fila.rows[0].is_active).toBe(false);
-
-      const auditoria = await ctx.pg.query(
-        `SELECT * FROM audit_log WHERE entity_type = 'product' AND entity_id = $1 AND action = 'delete'`,
-        [id],
-      );
-      expect(auditoria.rows).toHaveLength(1);
-
-      // El catálogo público ya no lo lista (is_active = false).
-      const publico = await ctx.request.get('/api/v1/catalogo/juegos');
-      const ids = publico.body.datos.map((j: { id: string }) => j.id);
-      expect(ids).not.toContain(id);
-    });
-
-    it('desactivar un producto inexistente responde 404', async () => {
-      const res = await ctx.request
-        .delete('/api/v1/admin/products/dddddddd-dddd-4ddd-8ddd-dddddddddddd')
-        .set('Cookie', `acalud_sesion=${adminToken}`);
-      expect(res.status).toBe(404);
-    });
+describe('CU-30 · edición (paso 4) y baja lógica (A5)', () => {
+  it('reemplaza etiquetas, no toca el stock y audita antes/después', async () => {
+    const id = (await crear(cuerpo())).body.id as string;
+    await ctx.pg.query(`UPDATE products SET stock = 7 WHERE id = $1`, [id]); // como si lo hubiera cargado CU-31
+    const res = await editar(id, cuerpo({ titulo: 'Fracciones II', niveles: [nivel['Secundaria']], materias: [] }));
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ titulo: 'Fracciones II', niveles: [nivel['Secundaria']], materias: [], stock: 7 });
+    const evento = await ctx.pg.query<{ new_values: { antes: { titulo: string }; despues: { titulo: string } } }>(
+      `SELECT new_values FROM audit_log WHERE action = 'product_updated' AND entity_id = $1`,
+      [id],
+    );
+    expect(evento.rows[0]!.new_values.antes.titulo).toBe('Fracciones en Juego');
+    expect(evento.rows[0]!.new_values.despues.titulo).toBe('Fracciones II');
   });
 
-  describe('Reactivación de producto (F2, inverso de la baja lógica)', () => {
-    it('reactiva un producto desactivado, audita y vuelve a listarse en el catálogo público', async () => {
-      const alta = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send(productoValido);
-      const id = alta.body.id as string;
-
-      await ctx.request.delete(`/api/v1/admin/products/${id}`).set('Cookie', `acalud_sesion=${adminToken}`);
-      const previo = await ctx.request.get('/api/v1/catalogo/juegos');
-      expect(previo.body.datos.map((j: { id: string }) => j.id)).not.toContain(id);
-
-      const res = await ctx.request
-        .post(`/api/v1/admin/products/${id}/reactivar`)
-        .set('Cookie', `acalud_sesion=${adminToken}`);
-      expect(res.status).toBe(201);
-      expect(res.body.activo).toBe(true);
-
-      const fila = await ctx.pg.query('SELECT is_active FROM products WHERE id = $1', [id]);
-      expect(fila.rows[0].is_active).toBe(true);
-
-      const auditoria = await ctx.pg.query(
-        `SELECT * FROM audit_log WHERE entity_type = 'product' AND entity_id = $1 AND action = 'reactivate'`,
-        [id],
-      );
-      expect(auditoria.rows).toHaveLength(1);
-
-      const publico = await ctx.request.get('/api/v1/catalogo/juegos');
-      expect(publico.body.datos.map((j: { id: string }) => j.id)).toContain(id);
-    });
-
-    it('reactivar un producto ya activo es idempotente', async () => {
-      const alta = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send(productoValido);
-      const id = alta.body.id as string;
-
-      const res = await ctx.request
-        .post(`/api/v1/admin/products/${id}/reactivar`)
-        .set('Cookie', `acalud_sesion=${adminToken}`);
-      expect(res.status).toBe(201);
-      expect(res.body.activo).toBe(true);
-    });
-
-    it('reactivar un producto inexistente responde 404', async () => {
-      const res = await ctx.request
-        .post('/api/v1/admin/products/dddddddd-dddd-4ddd-8ddd-dddddddddddd/reactivar')
-        .set('Cookie', `acalud_sesion=${adminToken}`);
-      expect(res.status).toBe(404);
-    });
+  it('desactivar desde el formulario también registra product_deactivated', async () => {
+    const id = (await crear(cuerpo())).body.id as string;
+    expect((await editar(id, cuerpo({ activo: false }))).status).toBe(200);
+    const evento = await ctx.pg.query(`SELECT 1 FROM audit_log WHERE action = 'product_deactivated' AND entity_id = $1`, [id]);
+    expect(evento.rows).toHaveLength(1);
   });
 
-  describe('Listado admin (p4)', () => {
-    it('incluye productos inactivos, a diferencia del catálogo público', async () => {
-      const alta = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({ ...productoValido, titulo: 'Producto Listado Test' });
-      const id = alta.body.id as string;
-      await ctx.request
-        .delete(`/api/v1/admin/products/${id}`)
-        .set('Cookie', `acalud_sesion=${adminToken}`);
+  it('A5: baja lógica (nunca borra) y reactivación', async () => {
+    const id = (await crear(cuerpo())).body.id as string;
+    const baja = await ctx.request.delete(`/api/v1/admin/products/${id}`).set(bearer(admin));
+    expect(baja.status).toBe(200);
+    expect(baja.body.activo).toBe(false);
+    expect((await ctx.pg.query(`SELECT 1 FROM products WHERE id = $1`, [id])).rows).toHaveLength(1);
+    const alta = await ctx.request.post(`/api/v1/admin/products/${id}/reactivar`).set(bearer(admin));
+    expect(alta.body.activo).toBe(true);
+  });
 
-      const res = await ctx.request
-        .get('/api/v1/admin/products?q=Producto Listado Test')
-        .set('Cookie', `acalud_sesion=${adminToken}`);
-      expect(res.status).toBe(200);
-      const fila = res.body.datos.find((p: { id: string }) => p.id === id);
-      expect(fila).toBeDefined();
-      expect(fila.activo).toBe(false);
-      expect(fila.tiene_demo).toBe(false);
-      expect(res.body.paginacion.total).toBeGreaterThanOrEqual(1);
-    });
+  it('id inexistente o inválido → 404', async () => {
+    expect((await editar(randomUUID(), cuerpo())).status).toBe(404);
+    expect((await ctx.request.get('/api/v1/admin/products/no-uuid').set(bearer(admin))).status).toBe(404);
+  });
 
-    it('sin rol admin responde 403', async () => {
-      const res = await ctx.request
-        .get('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${docenteToken}`);
-      expect(res.status).toBe(403);
-    });
+  it('un juego v1 sin los datos nuevos se abre con esos campos vacíos para completarlos', async () => {
+    const v1 = await ctx.pg.query<{ id: string }>(
+      `INSERT INTO products (name, price, weight_grams, stock, is_active) VALUES ('Juego viejo', 100, NULL, 3, true) RETURNING id`,
+    );
+    const res = await ctx.request.get(`/api/v1/admin/products/${v1.rows[0]!.id}`).set(bearer(admin));
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ editorial_id: null, sku: null, resumen_pedagogico: null, niveles: [], stock: 3 });
+  });
+});
 
-    it('CU-22 A8: expone la config mayorista en el listado ("Umbral X - Descuento Y%" o null)', async () => {
-      const conConfig = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({
-          ...productoValido,
-          titulo: 'Producto Mayorista Test',
-          umbral_mayorista: 10,
-          descuento_mayorista_porcentaje: 15,
-        });
-      const sinConfig = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({ ...productoValido, titulo: 'Producto Sin Mayorista Test' });
+describe('CU-30 · grilla (paso 3)', () => {
+  it('busca por título o SKU y filtra por editorial, nivel y estado', async () => {
+    const ed = await editorial(false);
+    const sku = `FILT-${randomUUID().slice(0, 6)}`;
+    const a = (await crear(cuerpo({ editorial_id: ed, sku, titulo: 'Geometría Viva', niveles: [nivel['Inicial']] }))).body.id as string;
+    const b = (await crear(cuerpo({ editorial_id: ed, titulo: 'Otro', activo: false }))).body.id as string;
 
-      const res = await ctx.request
-        .get('/api/v1/admin/products?q=Producto Mayorista Test')
-        .set('Cookie', `acalud_sesion=${adminToken}`);
-      const fila = res.body.datos.find((p: { id: string }) => p.id === conConfig.body.id);
-      expect(fila.umbral_mayorista).toBe(10);
-      expect(fila.descuento_mayorista_porcentaje).toBe(15);
+    const porSku = await ctx.request.get(`/api/v1/admin/products?q=${sku}`).set(bearer(admin));
+    expect(porSku.body.datos.map((p: { id: string }) => p.id)).toEqual([a]);
+    expect(porSku.body.datos[0]).toMatchObject({ sku, editorial_nombre: expect.any(String), stock: 0 });
 
-      const res2 = await ctx.request
-        .get('/api/v1/admin/products?q=Producto Sin Mayorista Test')
-        .set('Cookie', `acalud_sesion=${adminToken}`);
-      const fila2 = res2.body.datos.find((p: { id: string }) => p.id === sinConfig.body.id);
-      expect(fila2.umbral_mayorista).toBeNull();
-      expect(fila2.descuento_mayorista_porcentaje).toBeNull();
-    });
-
-    it('CU-22 A11: marca tiene_ordenes cuando el producto ya tiene compras asociadas', async () => {
-      const alta = await ctx.request
-        .post('/api/v1/admin/products')
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({ ...productoValido, titulo: 'Producto Con Ordenes Test' });
-      const productoId = alta.body.id as string;
-
-      const orden = await ctx.pg.query<{ id: string }>(
-        `INSERT INTO orders (order_number, order_type, user_id, status, shipping_method, total_amount)
-         VALUES ($1, 'b2c', (SELECT id FROM users WHERE email = 'admin@test.com'), 'paid', 'home_delivery', 1000)
-         RETURNING id`,
-        [`ACA-TEST-${productoId.slice(0, 8)}`],
-      );
-      await ctx.pg.query(
-        `INSERT INTO order_items (order_id, product_id, product_name_snapshot, quantity, unit_price)
-         VALUES ($1, $2, 'Producto Con Ordenes Test', 1, 1000)`,
-        [orden.rows[0]!.id, productoId],
-      );
-
-      const res = await ctx.request
-        .get('/api/v1/admin/products?q=Producto Con Ordenes Test')
-        .set('Cookie', `acalud_sesion=${adminToken}`);
-      const fila = res.body.datos.find((p: { id: string }) => p.id === productoId);
-      expect(fila.tiene_ordenes).toBe(true);
-
-      // Actualizar la config mayorista de un producto con órdenes no debe fallar (RN-007: la
-      // advertencia es informativa, no bloqueante; las órdenes existentes quedan intactas por
-      // el snapshot de order_items, ya cubierto en checkout.integration.spec.ts).
-      const edicion = await ctx.request
-        .put(`/api/v1/admin/products/${productoId}`)
-        .set('Cookie', `acalud_sesion=${adminToken}`)
-        .send({ ...productoValido, titulo: 'Producto Con Ordenes Test', umbral_mayorista: 5, descuento_mayorista_porcentaje: 10 });
-      expect(edicion.status).toBe(200);
-    });
+    const porEditorial = await ctx.request.get(`/api/v1/admin/products?editorial_id=${ed}`).set(bearer(admin));
+    expect(porEditorial.body.paginacion.total).toBe(2);
+    const inactivos = await ctx.request.get(`/api/v1/admin/products?editorial_id=${ed}&estado=inactivo`).set(bearer(admin));
+    expect(inactivos.body.datos.map((p: { id: string }) => p.id)).toEqual([b]);
+    const porNivel = await ctx.request.get(`/api/v1/admin/products?editorial_id=${ed}&nivel_id=${nivel['Inicial']}`).set(bearer(admin));
+    expect(porNivel.body.datos.map((p: { id: string }) => p.id)).toEqual([a]);
   });
 });

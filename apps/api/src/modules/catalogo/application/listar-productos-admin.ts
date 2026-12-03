@@ -6,7 +6,7 @@ import type {
   PaginaProductosAdmin,
 } from '../domain/ports/productos-admin.repository';
 
-/** CU-19 p4 (y A8.2): listado admin con búsqueda y paginación, incluye inactivos. */
+/** CU-30 paso 3: grilla del Backoffice (búsqueda por título/SKU, filtros por editorial, nivel y estado; incluye inactivos). */
 export class ListarProductosAdmin {
   constructor(private readonly uow: UnidadDeTrabajoCatalogoAdmin) {}
 
@@ -14,7 +14,7 @@ export class ListarProductosAdmin {
     return this.uow.transaccion((repos) => repos.productos.listar(filtro));
   }
 
-  /** CU-19 A1: detalle completo de un producto, para precargar el formulario de edición. */
+  /** CU-30 paso 4: detalle completo para precargar el formulario de edición. */
   async detalle(id: string): Promise<ProductoAdmin> {
     return this.uow.transaccion(async (repos) => {
       const producto = await repos.productos.buscarPorId(id);

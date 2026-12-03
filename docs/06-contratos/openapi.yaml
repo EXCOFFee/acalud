@@ -2202,10 +2202,13 @@ paths:
   /admin/products:
     get:
       tags: [admin-catalogo]
-      summary: Listar productos, incluidos los inactivos (CU-19 p4)
+      summary: Listar juegos, incluidos los inactivos (CU-30 v2, paso 3)
       operationId: listarProductosAdmin
       parameters:
-        - { name: q, in: query, description: Búsqueda por título, schema: { type: string, minLength: 1 } }
+        - { name: q, in: query, description: Búsqueda por título o SKU, schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { name: editorial_id, in: query, schema: { type: string, format: uuid } }
+        - { name: nivel_id, in: query, schema: { type: string, format: uuid } }
+        - { name: estado, in: query, schema: { type: string, enum: [activo, inactivo] } }
         - { $ref: '#/components/parameters/pagina' }
         - name: tamanio
           in: query
@@ -2243,6 +2246,11 @@ paths:
               schema: { $ref: '#/components/schemas/ProductoAdmin' }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
+        '409':
+          description: SKU duplicado (CU-30 A6)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '422':
           description: Entrada inválida (incluye reglas cruzadas RN-003/004/005) o categoría inexistente
           content:
@@ -2326,6 +2334,11 @@ paths:
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: SKU duplicado (CU-30 A6)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '422': { $ref: '#/components/responses/Problem422' }
     delete:
       tags: [admin-catalogo]
@@ -3921,68 +3934,89 @@ components:
     ProductoAdminInput:
       type: object
       description: >
-        Reglas cruzadas (Zod .refine): `marca_propia = true` ⇒ sin `url_externa`; de terceros ⇒
-        `url_externa` obligatoria (RN-003/004). `umbral_mayorista` y
-        `descuento_mayorista_porcentaje` van los dos o ninguno (RN-005 / CU-22).
-      required: [titulo, descripcion, precio, stock, marca_propia]
+        CU-30 v2, paso 5. Sin stock (RN-30.2: lo carga CU-31; si se envía, se ignora), sin URL de
+        compra externa (RN-07) y sin categoría ni demo (Fase 2). Reglas cruzadas: edad_maxima >=
+        edad_minima; jugadores_max >= jugadores_min; umbral_mayorista (>= 2) y
+        descuento_mayorista_porcentaje (> 0 y <= 100) van los dos o ninguno (RN-30.1).
+      required: [editorial_id, sku, titulo, descripcion, resumen_pedagogico, niveles, habilidades,
+                 edad_minima, jugadores_min, jugadores_max, duracion_minutos, peso_gramos, precio]
       properties:
-        titulo: { type: string, minLength: 1, maxLength: 200 }
-        descripcion: { type: string, minLength: 1 }
-        precio: { type: number, minimum: 0 }
-        stock: { type: integer, minimum: 0 }
-        marca_propia: { type: boolean }
-        url_externa: { type: [string, 'null'], format: uri }
-        categoria_id: { type: [string, 'null'], format: uuid }
-        umbral_mayorista: { type: [integer, 'null'], minimum: 1, description: Cantidad mínima para el descuento (CU-22) }
-        descuento_mayorista_porcentaje: { type: [number, 'null'], minimum: 0, maximum: 100 }
+        editorial_id: { type: string, format: uuid, description: Editorial activa (la marca propia también es una editorial) }
+        sku: { type: string, minLength: 1, maxLength: 60 }
+        titulo: { type: string, minLength: 1, maxLength: 180 }
+        descripcion: { type: string, minLength: 1, maxLength: 10000 }
         imagen_url: { type: [string, 'null'], format: uri, description: La que devuelve POST /admin/products/imagen }
+        resumen_pedagogico: { type: string, minLength: 1, maxLength: 10000 }
+        notas_continuidad: { type: [string, 'null'], maxLength: 10000, description: Plan de Continuidad Pedagógica }
+        tutorial_url: { type: [string, 'null'], format: uri }
+        niveles: { type: array, minItems: 1, uniqueItems: true, items: { type: string, format: uuid } }
+        materias: { type: array, uniqueItems: true, default: [], items: { type: string, format: uuid } }
+        habilidades: { type: array, minItems: 1, uniqueItems: true, items: { type: string, format: uuid } }
+        edad_minima: { type: integer, minimum: 3 }
+        edad_maxima: { type: [integer, 'null'], minimum: 3 }
+        jugadores_min: { type: integer, minimum: 1 }
+        jugadores_max: { type: integer, minimum: 1 }
+        duracion_minutos: { type: integer, minimum: 1 }
+        peso_gramos: { type: integer, minimum: 1 }
+        largo_cm: { type: [integer, 'null'], minimum: 1 }
+        ancho_cm: { type: [integer, 'null'], minimum: 1 }
+        alto_cm: { type: [integer, 'null'], minimum: 1 }
+        precio: { type: number, minimum: 0, description: Precio minorista B2C }
+        umbral_mayorista: { type: [integer, 'null'], minimum: 2 }
+        descuento_mayorista_porcentaje: { type: [number, 'null'], exclusiveMinimum: 0, maximum: 100 }
+        activo: { type: boolean, default: true }
 
     ProductoAdmin:
       type: object
-      required:
-        - id
-        - titulo
-        - descripcion
-        - precio
-        - stock
-        - marca_propia
-        - url_externa
-        - categoria_id
-        - umbral_mayorista
-        - descuento_mayorista_porcentaje
-        - imagen_url
-        - activo
-        - creado_en
-        - actualizado_en
+      description: Los juegos v1 pueden traer en null los campos que v2 vuelve obligatorios; el formulario los pide al editar.
+      required: [id, editorial_id, editorial_nombre, sku, titulo, descripcion, imagen_url, resumen_pedagogico,
+                 notas_continuidad, tutorial_url, niveles, materias, habilidades, edad_minima, edad_maxima,
+                 jugadores_min, jugadores_max, duracion_minutos, peso_gramos, largo_cm, ancho_cm, alto_cm,
+                 precio, umbral_mayorista, descuento_mayorista_porcentaje, stock, activo, creado_en, actualizado_en]
       properties:
         id: { type: string, format: uuid }
+        editorial_id: { type: [string, 'null'], format: uuid }
+        editorial_nombre: { type: [string, 'null'] }
+        sku: { type: [string, 'null'] }
         titulo: { type: string }
         descripcion: { type: string }
+        imagen_url: { type: [string, 'null'] }
+        resumen_pedagogico: { type: [string, 'null'] }
+        notas_continuidad: { type: [string, 'null'] }
+        tutorial_url: { type: [string, 'null'] }
+        niveles: { type: array, items: { type: string, format: uuid } }
+        materias: { type: array, items: { type: string, format: uuid } }
+        habilidades: { type: array, items: { type: string, format: uuid } }
+        edad_minima: { type: [integer, 'null'] }
+        edad_maxima: { type: [integer, 'null'] }
+        jugadores_min: { type: [integer, 'null'] }
+        jugadores_max: { type: [integer, 'null'] }
+        duracion_minutos: { type: [integer, 'null'] }
+        peso_gramos: { type: [integer, 'null'] }
+        largo_cm: { type: [integer, 'null'] }
+        ancho_cm: { type: [integer, 'null'] }
+        alto_cm: { type: [integer, 'null'] }
         precio: { type: number }
-        stock: { type: integer }
-        marca_propia: { type: boolean }
-        url_externa: { type: [string, 'null'] }
-        categoria_id: { type: [string, 'null'], format: uuid }
         umbral_mayorista: { type: [integer, 'null'] }
         descuento_mayorista_porcentaje: { type: [number, 'null'] }
-        imagen_url: { type: [string, 'null'] }
+        stock: { type: integer, description: Solo lectura (RN-30.2) }
         activo: { type: boolean }
         creado_en: { type: string, format: date-time }
         actualizado_en: { type: string, format: date-time }
 
     ProductoAdminFila:
       type: object
-      required: [id, titulo, precio, stock, activo, tiene_demo, umbral_mayorista, descuento_mayorista_porcentaje, tiene_ordenes]
+      required: [id, sku, titulo, editorial_nombre, precio, stock, activo, umbral_mayorista, descuento_mayorista_porcentaje]
       properties:
         id: { type: string, format: uuid }
+        sku: { type: [string, 'null'] }
         titulo: { type: string }
+        editorial_nombre: { type: [string, 'null'] }
         precio: { type: number }
-        stock: { type: integer }
+        stock: { type: integer, description: Solo lectura (RN-30.2) }
         activo: { type: boolean }
-        tiene_demo: { type: boolean }
-        umbral_mayorista: { type: [integer, 'null'], description: 'null = "Sin configuración" (CU-22 A8)' }
+        umbral_mayorista: { type: [integer, 'null'], description: 'null = sin descuento por volumen' }
         descuento_mayorista_porcentaje: { type: [number, 'null'] }
-        tiene_ordenes: { type: boolean, description: Para la advertencia no bloqueante de CU-22 A11 }
 
     ConfiguracionDemo:
       type: object

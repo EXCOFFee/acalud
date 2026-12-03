@@ -3,26 +3,24 @@ import type { UnidadDeTrabajoCatalogoAdmin } from '../domain/ports/catalogo-admi
 import type { ProductoAdmin } from '../domain/producto-admin';
 
 /**
- * F2 · Reactivar producto desactivado. Inverso de `DesactivarProducto` — no lo reemplaza, es su
- * propia operación (RN-002: cada operación del catálogo se audita por separado).
+ * Reactivar un juego desactivado (inverso de A5). CU-30 lo contempla como el "Activar" de las
+ * acciones de la grilla (paso 3: "Activar/Desactivar").
  */
 export class ReactivarProducto {
   constructor(private readonly uow: UnidadDeTrabajoCatalogoAdmin) {}
 
   async ejecutar(id: string, adminId: string): Promise<ProductoAdmin> {
     return this.uow.transaccion(async (repos) => {
-      const producto = await repos.productos.reactivar(id);
-      if (producto === null) throw new ProductoAdminNoEncontrado();
-
+      if (!(await repos.productos.cambiarEstado(id, true))) throw new ProductoAdminNoEncontrado();
       await repos.auditoria.registrar({
-        tipo: 'reactivate',
-        sujetoTipo: 'product',
-        sujetoId: producto.id,
+        tipo: 'product_updated',
+        modulo: 'backoffice',
+        sujetoTipo: 'products',
+        sujetoId: id,
         actorId: adminId,
-        datos: { name: producto.name },
+        datos: { activo: true },
       });
-
-      return producto;
+      return (await repos.productos.buscarPorId(id))!;
     });
   }
 }
