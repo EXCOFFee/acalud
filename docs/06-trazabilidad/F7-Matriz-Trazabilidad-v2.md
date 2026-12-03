@@ -60,7 +60,7 @@ A medida que se termina cada CU, se completa la columna **Avance** con el archiv
 | Orden | CU | Nombre | RF | Estado vs v1 | Tablas v2 | Rutas v1 que se reutilizan o reemplazan | Pantalla v1 | Decisiones | Avance |
 |---|---|---|---|---|---|---|---|---|---|
 | 3.1 | CU-16 | Registrar Institución Educativa | RF-14 | Existe con cambios | `institutions`, `institution_levels`, `institution_members`, `pi_form_templates` | `POST /instituciones`, `GET /instituciones/mine` (pasa a devolver varias) | `/institucion/registrar`, `/institucion` | V9, V12 | Hecho (rama `v2/cu-16-registrar-institucion`) · `instituciones.integration.spec.ts` + `cuit.spec.ts`. Pendiente: panel `/institucion` aún con textos v1; accesos a CU-17/21 cuando existan |
-| 3.2 | CU-21 | Gestionar Plantel Docente | RF-20 | Nuevo | `institution_members` + invitaciones pendientes (V8) | — | `/institucion/docentes` (se rehace) | V8, V11 | Pendiente |
+| 3.2 | CU-21 | Gestionar Plantel Docente | RF-20 | Nuevo | `institution_members` (0034) + invitaciones a correo (V8) | `/instituciones/{id}/plantel*`, `/docentes/me/invitaciones*` (nuevas) | `/institucion/plantel`, `/invitaciones` (nuevas) | V8, V11 | Hecho (rama `v2/cu-21-plantel-docente`) · `plantel.integration.spec.ts` |
 | 3.3 | CU-17 | Solicitar Cotización B2B | RF-15 | Nuevo | `b2b_quotes`, `b2b_quote_items`, `ludoteca_packages` | — | — | — | Pendiente |
 | 3.4 | CU-18 | Aprobar Presupuesto y Registrar Pago | RF-17 | Nuevo | `b2b_quotes`, `subscriptions`, `subscription_payments` | Reutiliza el adaptador y el webhook de Mercado Pago | — | V1 | Pendiente |
 | 3.5 | CU-37 | Ver Cotizaciones, Suscripción y Pagos *(borrador)* | RF-15, RF-17 | Nuevo | `subscriptions`, `b2b_quotes`, `subscription_payments` | — | — | V2 | Pendiente (requiere aprobar el borrador) |
@@ -244,7 +244,7 @@ Rama: `v2/fase2-esquema`. Todavía no está en `main`, así que no se aplicó en
 
 | Cambio | CU |
 |---|---|
-| `institutional_teachers` → `institution_members` (`is_admin` → `role`; `unlinked` → `revoked`) — `uq_single_admin_per_user` ya se quitó (0033, CU-16) | CU-21 |
+| ~~`institutional_teachers` → `institution_members`~~ — hecho en 0034 (CU-21). Quedan las columnas FK `institutional_teacher_id` de `game_sessions` / `institutional_assignments` | CU-23 a CU-26 |
 | `levels` → `educational_levels` | CU-30 / CU-05 |
 | `users.role` `docente` → `global_role` `buyer` | CU-01 / CU-02 |
 | `user_tokens` → `auth_tokens` | CU-04 / CU-06 |
