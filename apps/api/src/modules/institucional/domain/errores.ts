@@ -121,6 +121,22 @@ export class EstadoMiembroNoPermite extends ErrorDeDominio {
   }
 }
 
+/** CU-21 A3: la invitación no existe, no es del usuario o ya no está pendiente. → 404. */
+export class InvitacionNoEncontrada extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('No encontramos esa invitación pendiente.');
+  }
+}
+
+/** RN-21.1: el usuario ya tiene una membresía en esa institución (por otra vía). → 409. */
+export class YaEsMiembroDeLaInstitucion extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Ya formás parte del plantel de esta institución.');
+  }
+}
+
 /** CU-16 A7 / RN-08: nivel inexistente o no habilitado para ludotecas B2B. → 422. */
 export class NivelNoHabilitadoB2B extends ErrorDeDominio {
   readonly clase = 'VALIDATION' as const;

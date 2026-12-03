@@ -427,3 +427,105 @@ describe('CU-21 · rehabilitar (A7, decisión V8)', () => {
     expect((await accion(encargado.token, id, mId, 'rehabilitacion', {})).status).toBe(422);
   });
 });
+
+const misInvitaciones = (token: string) => ctx.request.get('/api/v1/docentes/me/invitaciones').set(bearer(token));
+const responder = (token: string, miembroId: string, accionDocente: 'aceptacion' | 'rechazo') =>
+  ctx.request.post(`/api/v1/docentes/me/invitaciones/${miembroId}/${accionDocente}`).set(bearer(token));
+
+describe('CU-21 · el docente acepta o rechaza (A3)', () => {
+  it('ve la invitación al iniciar sesión, la acepta y queda activo en la ludoteca', async () => {
+    const { id, encargado } = await escuela('Escuela del Bosque');
+    const docente = await cuenta();
+    const alta = await invitar(encargado.token, id, { email: docente.email });
+    const miembroId = alta.body.miembro.miembro_id as string;
+
+    const lista = await misInvitaciones(docente.token);
+    expect(lista.status).toBe(200);
+    expect(lista.body.invitaciones).toEqual([
+      expect.objectContaining({ miembro_id: miembroId, institucion_id: id, institucion_nombre: 'Escuela del Bosque', rol: 'docente' }),
+    ]);
+
+    const ok = await responder(docente.token, miembroId, 'aceptacion');
+    expect(ok.status).toBe(200);
+    expect(ok.body.institucion_id).toBe(id);
+    const fila = await ctx.pg.query<{ status: string; joined_at: Date | null }>(
+      `SELECT status, joined_at FROM institution_members WHERE id = $1`,
+      [miembroId],
+    );
+    expect(fila.rows[0]!.status).toBe('active');
+    expect(fila.rows[0]!.joined_at).not.toBeNull();
+    const evento = await ctx.pg.query(`SELECT 1 FROM audit_log WHERE action = 'member_accepted' AND entity_id = $1`, [miembroId]);
+    expect(evento.rows).toHaveLength(1);
+    // Ya no figura como pendiente y no se puede aceptar dos veces.
+    expect((await misInvitaciones(docente.token)).body.invitaciones).toEqual([]);
+    expect((await responder(docente.token, miembroId, 'aceptacion')).status).toBe(404);
+  });
+
+  it('rechazar la deja revocada (V8 b) y avisa a los encargados', async () => {
+    const { id, encargado } = await escuela();
+    const docente = await cuenta();
+    const miembroId = (await invitar(encargado.token, id, { email: docente.email })).body.miembro.miembro_id as string;
+
+    expect((await responder(docente.token, miembroId, 'rechazo')).status).toBe(204);
+    const fila = await ctx.pg.query<{ status: string }>(`SELECT status FROM institution_members WHERE id = $1`, [miembroId]);
+    expect(fila.rows[0]!.status).toBe('revoked');
+    const evento = await ctx.pg.query(`SELECT 1 FROM audit_log WHERE action = 'member_invitation_declined' AND entity_id = $1`, [
+      miembroId,
+    ]);
+    expect(evento.rows).toHaveLength(1);
+    const aviso = await ctx.pg.query(
+      `SELECT 1 FROM notifications WHERE recipient_user_id = $1 AND type = 'invitacion_plantel_rechazada'`,
+      [encargado.id],
+    );
+    expect(aviso.rows).toHaveLength(1);
+  });
+
+  it('nadie acepta la invitación de otro', async () => {
+    const { id, encargado } = await escuela();
+    const docente = await cuenta();
+    const miembroId = (await invitar(encargado.token, id, { email: docente.email })).body.miembro.miembro_id as string;
+    const intruso = await cuenta();
+    expect((await responder(intruso.token, miembroId, 'aceptacion')).status).toBe(404);
+    expect((await responder(intruso.token, miembroId, 'rechazo')).status).toBe(404);
+    expect((await responder(intruso.token, 'no-es-uuid', 'aceptacion')).status).toBe(404);
+  });
+
+  it('RN-21.1: aceptar otra escuela no afecta la membresía que ya tenía', async () => {
+    const a = await escuela();
+    const b = await escuela();
+    const docente = await cuenta();
+    await agregarMiembro(a.id, docente.id, 'docente', 'active');
+    const miembroB = (await invitar(b.encargado.token, b.id, { email: docente.email })).body.miembro.miembro_id as string;
+    expect((await responder(docente.token, miembroB, 'aceptacion')).status).toBe(200);
+    const activas = await ctx.pg.query(`SELECT 1 FROM institution_members WHERE user_id = $1 AND status = 'active'`, [docente.id]);
+    expect(activas.rows).toHaveLength(2);
+  });
+
+  it('V8: la invitación a un correo sin cuenta se reclama solo con el correo VERIFICADO', async () => {
+    const { id, encargado } = await escuela();
+    const email = `${randomUUID()}@futuro-docente.edu.ar`;
+    const miembroId = (await invitar(encargado.token, id, { email, invitar_sin_cuenta: true })).body.miembro.miembro_id as string;
+
+    // Se registra con ese correo pero todavía no lo verificó: no ve ni puede tomar la invitación.
+    await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, nombre: 'Nueva', apellido: 'Docente' });
+    const sinVerificar = (await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW })).body.token as string;
+    expect((await misInvitaciones(sinVerificar)).body.invitaciones).toEqual([]);
+    expect((await responder(sinVerificar, miembroId, 'aceptacion')).status).toBe(404);
+
+    // Verificado: la ve y la acepta; la membresía queda a nombre de su cuenta.
+    await ctx.pg.query(`UPDATE users SET email_verified = true WHERE email = $1`, [email]);
+    const verificado = (await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW })).body.token as string;
+    expect((await misInvitaciones(verificado)).body.invitaciones).toHaveLength(1);
+    expect((await responder(verificado, miembroId, 'aceptacion')).status).toBe(200);
+    const fila = await ctx.pg.query<{ user_id: string; status: string }>(
+      `SELECT m.user_id, m.status FROM institution_members m WHERE m.id = $1`,
+      [miembroId],
+    );
+    const usuarioId = (await ctx.pg.query<{ id: string }>(`SELECT id FROM users WHERE email = $1`, [email])).rows[0]!.id;
+    expect(fila.rows[0]).toEqual({ user_id: usuarioId, status: 'active' });
+  });
+
+  it('sin sesión → 401', async () => {
+    expect((await ctx.request.get('/api/v1/docentes/me/invitaciones')).status).toBe(401);
+  });
+});

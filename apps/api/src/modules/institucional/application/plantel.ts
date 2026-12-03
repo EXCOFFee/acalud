@@ -1,6 +1,7 @@
 import {
   CorreoSinCuenta,
   EstadoMiembroNoPermite,
+  InvitacionNoEncontrada,
   InvitacionNoPendiente,
   MiembroNoEncontrado,
   MiembroRevocado,
@@ -311,6 +312,94 @@ export class RehabilitarMiembro {
       }
       const actualizado = await repos.plantel.buscarMiembro(input.institucionId, miembro.id);
       return { miembro: aDto(actualizado!) };
+    });
+  }
+}
+
+// ── Lado del docente invitado (CU-21 A3) ──────────────────────────────────────
+
+export interface InvitacionDto {
+  miembro_id: string;
+  institucion_id: string;
+  institucion_nombre: string;
+  rol: RolMiembro;
+  invitado_en: string;
+}
+
+export interface UsuarioInvitado {
+  id: string;
+  email: string;
+  /** Solo con el correo verificado se reclaman invitaciones hechas a ese correo (V8). */
+  verificado: boolean;
+}
+
+/** A3: el docente ve sus invitaciones pendientes al iniciar sesión (sin perder otras escuelas). */
+export class VerMisInvitaciones {
+  constructor(private readonly uow: UnidadDeTrabajoInstitucional) {}
+
+  async ejecutar(usuario: UsuarioInvitado): Promise<{ invitaciones: InvitacionDto[] }> {
+    return this.uow.transaccion(async (repos) => {
+      const lista = await repos.plantel.listarInvitacionesDe(usuario.id, usuario.email, usuario.verificado);
+      return {
+        invitaciones: lista.map((i) => ({
+          miembro_id: i.miembroId,
+          institucion_id: i.institucionId,
+          institucion_nombre: i.institucionNombre,
+          rol: i.rol,
+          invitado_en: i.invitadoEn.toISOString(),
+        })),
+      };
+    });
+  }
+}
+
+/** A3 · Aceptar: pasa a 'active' con joined_at y habilita la ludoteca (CU-22). */
+export class AceptarInvitacion {
+  constructor(private readonly uow: UnidadDeTrabajoInstitucional) {}
+
+  async ejecutar(usuario: UsuarioInvitado, miembroId: string): Promise<{ institucion_id: string }> {
+    return this.uow.transaccion(async (repos) => {
+      const inv = await repos.plantel.buscarInvitacionDe(miembroId, usuario.id, usuario.email, usuario.verificado);
+      if (inv === null) throw new InvitacionNoEncontrada();
+      await repos.plantel.aceptar(inv.miembroId, usuario.id);
+      await repos.auditoria.registrar({
+        tipo: 'member_accepted',
+        modulo: 'b2b',
+        sujetoTipo: 'institution_members',
+        sujetoId: inv.miembroId,
+        actorId: usuario.id,
+      });
+      return { institucion_id: inv.institucionId };
+    });
+  }
+}
+
+/** A3 · Rechazar: queda 'revoked' (decisión V8 b) y se avisa a los encargados. */
+export class RechazarInvitacion {
+  constructor(private readonly uow: UnidadDeTrabajoInstitucional) {}
+
+  async ejecutar(usuario: UsuarioInvitado, miembroId: string): Promise<void> {
+    await this.uow.transaccion(async (repos) => {
+      const inv = await repos.plantel.buscarInvitacionDe(miembroId, usuario.id, usuario.email, usuario.verificado);
+      if (inv === null) throw new InvitacionNoEncontrada();
+      await repos.plantel.rechazar(inv.miembroId, usuario.id);
+      await repos.auditoria.registrar({
+        tipo: 'member_invitation_declined',
+        modulo: 'b2b',
+        sujetoTipo: 'institution_members',
+        sujetoId: inv.miembroId,
+        actorId: usuario.id,
+      });
+      for (const encargado of await repos.plantel.usuariosEncargadosActivos(inv.institucionId)) {
+        await repos.notificaciones.crear({
+          destinatarioId: encargado,
+          tipo: 'invitacion_plantel_rechazada',
+          titulo: 'Rechazaron una invitación al plantel',
+          mensaje: `${usuario.email} rechazó la invitación a la ludoteca de ${inv.institucionNombre}.`,
+          entidadTipo: 'institution_members',
+          entidadId: inv.miembroId,
+        });
+      }
     });
   }
 }

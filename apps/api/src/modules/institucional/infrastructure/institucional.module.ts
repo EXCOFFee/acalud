@@ -22,9 +22,13 @@ import { UnidadDeTrabajoInstitucionalPg } from './persistencia/unidad-de-trabajo
 
 import { DocentesController } from './http/docentes.controller';
 import { PlantelController } from './http/plantel.controller';
+import { InvitacionesController } from './http/invitaciones.controller';
 import {
+  AceptarInvitacion,
   CambiarRolMiembro,
   InvitarMiembro,
+  RechazarInvitacion,
+  VerMisInvitaciones,
   ReenviarInvitacion,
   RehabilitarMiembro,
   RevocarMiembro,
@@ -36,7 +40,7 @@ import { VerMisJuegosAsignados } from '../application/ver-mis-juegos-asignados';
 
 /** BC Institucional (CU-23 … CU-33). Composición propia: no reutiliza la UoW de Identidad (ADR-002). */
 @Module({
-  controllers: [InstitucionesController, DocentesController, PlantelController],
+  controllers: [InstitucionesController, DocentesController, PlantelController, InvitacionesController],
   providers: [
     {
       provide: UOW_INSTITUCIONAL,
@@ -68,6 +72,21 @@ import { VerMisJuegosAsignados } from '../application/ver-mis-juegos-asignados';
     {
       provide: CambiarRolMiembro,
       useFactory: (uow: UnidadDeTrabajoInstitucional): CambiarRolMiembro => new CambiarRolMiembro(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerMisInvitaciones,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerMisInvitaciones => new VerMisInvitaciones(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: AceptarInvitacion,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): AceptarInvitacion => new AceptarInvitacion(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: RechazarInvitacion,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): RechazarInvitacion => new RechazarInvitacion(uow),
       inject: [UOW_INSTITUCIONAL],
     },
     {

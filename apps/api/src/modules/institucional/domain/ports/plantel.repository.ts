@@ -63,4 +63,32 @@ export interface PlantelRepository {
   cambiarRol(miembroId: string, rol: RolMiembro): Promise<void>;
   /** CU-21 A7 + decisión V8: vuelve a 'invited' (con nueva invited_at) para consentimiento. */
   rehabilitar(miembroId: string, rol: RolMiembro): Promise<void>;
+
+  // ── Lado del docente invitado (CU-21 A3) ──
+  /**
+   * Invitaciones pendientes del usuario: las hechas a su cuenta y, si `incluirPorEmail` (correo
+   * verificado), las hechas a su correo cuando todavía no tenía cuenta (decisión V8).
+   */
+  listarInvitacionesDe(usuarioId: string, email: string, incluirPorEmail: boolean): Promise<InvitacionRecibida[]>;
+  /** Una invitación pendiente del usuario, bloqueada (FOR UPDATE); null si no es suya o no está pendiente. */
+  buscarInvitacionDe(
+    miembroId: string,
+    usuarioId: string,
+    email: string,
+    incluirPorEmail: boolean,
+  ): Promise<InvitacionRecibida | null>;
+  /** A3 aceptar: 'active', joined_at = now() y user_id = el usuario (reclama las de V8). */
+  aceptar(miembroId: string, usuarioId: string): Promise<void>;
+  /** A3 rechazar: 'revoked' (decisión V8 b), user_id = el usuario. */
+  rechazar(miembroId: string, usuarioId: string): Promise<void>;
+  /** Usuarios encargados activos (A3: "notifica al Encargado" el rechazo). */
+  usuariosEncargadosActivos(institucionId: string): Promise<string[]>;
+}
+
+export interface InvitacionRecibida {
+  miembroId: string;
+  institucionId: string;
+  institucionNombre: string;
+  rol: RolMiembro;
+  invitadoEn: Date;
 }

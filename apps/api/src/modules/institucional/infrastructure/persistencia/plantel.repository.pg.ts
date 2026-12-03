@@ -1,9 +1,10 @@
 import type { PoolClient } from 'pg';
-import { MiembroYaEnPlantel } from '../../domain/errores';
+import { MiembroYaEnPlantel, YaEsMiembroDeLaInstitucion } from '../../domain/errores';
 import type {
   CuentaUsuario,
   EstadoMiembro,
   FiltroPlantel,
+  InvitacionRecibida,
   Miembro,
   PlantelRepository,
   RolMiembro,
@@ -182,4 +183,92 @@ export class PlantelRepositoryPg implements PlantelRepository {
       throw e;
     }
   }
+
+  // ── Lado del docente invitado (CU-21 A3) ──
+
+  /** Condición "esta invitación es del usuario": por cuenta, o por correo verificado (V8). */
+  private static readonly ES_DEL_USUARIO = `
+    m.status = 'invited' AND i.status = 'active'
+    AND (m.user_id = $1
+         OR ($3::boolean AND m.user_id IS NULL AND lower(m.invited_email) = lower($2)))`;
+
+  async listarInvitacionesDe(usuarioId: string, email: string, incluirPorEmail: boolean): Promise<InvitacionRecibida[]> {
+    const r = await this.client.query<FilaInvitacion>(
+      `SELECT m.id, m.institution_id, i.legal_name, m.role, m.invited_at
+         FROM institution_members m JOIN institutions i ON i.id = m.institution_id
+        WHERE ${PlantelRepositoryPg.ES_DEL_USUARIO}
+        ORDER BY m.invited_at DESC`,
+      [usuarioId, email, incluirPorEmail],
+    );
+    return r.rows.map(aInvitacion);
+  }
+
+  async buscarInvitacionDe(
+    miembroId: string,
+    usuarioId: string,
+    email: string,
+    incluirPorEmail: boolean,
+  ): Promise<InvitacionRecibida | null> {
+    const r = await this.client.query<FilaInvitacion>(
+      `SELECT m.id, m.institution_id, i.legal_name, m.role, m.invited_at
+         FROM institution_members m JOIN institutions i ON i.id = m.institution_id
+        WHERE ${PlantelRepositoryPg.ES_DEL_USUARIO} AND m.id = $4
+        FOR UPDATE OF m`,
+      [usuarioId, email, incluirPorEmail, miembroId],
+    );
+    return r.rows[0] ? aInvitacion(r.rows[0]) : null;
+  }
+
+  async aceptar(miembroId: string, usuarioId: string): Promise<void> {
+    await this.reclamar(
+      `UPDATE institution_members SET status = 'active', joined_at = now(), user_id = $2 WHERE id = $1`,
+      miembroId,
+      usuarioId,
+    );
+  }
+
+  async rechazar(miembroId: string, usuarioId: string): Promise<void> {
+    await this.reclamar(
+      `UPDATE institution_members SET status = 'revoked', revoked_at = now(), user_id = $2 WHERE id = $1`,
+      miembroId,
+      usuarioId,
+    );
+  }
+
+  async usuariosEncargadosActivos(institucionId: string): Promise<string[]> {
+    const r = await this.client.query<{ user_id: string }>(
+      `SELECT user_id FROM institution_members
+        WHERE institution_id = $1 AND role = 'encargado' AND status = 'active' AND user_id IS NOT NULL`,
+      [institucionId],
+    );
+    return r.rows.map((f) => f.user_id);
+  }
+
+  /** Al reclamar una invitación por correo (V8) puede chocar con otra membresía del usuario (RN-21.1). */
+  private async reclamar(sql: string, miembroId: string, usuarioId: string): Promise<void> {
+    try {
+      await this.client.query(sql, [miembroId, usuarioId]);
+    } catch (e) {
+      if ((e as { code?: string }).code === PG_VIOLACION_UNICIDAD) throw new YaEsMiembroDeLaInstitucion();
+      throw e;
+    }
+  }
+}
+
+interface FilaInvitacion {
+  id: string;
+  institution_id: string;
+  legal_name: string;
+  role: RolMiembro;
+  invited_at: Date;
+}
+
+function aInvitacion(f: FilaInvitacion): InvitacionRecibida {
+  return {
+    miembroId: f.id,
+    institucionId: f.institution_id,
+    institucionNombre: f.legal_name,
+    rol: f.role,
+    invitadoEn: f.invited_at,
+  };
 }
