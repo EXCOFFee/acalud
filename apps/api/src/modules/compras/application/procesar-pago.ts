@@ -1,7 +1,7 @@
 import { StockInsuficiente } from '../domain/errores';
 import type { ResultadoPago } from '../domain/pedido';
 import type { UnidadDeTrabajoCompras } from '../domain/ports/checkout.repository';
-import type { PaymentProvider } from '../domain/ports/payment-provider.port';
+import type { PaymentProvider } from '../../../platform/pagos/payment-provider.port';
 import { redondear2 } from '../domain/precio';
 
 /**

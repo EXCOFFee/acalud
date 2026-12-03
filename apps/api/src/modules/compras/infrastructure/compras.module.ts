@@ -13,11 +13,10 @@ import {
   UNIDAD_DE_TRABAJO_COMPRAS,
   type UnidadDeTrabajoCompras,
 } from '../domain/ports/checkout.repository';
-import { PAYMENT_PROVIDER, type PaymentProvider } from '../domain/ports/payment-provider.port';
+import { PAYMENT_PROVIDER, type PaymentProvider } from '../../../platform/pagos/payment-provider.port';
 import { CarritoController } from './http/carrito.controller';
 import { CheckoutController } from './http/checkout.controller';
 import { EnvioController } from './http/envio.controller';
-import { crearPaymentProvider } from './payment-provider.factory';
 import { CarritoRepositoryPg } from './persistencia/carrito.repository.pg';
 import { EnvioRepositoryPg } from './persistencia/envio.repository.pg';
 import { UnidadDeTrabajoComprasPg } from './persistencia/unidad-de-trabajo.pg';
@@ -43,7 +42,6 @@ export const TRACKING_REPOSITORY = Symbol('TrackingRepository');
 @Module({
   controllers: [CarritoController, CheckoutController, HistorialController, EnvioController],
   providers: [
-    { provide: PAYMENT_PROVIDER, useFactory: () => crearPaymentProvider() },
     {
       provide: CARRITO_REPOSITORY,
       useFactory: (pool: Pool): CarritoRepository => new CarritoRepositoryPg(pool),
@@ -120,6 +118,5 @@ export const TRACKING_REPOSITORY = Symbol('TrackingRepository');
       inject: [ENVIO_REPOSITORY, SHIPPING_PROVIDER],
     },
   ],
-  exports: [PAYMENT_PROVIDER],
 })
 export class ComprasModule {}

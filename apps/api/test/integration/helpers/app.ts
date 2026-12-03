@@ -9,8 +9,8 @@ import { Client } from 'pg';
 import supertest from 'supertest';
 import { AppModule } from '../../../src/app.module';
 import { configurarApp } from '../../../src/configurar-app';
-import { MercadoPagoFakeAdapter } from '../../../src/modules/compras/infrastructure/adapters/mercado-pago-fake.adapter';
-import { PAYMENT_PROVIDER } from '../../../src/modules/compras/domain/ports/payment-provider.port';
+import { MercadoPagoFakeAdapter } from '../../../src/platform/pagos/mercado-pago-fake.adapter';
+import { PAYMENT_PROVIDER } from '../../../src/platform/pagos/payment-provider.port';
 import { aplicarMigraciones } from '../../../src/platform/db/migrator';
 
 const MIGRACIONES_DIR = resolve(process.cwd(), '../../infra/migrations');

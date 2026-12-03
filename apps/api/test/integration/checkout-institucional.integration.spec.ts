@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ProcesarPago } from '../../src/modules/compras/application/procesar-pago';
-import { MercadoPagoFakeAdapter } from '../../src/modules/compras/infrastructure/adapters/mercado-pago-fake.adapter';
+import { MercadoPagoFakeAdapter } from '../../src/platform/pagos/mercado-pago-fake.adapter';
 import { type CtxApp, levantarApp } from './helpers/app';
 
 // CU-24 · Adquirir Lote B2B (unidad 2: checkout institucional — order_type/institution_id;

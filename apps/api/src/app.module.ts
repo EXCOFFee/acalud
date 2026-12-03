@@ -5,6 +5,7 @@ import { HealthModule } from './platform/health/health.module';
 import { EmailModule } from './platform/email/email.module';
 import { OutboxModule } from './platform/outbox/outbox.module';
 import { StorageModule } from './platform/storage/storage.module';
+import { PagosModule } from './platform/pagos/pagos.module';
 import { IdentidadModule } from './modules/identidad/infrastructure/identidad.module';
 import { CatalogoModule } from './modules/catalogo/infrastructure/catalogo.module';
 import { ComprasModule } from './modules/compras/infrastructure/compras.module';
@@ -25,6 +26,7 @@ import { ComunidadModule } from './modules/comunidad/infrastructure/comunidad.mo
     EmailModule,
     OutboxModule,
     StorageModule,
+    PagosModule,
     IdentidadModule,
     CatalogoModule,
     ComprasModule,

@@ -3,7 +3,7 @@ import type {
   PagoExterno,
   PaymentProvider,
   PreferenciaDePago,
-} from '../../domain/ports/payment-provider.port';
+} from './payment-provider.port';
 
 const PREFIJO_PAGO = 'fake-pay-';
 const PREFIJO_RECHAZO = 'fake-reject-';

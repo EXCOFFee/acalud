@@ -15,7 +15,7 @@ import type { EnvioRepository } from '../../src/modules/compras/domain/ports/env
 import type {
   CrearPreferenciaInput,
   PaymentProvider,
-} from '../../src/modules/compras/domain/ports/payment-provider.port';
+} from '../../src/platform/pagos/payment-provider.port';
 import type {
   CotizarInput,
   ShippingProvider,

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { MercadoPagoFakeAdapter } from '../../src/modules/compras/infrastructure/adapters/mercado-pago-fake.adapter';
-import { MercadoPagoAdapter } from '../../src/modules/compras/infrastructure/adapters/mercado-pago.adapter';
-import { crearPaymentProvider } from '../../src/modules/compras/infrastructure/payment-provider.factory';
+import { MercadoPagoFakeAdapter } from '../../src/platform/pagos/mercado-pago-fake.adapter';
+import { MercadoPagoAdapter } from '../../src/platform/pagos/mercado-pago.adapter';
+import { crearPaymentProvider } from '../../src/platform/pagos/payment-provider.factory';
 
 function respuesta(body: unknown, ok = true, status = 200): Response {
   return {

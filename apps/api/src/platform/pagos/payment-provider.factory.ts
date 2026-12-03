@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
-import type { PaymentProvider } from '../domain/ports/payment-provider.port';
-import { MercadoPagoAdapter } from './adapters/mercado-pago.adapter';
+import type { PaymentProvider } from './payment-provider.port';
+import { MercadoPagoAdapter } from './mercado-pago.adapter';
 
 const logger = new Logger('PaymentProviderFactory');
 

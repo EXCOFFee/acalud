@@ -4,7 +4,7 @@ import type {
   PagoExterno,
   PaymentProvider,
   PreferenciaDePago,
-} from '../../domain/ports/payment-provider.port';
+} from './payment-provider.port';
 
 const TIMEOUT_MS = 10_000; // ADR-006: 10 s explícitos para Mercado Pago, sin timeout por defecto.
 const BASE_URL = 'https://api.mercadopago.com';

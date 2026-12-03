@@ -2,7 +2,7 @@ import type { LineaConJuego } from '../domain/carrito';
 import { CarritoNoCheckouteable, PagoIndisponible, SinPermisosInstitucionales } from '../domain/errores';
 import type { Domicilio, LineaPedido, ModalidadEnvio, NuevoPedido } from '../domain/pedido';
 import type { UnidadDeTrabajoCompras } from '../domain/ports/checkout.repository';
-import type { PaymentProvider } from '../domain/ports/payment-provider.port';
+import type { PaymentProvider } from '../../../platform/pagos/payment-provider.port';
 import { calcularCarrito, redondear2 } from '../domain/precio';
 import type { CalcularEnvio } from './calcular-envio';
 
