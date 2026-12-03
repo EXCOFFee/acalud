@@ -1,6 +1,7 @@
 export { Alerta } from './alert';
 export { Insignia } from './badge';
 export { Boton } from './button';
+export { GrupoOpciones, type OpcionGrupo } from './option-group';
 export {
   IconoAjustes,
   IconoAlerta,

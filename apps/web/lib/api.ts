@@ -295,14 +295,18 @@ export interface MiInstitucion {
   datos_facturacion_envio: DatosFacturacionEnvio | null;
 }
 
+/** POST /instituciones (CU-16 v2). */
 export interface RegistrarInstitucionInput {
   nombre_legal: string;
   identificador_tributario: string;
+  tipo_gestion: 'estatal' | 'privada';
+  /** Nombres de nivel B2B (RN-08), al menos uno. */
+  niveles: string[];
   email_institucional: string;
   domicilio: DomicilioInstitucion;
   telefono?: string | null;
-  nivel_educativo?: string | null;
-  cantidad_alumnos?: number | null;
+  /** RN-16.3: Cooperadora Escolar o razón social administrativa. */
+  entidad_facturacion?: string | null;
 }
 
 export interface ItemInventarioInstitucional {
