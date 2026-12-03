@@ -826,3 +826,18 @@ describe('0031 · órdenes B2C v2 (CU-12, CU-13, CU-32; RN-32.1)', () => {
     });
   });
 });
+
+// ── 0032 ─────────────────────────────────────────────────────────────────────
+describe('0032 · módulo de origen en la auditoría', () => {
+  it('acepta los cuatro módulos de v2 y rechaza otros', async () => {
+    await enTransaccion(async () => {
+      const ins = (modulo: string | null): Promise<string | undefined> =>
+        codigoDeError(
+          `INSERT INTO audit_log (action, entity_type, entity_id, module) VALUES ('prueba', 'subscriptions', gen_random_uuid(), $1)`,
+          [modulo],
+        );
+      for (const m of ['auth', 'b2c', 'b2b', 'backoffice', null]) expect(await ins(m)).toBeUndefined();
+      expect(await ins('ventas')).toBe('23514');
+    });
+  });
+});
