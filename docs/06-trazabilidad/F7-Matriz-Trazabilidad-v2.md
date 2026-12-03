@@ -79,7 +79,7 @@ A medida que se termina cada CU, se completa la columna **Avance** con el archiv
 
 | Orden | CU | Nombre | RF | Estado vs v1 | Tablas v2 | Rutas v1 que se reutilizan o reemplazan | Pantalla v1 | Decisiones | Avance |
 |---|---|---|---|---|---|---|---|---|---|
-| 4.1 | CU-30 | Gestionar Catálogo, Editoriales y Descuentos | RF-26 | Existe con cambios | `products`, `product_levels`, `product_subjects`, `product_soft_skills`, `editorial_partners`, `soft_skills`, `subjects`, `educational_levels`, `ludoteca_packages`, `ludoteca_package_items` | `/admin/products*` (sin `/demo`) | `/admin/productos` | — | Pendiente |
+| 4.1 | CU-30 | Gestionar Catálogo, Editoriales y Descuentos | RF-26 | Existe con cambios | `products` + etiquetas (0023/0024/0036), `editorial_partners` (0035), `soft_skills`, `subjects`, `levels`, `ludoteca_packages(+items)` | `/admin/products*` reescrita v2; nuevas `/admin/editoriales*`, `/admin/taxonomia*`, `/admin/paquetes*` | `/admin/productos` (reescrita), `/admin/editoriales`, `/admin/taxonomia`, `/admin/paquetes` | — | Hecho (rama `v2/cu-30-catalogo`) · `admin-catalogo`, `admin-editoriales`, `admin-taxonomia`, `admin-paquetes` specs. Pendiente: enlace a CU-31 tras alta con stock 0 (cuando exista CU-31) |
 | 4.2 | CU-31 | Compras Mayoristas e Inventario Segregado | RF-27 | Nuevo | `supplier_purchases`, `supplier_purchase_items`, `physical_copies`, `products.retail_stock` | — | — | V4 | Pendiente |
 | 4.3 | CU-33 | Emitir Presupuesto Formal B2B (PDF) | RF-16 | Nuevo | `b2b_quotes`, `b2b_quote_items` | — | — | V1 | Pendiente |
 | 4.4 | CU-34 | Suscripciones, Tickets y Acta de Recupero | RF-17/18/19 | Nuevo | `subscriptions`, `subscription_payments`, `physical_copies`, `service_tickets`, `retrieval_items` | — | — | V1, V3, V4, V5 | Pendiente |
@@ -239,6 +239,8 @@ Rama: `v2/fase2-esquema`. Todavía no está en `main`, así que no se aplicó en
 - Hay índices en todas las claves foráneas.
 - `updated_at` se mantiene con trigger.
 - Los triggers devuelven `check_violation`, que la API traduce a 422.
+
+**Orden de la Fase 3 (decisión del 2026-12-03):** por flujo de punta a punta — CU-30 → CU-17 → CU-33 → CU-18 → CU-37 → CU-31 → CU-34 → CU-22..29 — en vez de los bloques de la Biblia, porque CU-17 necesita los paquetes y niveles que carga CU-30.
 
 **Pendiente (no aditivo), cada uno en la unidad de su CU:**
 
