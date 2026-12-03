@@ -21,6 +21,25 @@ function boton(href: string, texto: string): string {
 
 const WEB = process.env.WEB_BASE_URL ?? 'http://localhost:3001';
 
+/** Asunto en una sola línea: un salto de línea en un encabezado permitiría inyectar otros. */
+function enLinea(texto: string): string {
+  return texto.replace(/[\r\n]+/g, ' ').trim();
+}
+
+/**
+ * Escapa texto que vino de un usuario (ej. nombre de una escuela) antes de meterlo en el HTML del
+ * correo: sin esto, alguien podría registrar una institución con HTML/enlaces en el nombre y
+ * colarlos en correos que manda Acalud.
+ */
+export function escaparHtml(texto: string): string {
+  return texto
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /** Renderiza el email según su tipo + payload; null si el tipo no tiene plantilla. */
 export function renderizar(tipo: string, payload: Record<string, unknown>): Plantilla | null {
   switch (tipo) {
@@ -195,6 +214,36 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
            <p style="margin:0;">Detectamos varios intentos fallidos de inicio de sesión. Por seguridad, tu cuenta se bloqueó temporalmente (15 minutos). Si no fuiste vos, cambiá tu contraseña al recuperar el acceso.</p>`,
         ),
       };
+    // CU-21 paso 10: invitación a una cuenta existente → acepta/rechaza tras iniciar sesión (A3).
+    case 'invitacion_plantel': {
+      const escuela = escaparHtml(String(payload['institucion'] ?? ''));
+      const rol = payload['rol'] === 'encargado' ? 'encargado/a' : 'docente';
+      const link = `${WEB}/invitaciones`;
+      return {
+        asunto: `Te invitaron a la ludoteca de ${enLinea(String(payload['institucion'] ?? ''))}`.slice(0, 180),
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">Te invitaron a una ludoteca escolar</h1>
+           <p style="margin:0 0 20px;"><strong>${escuela}</strong> te invitó a sumarte a su ludoteca como <strong>${rol}</strong>.</p>
+           <p style="margin:0 0 20px;">${boton(link, 'Aceptar o rechazar la invitación')}</p>
+           <p style="color:#566661;font-size:13px;margin:0;">Vas a tener que iniciar sesión. Sumarte no afecta las otras escuelas donde ya participás.</p>`,
+        ),
+      };
+    }
+    // CU-21 A2 + decisión V8: el correo no tiene cuenta → se lo invita a registrarse (CU-01).
+    case 'invitacion_plantel_sin_cuenta': {
+      const escuela = escaparHtml(String(payload['institucion'] ?? ''));
+      const email = String(payload['email'] ?? '');
+      const link = `${WEB}/registro?email=${encodeURIComponent(email)}`;
+      return {
+        asunto: `Te invitaron a la ludoteca de ${enLinea(String(payload['institucion'] ?? ''))}`.slice(0, 180),
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">Te invitaron a una ludoteca escolar</h1>
+           <p style="margin:0 0 20px;"><strong>${escuela}</strong> te invitó a sumarte a su ludoteca en Acalud. Primero creá tu cuenta con este mismo correo.</p>
+           <p style="margin:0 0 20px;">${boton(link, 'Crear mi cuenta')}</p>
+           <p style="color:#566661;font-size:13px;margin:0;">Cuando verifiques tu correo, vas a ver la invitación en Acalud para aceptarla.</p>`,
+        ),
+      };
+    }
     default:
       return null;
   }

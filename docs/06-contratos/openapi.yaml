@@ -949,6 +949,114 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
 
+  /instituciones/{institucion_id}/plantel:
+    get:
+      tags: [institucional]
+      summary: Ver plantel docente (CU-21 v2, paso 3)
+      description: >
+        Solo el encargado activo. Un miembro que no es encargado activo recibe 403 (A1); quien no
+        es miembro, o una institución inexistente o inactiva, 404.
+      operationId: verPlantel
+      parameters:
+        - { $ref: '#/components/parameters/institucion_id' }
+        - name: estado
+          in: query
+          schema: { type: string, enum: [invited, active, revoked] }
+        - name: q
+          in: query
+          description: Búsqueda literal por nombre o correo
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Miembros del plantel (encargados primero)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [miembros]
+                properties:
+                  miembros:
+                    type: array
+                    items: { $ref: '#/components/schemas/MiembroPlantel' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '422': { $ref: '#/components/responses/Problem422' }
+
+  /instituciones/{institucion_id}/plantel/invitaciones:
+    post:
+      tags: [institucional]
+      summary: Invitar docente o co-encargado (CU-21 v2, pasos 4–11, A2, A4)
+      description: >
+        Con cuenta: membresía `invited`, correo y alerta interna. Sin cuenta: 409
+        `urn:acalud:problema:correo-sin-cuenta` hasta que se reenvíe con `invitar_sin_cuenta: true`;
+        entonces la invitación queda guardada a ese correo (decisión V8). Ya en el plantel: 409 con
+        `urn:acalud:problema:invitacion-pendiente` (ofrecer reenviar) o
+        `urn:acalud:problema:miembro-revocado` (ofrecer rehabilitar).
+      operationId: invitarMiembroPlantel
+      parameters:
+        - { $ref: '#/components/parameters/institucion_id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 255 }
+                rol: { type: string, enum: [docente, encargado], default: docente }
+                invitar_sin_cuenta: { type: boolean, default: false }
+      responses:
+        '201':
+          description: Invitación creada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [miembro]
+                properties:
+                  miembro: { $ref: '#/components/schemas/MiembroPlantel' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Correo sin cuenta (A2) o persona ya en el plantel (A4); ver `type`
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+
+  /instituciones/{institucion_id}/plantel/{miembro_id}/reenvio:
+    post:
+      tags: [institucional]
+      summary: Reenviar invitación pendiente (CU-21 v2, A4)
+      operationId: reenviarInvitacionPlantel
+      parameters:
+        - { $ref: '#/components/parameters/institucion_id' }
+        - name: miembro_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Invitación reenviada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [miembro]
+                properties:
+                  miembro: { $ref: '#/components/schemas/MiembroPlantel' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: La invitación no está pendiente
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
   /instituciones/{institucion_id}/inventario:
     get:
       tags: [institucional]
@@ -2492,7 +2600,12 @@ components:
       description: RFC 9457 Problem Details (platform/http/problem-details.filter.ts)
       required: [type, title, status, instance, trace_id]
       properties:
-        type: { type: string, examples: ['about:blank'] }
+        type:
+          type: string
+          description: >
+            'about:blank' salvo los problemas que el cliente debe distinguir: URN
+            urn:acalud:problema:{correo-sin-cuenta | invitacion-pendiente | miembro-revocado} (CU-21).
+          examples: ['about:blank', 'urn:acalud:problema:correo-sin-cuenta']
         title: { type: string }
         status: { type: integer }
         detail: { type: string }
@@ -2938,6 +3051,20 @@ components:
           type: [string, 'null']
           maxLength: 200
           description: 'Cooperadora Escolar o razón social administrativa (RN-16.3)'
+
+    MiembroPlantel:
+      type: object
+      description: Miembro del plantel (CU-21). `nombre` es null mientras la invitación sea a un correo sin cuenta.
+      required: [miembro_id, nombre, email, rol, estado, tiene_cuenta, invitado_en, ingreso_en]
+      properties:
+        miembro_id: { type: string, format: uuid }
+        nombre: { type: [string, 'null'] }
+        email: { type: string, format: email }
+        rol: { type: string, enum: [encargado, docente] }
+        estado: { type: string, enum: [invited, active, revoked] }
+        tiene_cuenta: { type: boolean }
+        invitado_en: { type: string, format: date-time }
+        ingreso_en: { type: [string, 'null'], format: date-time }
 
     InventarioInstitucional:
       type: object

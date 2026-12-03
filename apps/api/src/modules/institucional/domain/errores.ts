@@ -29,6 +29,72 @@ export class EmailInstitucionalDuplicado extends ErrorDeDominio {
   }
 }
 
+/**
+ * CU-21 A1: el caller es miembro de la institución pero no encargado activo. → 403 (el CU pide
+ * informarlo; precedente CU-29 A7.3: el CU le gana a la convención "ajeno = 404"). Si ni siquiera
+ * es miembro, se responde 404 con `PlantelNoVisible`.
+ */
+export class SoloEncargadoGestionaPlantel extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Solo el Encargado Institucional está habilitado para gestionar el plantel docente.');
+  }
+}
+
+/** CU-21: institución inexistente, inactiva o ajena al caller. → 404. */
+export class PlantelNoVisible extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('No encontramos esa institución.');
+  }
+}
+
+/** CU-21: el miembro no existe en esa institución. → 404. */
+export class MiembroNoEncontrado extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('No encontramos ese miembro en el plantel.');
+  }
+}
+
+/** CU-21 A2: el correo no tiene cuenta y el Encargado todavía no confirmó invitarlo igual. → 409. */
+export class CorreoSinCuenta extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super(
+      'No encontramos una cuenta registrada con ese correo. ¿Deseás enviarle una invitación para que cree su cuenta en Acalud?',
+    );
+  }
+}
+
+/** CU-21 A4: ya está en el plantel como activo o invitado. → 409 informando el estado vigente. */
+export class MiembroYaEnPlantel extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly estado: 'active' | 'invited') {
+    super(
+      estado === 'active'
+        ? 'Este docente ya forma parte del plantel (Activo).'
+        : 'Este docente ya tiene una invitación pendiente (Invitado). Podés reenviarla.',
+    );
+  }
+}
+
+/** CU-21 A4: figura revocado; se ofrece "Rehabilitar acceso" (A7). → 409. */
+export class MiembroRevocado extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Este docente ya perteneció a la institución y figura revocado.');
+  }
+}
+
+/** CU-21 A4 "Reenviar invitación": solo aplica a invitaciones pendientes. → 409. */
+export class InvitacionNoPendiente extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Solo se puede reenviar una invitación pendiente.');
+  }
+}
+
 /** CU-16 A7 / RN-08: nivel inexistente o no habilitado para ludotecas B2B. → 422. */
 export class NivelNoHabilitadoB2B extends ErrorDeDominio {
   readonly clase = 'VALIDATION' as const;

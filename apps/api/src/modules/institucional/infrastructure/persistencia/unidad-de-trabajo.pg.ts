@@ -12,6 +12,7 @@ import { DocentesRepositoryPg } from './docentes.repository.pg';
 import { AuditoriaInstitucionalPg, InstitucionRepositoryPg } from './institucion.repository.pg';
 import { InventarioRepositoryPg } from './inventario.repository.pg';
 import { SesionesRepositoryPg } from './sesiones.repository.pg';
+import { PlantelRepositoryPg } from './plantel.repository.pg';
 
 /**
  * Unit of Work del BC Institucional. Propia del módulo por la regla de fronteras (ADR-002):
@@ -32,7 +33,8 @@ export class UnidadDeTrabajoInstitucionalPg implements UnidadDeTrabajoInstitucio
         notificaciones: new NotificacionesInstitucionalPg(client),
         outbox: new OutboxInstitucionalPg(client),
         auditoria: new AuditoriaInstitucionalPg(client),
-        sesiones: new SesionesRepositoryPg(client)
+        sesiones: new SesionesRepositoryPg(client),
+        plantel: new PlantelRepositoryPg(client),
       });
       await client.query('COMMIT');
       return resultado;

@@ -21,19 +21,37 @@ import { InstitucionesController } from './http/instituciones.controller';
 import { UnidadDeTrabajoInstitucionalPg } from './persistencia/unidad-de-trabajo.pg';
 
 import { DocentesController } from './http/docentes.controller';
+import { PlantelController } from './http/plantel.controller';
+import { InvitarMiembro, ReenviarInvitacion, VerPlantel } from '../application/plantel';
 import { CargarSesionJuego } from '../application/cargar-sesion-juego';
 import { VerHistorialSesiones } from '../application/ver-historial-sesiones';
 import { VerMisJuegosAsignados } from '../application/ver-mis-juegos-asignados';
 
 /** BC Institucional (CU-23 … CU-33). Composición propia: no reutiliza la UoW de Identidad (ADR-002). */
 @Module({
-  controllers: [InstitucionesController, DocentesController],
+  controllers: [InstitucionesController, DocentesController, PlantelController],
   providers: [
     {
       provide: UOW_INSTITUCIONAL,
       useFactory: (pool: Pool): UnidadDeTrabajoInstitucional =>
         new UnidadDeTrabajoInstitucionalPg(pool),
       inject: [PG_POOL],
+    },
+    // CU-21 (v2) · Plantel docente.
+    {
+      provide: VerPlantel,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerPlantel => new VerPlantel(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: InvitarMiembro,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): InvitarMiembro => new InvitarMiembro(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: ReenviarInvitacion,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): ReenviarInvitacion => new ReenviarInvitacion(uow),
+      inject: [UOW_INSTITUCIONAL],
     },
     {
       provide: RegistrarInstitucion,

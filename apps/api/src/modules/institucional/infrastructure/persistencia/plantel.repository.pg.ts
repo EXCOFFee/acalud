@@ -1,0 +1,140 @@
+import type { PoolClient } from 'pg';
+import { MiembroYaEnPlantel } from '../../domain/errores';
+import type {
+  CuentaUsuario,
+  EstadoMiembro,
+  FiltroPlantel,
+  Miembro,
+  PlantelRepository,
+  RolMiembro,
+} from '../../domain/ports/plantel.repository';
+
+const PG_VIOLACION_UNICIDAD = '23505';
+
+interface FilaMiembro {
+  id: string;
+  institution_id: string;
+  user_id: string | null;
+  full_name: string | null;
+  email: string;
+  role: RolMiembro;
+  status: EstadoMiembro;
+  invited_at: Date;
+  joined_at: Date | null;
+}
+
+// El correo mostrado es el de la cuenta si existe (puede haber cambiado desde la invitación).
+const SELECT_MIEMBRO = `
+  SELECT m.id, m.institution_id, m.user_id, u.full_name,
+         COALESCE(u.email, m.invited_email) AS email,
+         m.role, m.status, m.invited_at, m.joined_at
+    FROM institution_members m
+    LEFT JOIN users u ON u.id = m.user_id`;
+
+function aMiembro(f: FilaMiembro): Miembro {
+  return {
+    id: f.id,
+    institucionId: f.institution_id,
+    usuarioId: f.user_id,
+    nombre: f.full_name,
+    email: f.email,
+    rol: f.role,
+    estado: f.status,
+    invitadoEn: f.invited_at,
+    ingresoEn: f.joined_at,
+  };
+}
+
+export class PlantelRepositoryPg implements PlantelRepository {
+  constructor(private readonly client: PoolClient) {}
+
+  async institucionActiva(institucionId: string): Promise<{ nombre: string } | null> {
+    const r = await this.client.query<{ legal_name: string }>(
+      `SELECT legal_name FROM institutions WHERE id = $1 AND status = 'active'`,
+      [institucionId],
+    );
+    return r.rows[0] ? { nombre: r.rows[0].legal_name } : null;
+  }
+
+  async membresiaDe(institucionId: string, usuarioId: string): Promise<Miembro | null> {
+    const r = await this.client.query<FilaMiembro>(
+      `${SELECT_MIEMBRO} WHERE m.institution_id = $1 AND m.user_id = $2`,
+      [institucionId, usuarioId],
+    );
+    return r.rows[0] ? aMiembro(r.rows[0]) : null;
+  }
+
+  async listar(institucionId: string, filtro: FiltroPlantel): Promise<Miembro[]> {
+    const valores: unknown[] = [institucionId];
+    let where = 'WHERE m.institution_id = $1';
+    if (filtro.estado) {
+      valores.push(filtro.estado);
+      where += ` AND m.status = $${valores.length}`;
+    }
+    if (filtro.texto) {
+      // Búsqueda literal (sin comodines del usuario): se escapan % y _ antes del ILIKE.
+      valores.push(`%${filtro.texto.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+      const p = `$${valores.length}`;
+      where += ` AND (u.full_name ILIKE ${p} OR COALESCE(u.email, m.invited_email) ILIKE ${p})`;
+    }
+    const r = await this.client.query<FilaMiembro>(
+      `${SELECT_MIEMBRO} ${where}
+        ORDER BY m.role = 'encargado' DESC, m.status = 'active' DESC, lower(COALESCE(u.full_name, m.invited_email))`,
+      valores,
+    );
+    return r.rows.map(aMiembro);
+  }
+
+  async buscarMiembro(institucionId: string, miembroId: string, bloquear = false): Promise<Miembro | null> {
+    const r = await this.client.query<FilaMiembro>(
+      `${SELECT_MIEMBRO} WHERE m.institution_id = $1 AND m.id = $2${bloquear ? ' FOR UPDATE OF m' : ''}`,
+      [institucionId, miembroId],
+    );
+    return r.rows[0] ? aMiembro(r.rows[0]) : null;
+  }
+
+  async buscarPendientePorEmail(institucionId: string, email: string): Promise<Miembro | null> {
+    const r = await this.client.query<FilaMiembro>(
+      `${SELECT_MIEMBRO}
+        WHERE m.institution_id = $1 AND m.user_id IS NULL AND m.status = 'invited'
+          AND lower(m.invited_email) = lower($2)`,
+      [institucionId, email],
+    );
+    return r.rows[0] ? aMiembro(r.rows[0]) : null;
+  }
+
+  async buscarCuentaPorEmail(email: string): Promise<CuentaUsuario | null> {
+    // users.email es único sin distinguir mayúsculas (constraints.integration.spec).
+    const r = await this.client.query<{ id: string; email: string; full_name: string }>(
+      `SELECT id, email, full_name FROM users WHERE lower(email) = lower($1)`,
+      [email],
+    );
+    const f = r.rows[0];
+    return f ? { id: f.id, email: f.email, nombre: f.full_name } : null;
+  }
+
+  async crearInvitacion(datos: {
+    institucionId: string;
+    usuarioId: string | null;
+    email: string;
+    rol: RolMiembro;
+  }): Promise<string> {
+    try {
+      const r = await this.client.query<{ id: string }>(
+        `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, invited_at)
+         VALUES ($1, $2, $3, $4, 'invited', now())
+         RETURNING id`,
+        [datos.institucionId, datos.usuarioId, datos.email, datos.rol],
+      );
+      return r.rows[0]!.id;
+    } catch (e) {
+      // Carrera entre dos invitaciones simultáneas: la unicidad de la base decide (RN-21.1).
+      if ((e as { code?: string }).code === PG_VIOLACION_UNICIDAD) throw new MiembroYaEnPlantel('invited');
+      throw e;
+    }
+  }
+
+  async renovarInvitacion(miembroId: string): Promise<void> {
+    await this.client.query(`UPDATE institution_members SET invited_at = now() WHERE id = $1`, [miembroId]);
+  }
+}
