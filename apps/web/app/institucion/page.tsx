@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
+  Alerta,
   Boton,
   EstadoCarga,
   EstadoError,
@@ -27,6 +28,14 @@ export default function InstitucionPage() {
   const router = useRouter();
   const [mia, setMia] = useState<MiInstitucion | null>(null); // null = todavía no se sabe (cargando/error)
   const [estado, setEstado] = useState<'cargando' | 'ok' | 'error'>('cargando');
+  const [pendientes, setPendientes] = useState(0);
+
+  useEffect(() => {
+    api
+      .misInvitaciones()
+      .then((r) => setPendientes(r.invitaciones.length))
+      .catch(() => setPendientes(0)); // el aviso es secundario: sin él la página sigue funcionando
+  }, []);
 
   useEffect(() => {
     api
@@ -50,6 +59,16 @@ export default function InstitucionPage() {
 
         {estado === 'cargando' ? <EstadoCarga>Cargando…</EstadoCarga> : null}
         {estado === 'error' ? <EstadoError titulo="No pudimos cargar tu institución" /> : null}
+
+        {/* CU-21 A3: el docente ve sus invitaciones pendientes al entrar. */}
+        {pendientes > 0 ? (
+          <div style={{ marginBottom: '1rem' }}>
+            <Alerta tipo="aviso">
+              Tenés {pendientes === 1 ? 'una invitación pendiente' : `${pendientes} invitaciones pendientes`} a una ludoteca
+              escolar. <Link href="/invitaciones">Ver invitaciones</Link>
+            </Alerta>
+          </div>
+        ) : null}
 
         {estado === 'ok' && mia?.institucion_id === null ? (
           <EstadoVacio
@@ -79,6 +98,11 @@ export default function InstitucionPage() {
             {mia?.es_encargado ? (
               <Link className="boton boton--fantasma" href="/institucion/carrito" style={{ marginLeft: '0.6rem' }}>
                 <IconoCarrito size={18} /> Comprar en lote
+              </Link>
+            ) : null}
+            {mia?.es_encargado ? (
+              <Link className="boton boton--fantasma" href="/institucion/plantel" style={{ marginLeft: '0.6rem' }}>
+                <IconoUsuarios size={18} /> Plantel docente
               </Link>
             ) : null}
             {mia?.es_encargado ? (

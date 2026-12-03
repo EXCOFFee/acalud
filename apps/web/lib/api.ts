@@ -41,6 +41,8 @@ function tokenActual(): string | null {
 }
 
 export interface ProblemDetails {
+  /** 'about:blank' o un URN propio que la UI distingue sin comparar textos (CU-21 A2/A4). */
+  type?: string;
   title?: string;
   detail?: string;
   status?: number;
@@ -294,6 +296,37 @@ export interface MiInstitucion {
   es_encargado: boolean;
   datos_facturacion_envio: DatosFacturacionEnvio | null;
 }
+
+/** CU-21 (v2) · Plantel docente. */
+export type RolMiembro = 'encargado' | 'docente';
+export type EstadoMiembro = 'invited' | 'active' | 'revoked';
+
+export interface MiembroPlantel {
+  miembro_id: string;
+  /** null mientras la invitación sea a un correo sin cuenta. */
+  nombre: string | null;
+  email: string;
+  rol: RolMiembro;
+  estado: EstadoMiembro;
+  tiene_cuenta: boolean;
+  invitado_en: string;
+  ingreso_en: string | null;
+}
+
+export interface InvitacionRecibida {
+  miembro_id: string;
+  institucion_id: string;
+  institucion_nombre: string;
+  rol: RolMiembro;
+  invitado_en: string;
+}
+
+/** Problemas que la UI de CU-21 distingue por `type` (RFC 9457). */
+export const PROBLEMA = {
+  correoSinCuenta: 'urn:acalud:problema:correo-sin-cuenta',
+  miembroRevocado: 'urn:acalud:problema:miembro-revocado',
+  invitacionPendiente: 'urn:acalud:problema:invitacion-pendiente',
+} as const;
 
 /** POST /instituciones (CU-16 v2). */
 export interface RegistrarInstitucionInput {
@@ -1013,6 +1046,29 @@ export const api = {
   miInstitucion: () => pedir<MiInstitucion>('GET', '/instituciones/mine'),
   registrarInstitucion: (d: RegistrarInstitucionInput) =>
     pedir<{ institucion_id: string }>('POST', '/instituciones', d),
+  // CU-21 (v2) · Plantel docente (lado del Encargado).
+  verPlantel: (institucionId: string, filtro: { estado?: EstadoMiembro; q?: string } = {}) => {
+    const qs = new URLSearchParams();
+    if (filtro.estado) qs.set('estado', filtro.estado);
+    if (filtro.q) qs.set('q', filtro.q);
+    const sufijo = qs.toString() ? `?${qs.toString()}` : '';
+    return pedir<{ miembros: MiembroPlantel[] }>('GET', `/instituciones/${institucionId}/plantel${sufijo}`);
+  },
+  invitarMiembro: (institucionId: string, d: { email: string; rol: RolMiembro; invitar_sin_cuenta?: boolean }) =>
+    pedir<{ miembro: MiembroPlantel }>('POST', `/instituciones/${institucionId}/plantel/invitaciones`, d),
+  reenviarInvitacion: (institucionId: string, miembroId: string) =>
+    pedir<{ miembro: MiembroPlantel }>('POST', `/instituciones/${institucionId}/plantel/${miembroId}/reenvio`),
+  revocarMiembro: (institucionId: string, miembroId: string) =>
+    pedir<{ miembro: MiembroPlantel }>('POST', `/instituciones/${institucionId}/plantel/${miembroId}/revocacion`),
+  cambiarRolMiembro: (institucionId: string, miembroId: string, rol: RolMiembro) =>
+    pedir<{ miembro: MiembroPlantel }>('PATCH', `/instituciones/${institucionId}/plantel/${miembroId}`, { rol }),
+  rehabilitarMiembro: (institucionId: string, miembroId: string, rol: RolMiembro) =>
+    pedir<{ miembro: MiembroPlantel }>('POST', `/instituciones/${institucionId}/plantel/${miembroId}/rehabilitacion`, { rol }),
+  // CU-21 (v2) A3 · Lado del docente invitado.
+  misInvitaciones: () => pedir<{ invitaciones: InvitacionRecibida[] }>('GET', '/docentes/me/invitaciones'),
+  aceptarInvitacion: (miembroId: string) =>
+    pedir<{ institucion_id: string }>('POST', `/docentes/me/invitaciones/${miembroId}/aceptacion`),
+  rechazarInvitacion: (miembroId: string) => pedir<void>('POST', `/docentes/me/invitaciones/${miembroId}/rechazo`),
   // CU-25: RN-004, solo el encargado (is_admin) ve el inventario — el backend responde 404 (no
   // 403) para cualquier otro caso, mismo criterio "ajeno = 404" del resto del proyecto.
   verInventario: (institucionId: string, filtro?: FiltroInventario) => {
