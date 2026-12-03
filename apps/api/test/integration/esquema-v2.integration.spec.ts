@@ -112,6 +112,8 @@ const TABLAS_V2: string[] = [
   'pi_form_templates',
   'pi_form_fields',
   'session_field_answers',
+  'reviews',
+  'review_reports',
 ];
 
 const FK_VIOLADA = '23503';
@@ -678,6 +680,104 @@ describe('0029 · cuestionario del PI (CU-25..29; RN-05, RN-25.1)', () => {
       expect(await campo('b', 'single_choice', '["Sí"]')).toBe(CHECK);
       expect(await campo('c', 'single_choice', '["Sí","No"]')).toBeUndefined();
       expect(await campo('c', 'boolean', null)).toBe(UNIQUE_VIOLADO);
+    });
+  });
+});
+
+// ── 0030 ─────────────────────────────────────────────────────────────────────
+describe('0030 · reseñas verificadas y reportes (CU-07, CU-15, CU-35; RN-06; V7)', () => {
+  const CHECK = '23514';
+
+  async function usuario(): Promise<string> {
+    return primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO users (email, password_hash, full_name) VALUES (gen_random_uuid() || '@x.com', 'h', 'Docente') RETURNING id`,
+      ),
+    ).id;
+  }
+
+  async function escuela(): Promise<string> {
+    const cuit = `30-${Math.floor(10_000_000 + Math.random() * 89_999_999)}-9`;
+    return primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO institutions (legal_name, tax_id, email) VALUES ('Escuela reseña', $1, $2) RETURNING id`,
+        [cuit, `${cuit}@escuela.edu.ar`],
+      ),
+    ).id;
+  }
+
+  const COMENTARIO = 'Funcionó muy bien con 4° grado para trabajar fracciones.';
+
+  async function resenaEscuela(u: string, juego: string, esc: string): Promise<string> {
+    return primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO reviews (user_id, product_id, verification_source, institution_id, level_applied_id, rating, comment)
+         VALUES ($1, $2, 'b2b_ludoteca', $3, $4, 5, $5) RETURNING id`,
+        [u, juego, esc, await idNivel('Primaria'), COMENTARIO],
+      ),
+    ).id;
+  }
+
+  it('RN-06: una reseña por usuario y producto; la fuente de verificación debe estar respaldada', async () => {
+    await enTransaccion(async () => {
+      const u = await usuario();
+      const juego = await crearJuego();
+      const nivel = await idNivel('Primaria');
+      expect(
+        await codigoDeError(
+          `INSERT INTO reviews (user_id, product_id, verification_source, level_applied_id, rating, comment)
+           VALUES ($1, $2, 'b2c_order', $3, 4, $4)`,
+          [u, juego, nivel, COMENTARIO],
+        ),
+      ).toBe(CHECK);
+      await resenaEscuela(u, juego, await escuela());
+      expect(
+        await codigoDeError(
+          `INSERT INTO reviews (user_id, product_id, verification_source, institution_id, level_applied_id, rating, comment)
+           VALUES ($1, $2, 'b2b_ludoteca', $3, $4, 3, $5)`,
+          [u, juego, await escuela(), nivel, COMENTARIO],
+        ),
+      ).toBe(UNIQUE_VIOLADO);
+    });
+  });
+
+  it('RN-15.3: comentario de al menos 15 caracteres y puntaje entre 1 y 5', async () => {
+    await enTransaccion(async () => {
+      const u = await usuario();
+      const ins = (puntaje: number, texto: string): Promise<string | undefined> =>
+        codigoDeError(
+          `INSERT INTO reviews (user_id, product_id, verification_source, institution_id, level_applied_id, rating, comment)
+           VALUES ($1, gen_random_uuid(), 'b2b_ludoteca', gen_random_uuid(), gen_random_uuid(), $2, $3)`,
+          [u, puntaje, texto],
+        );
+      expect(await ins(5, 'Muy bueno     ')).toBe(CHECK);
+      expect(await ins(6, COMENTARIO)).toBe(CHECK);
+    });
+  });
+
+  it('RN-35.1: ocultar una reseña obliga a quitarle el aval; un reporte (flagged) no se lo quita', async () => {
+    await enTransaccion(async () => {
+      const r = await resenaEscuela(await usuario(), await crearJuego(), await escuela());
+      await db.query(`UPDATE reviews SET is_institutional_badge = true WHERE id = $1`, [r]);
+      expect(await codigoDeError(`UPDATE reviews SET moderation_status = 'flagged' WHERE id = $1`, [r])).toBeUndefined();
+      expect(await codigoDeError(`UPDATE reviews SET moderation_status = 'hidden' WHERE id = $1`, [r])).toBe(CHECK);
+      expect(
+        await codigoDeError(
+          `UPDATE reviews SET moderation_status = 'hidden', is_institutional_badge = false WHERE id = $1`,
+          [r],
+        ),
+      ).toBeUndefined();
+    });
+  });
+
+  it('V7: cada usuario reporta una misma reseña una sola vez', async () => {
+    await enTransaccion(async () => {
+      const r = await resenaEscuela(await usuario(), await crearJuego(), await escuela());
+      const quien = await usuario();
+      await db.query(`INSERT INTO review_reports (review_id, user_id) VALUES ($1, $2)`, [r, quien]);
+      expect(await codigoDeError(`INSERT INTO review_reports (review_id, user_id) VALUES ($1, $2)`, [r, quien])).toBe(
+        UNIQUE_VIOLADO,
+      );
     });
   });
 });
