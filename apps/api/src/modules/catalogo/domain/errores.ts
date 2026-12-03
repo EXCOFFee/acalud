@@ -202,3 +202,35 @@ export class TaxonomiaInexistente extends ErrorDeDominio {
     super(`Alguno de los ${que} seleccionados no existe.`);
   }
 }
+
+/** CU-30 A4: ya existe un paquete base con ese nombre. → 409. */
+export class NombrePaqueteDuplicado extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Ya existe un paquete base con ese nombre.');
+  }
+}
+
+/** CU-30 A7 / RN-08: el nivel objetivo no está habilitado para B2B. → 422. */
+export class NivelNoB2bParaPaquete extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor() {
+    super('Los paquetes de ludoteca solo admiten niveles Inicial, Primaria o Secundaria.');
+  }
+}
+
+/** CU-30 A4: algún juego de la composición no existe o no está activo. → 422. */
+export class ProductoNoDisponibleEnPaquete extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor() {
+    super('La composición incluye juegos inexistentes o inactivos.');
+  }
+}
+
+/** CU-30 A4: el paquete no existe. → 404. */
+export class PaqueteNoEncontrado extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('No encontramos ese paquete base.');
+  }
+}

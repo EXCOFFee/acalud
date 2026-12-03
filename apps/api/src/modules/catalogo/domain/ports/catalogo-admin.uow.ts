@@ -4,6 +4,7 @@ import type { ProductosAdminRepository } from './productos-admin.repository';
 import type { RecursosAdminRepository } from './recursos-admin.repository';
 import type { EditorialesAdminRepository } from './editoriales-admin.repository';
 import type { TaxonomiaAdminRepository } from './taxonomia-admin.repository';
+import type { PaquetesAdminRepository } from './paquetes-admin.repository';
 
 /** Acciones v2 de CU-30 (patrón `<entidad>_<verbo>`, como product_created del CU). */
 export type AccionAuditoriaV2 =
@@ -48,6 +49,7 @@ export interface ReposCatalogoAdmin {
   recursos: RecursosAdminRepository;
   editoriales: EditorialesAdminRepository;
   taxonomia: TaxonomiaAdminRepository;
+  paquetes: PaquetesAdminRepository;
   auditoria: AuditoriaCatalogo;
 }
 

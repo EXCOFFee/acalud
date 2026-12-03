@@ -1,3 +1,5 @@
+import { AdminPaquetesController } from './http/admin-paquetes.controller';
+import { GuardarPaquete, ListarPaquetesAdmin } from '../application/paquetes-admin';
 import { AdminTaxonomiaController } from './http/admin-taxonomia.controller';
 import { EliminarTerminoTaxonomia, GuardarTerminoTaxonomia, VerTaxonomia } from '../application/taxonomia-admin';
 import { AdminEditorialesController } from './http/admin-editoriales.controller';
@@ -75,6 +77,7 @@ import { FavoritosController } from './http/favoritos.controller';
     AdminCategoriasController,
     AdminEditorialesController,
     AdminTaxonomiaController,
+    AdminPaquetesController,
     AdminDemosController,
     AdminRecursosController,
     EditorialesController,
@@ -171,6 +174,17 @@ import { FavoritosController } from './http/favoritos.controller';
     {
       provide: ReactivarProducto,
       useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): ReactivarProducto => new ReactivarProducto(uow),
+      inject: [UOW_CATALOGO_ADMIN],
+    },
+    // CU-30 (v2) A4 · Paquetes base B2B.
+    {
+      provide: ListarPaquetesAdmin,
+      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): ListarPaquetesAdmin => new ListarPaquetesAdmin(uow),
+      inject: [UOW_CATALOGO_ADMIN],
+    },
+    {
+      provide: GuardarPaquete,
+      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): GuardarPaquete => new GuardarPaquete(uow),
       inject: [UOW_CATALOGO_ADMIN],
     },
     // CU-30 (v2) A3 · Taxonomía pedagógica.
