@@ -151,6 +151,8 @@ describe('CU-023 · Registrar institución educativa', () => {
     expect((await registrar(token, cuerpo({ email_institucional: 'no-es-email' }))).status).toBe(422);
     // Nivel que no existe en `levels`
     expect((await registrar(token, cuerpo({ nivel_educativo: 'Universitario' }))).status).toBe(422);
+    // RN-08 (v2): el nivel existe, pero no está habilitado para ludotecas B2B
+    expect((await registrar(token, cuerpo({ nivel_educativo: 'Superior / Adultos' }))).status).toBe(422);
   });
 
   it('A9: sin sesión no se puede registrar → 401, y nada queda escrito', async () => {

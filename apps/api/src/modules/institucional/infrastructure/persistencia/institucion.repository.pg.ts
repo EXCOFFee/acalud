@@ -86,7 +86,9 @@ export class InstitucionRepositoryPg implements InstitucionRepository {
 
   async buscarNivelPorNombre(nombre: string): Promise<string | null> {
     const r = await this.client.query<{ id: string }>(
-      `SELECT id FROM levels WHERE lower(name) = lower($1)`,
+      // RN-08 (v2): una institución solo se registra con niveles habilitados para ludotecas B2B
+      // (Superior / Adultos existe solo para el catálogo B2C, migración 0022).
+      `SELECT id FROM levels WHERE lower(name) = lower($1) AND allowed_in_b2b`,
       [nombre],
     );
     return r.rows[0]?.id ?? null;

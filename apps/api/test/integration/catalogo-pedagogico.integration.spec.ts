@@ -14,10 +14,16 @@ describe('Catálogo público de niveles/materias (Bloque E)', () => {
     await ctx?.detener();
   });
 
-  it('GET /levels devuelve los 3 niveles semilla, sin sesión y ordenados por nombre', async () => {
+  it('GET /levels devuelve los 4 niveles semilla, sin sesión y ordenados por nombre', async () => {
+    // v2 (migración 0022): se suma "Superior / Adultos", válido solo para B2C (CU-05 RN-05.3, CU-07).
     const res = await ctx.request.get('/api/v1/levels');
     expect(res.status).toBe(200);
-    expect(res.body.map((n: { nombre: string }) => n.nombre)).toEqual(['Inicial', 'Primaria', 'Secundaria']);
+    expect(res.body.map((n: { nombre: string }) => n.nombre)).toEqual([
+      'Inicial',
+      'Primaria',
+      'Secundaria',
+      'Superior / Adultos',
+    ]);
     for (const nivel of res.body) {
       expect(typeof nivel.id).toBe('string');
       expect(typeof nivel.nombre).toBe('string');

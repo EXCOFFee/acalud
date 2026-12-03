@@ -1,0 +1,125 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Client } from 'pg';
+import { levantarPostgresConEsquema, primeraFila, type CtxPostgres } from './helpers/postgres';
+
+/**
+ * Fase 2 de la migración a v2 (migraciones 0022+, estrategia "expandir ahora, renombrar con
+ * cada CU"). Un bloque por migración, contra PostgreSQL REAL (Testcontainers): se prueban las
+ * reglas que la base hace cumplir por sí sola (CHECK, UNIQUE, triggers), no el código.
+ */
+let ctx: CtxPostgres;
+let db: Client;
+
+beforeAll(async () => {
+  ctx = await levantarPostgresConEsquema();
+  db = ctx.client;
+});
+
+afterAll(async () => {
+  await ctx?.detener();
+});
+
+/** Ejecuta y devuelve el SQLSTATE del error (o undefined si no falló). */
+async function codigoDeError(sql: string, params: unknown[] = []): Promise<string | undefined> {
+  try {
+    await db.query('SAVEPOINT intento');
+    await db.query(sql, params);
+    await db.query('RELEASE SAVEPOINT intento');
+    return undefined;
+  } catch (e) {
+    await db.query('ROLLBACK TO SAVEPOINT intento');
+    return (e as { code?: string }).code;
+  }
+}
+
+const UNIQUE_VIOLADO = '23505';
+
+// Cada test corre dentro de una transacción que se descarta: no se contaminan entre sí.
+async function enTransaccion(fn: () => Promise<void>): Promise<void> {
+  await db.query('BEGIN');
+  try {
+    await fn();
+  } finally {
+    await db.query('ROLLBACK');
+  }
+}
+
+// ── Invariantes de todas las tablas (se re-verifican con cada migración nueva) ──
+describe('Invariantes de seguridad y rendimiento del esquema', () => {
+  it('toda tabla de negocio tiene RLS activado (0003: deny-all)', async () => {
+    const r = await db.query<{ tabla: string }>(
+      `SELECT c.relname AS tabla
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind = 'r'
+          AND c.relname <> 'schema_migrations' AND NOT c.relrowsecurity`,
+    );
+    expect(r.rows.map((f) => f.tabla)).toEqual([]);
+  });
+
+  it('acalud_app puede leer y escribir toda tabla de negocio (DEFAULT PRIVILEGES de 0020)', async () => {
+    const r = await db.query<{ tabla: string }>(
+      // Se pasa el oid (no un nombre armado): el planner puede evaluar la función sobre tablas
+      // de catálogo antes de filtrar por esquema, y con un nombre "public.x" fallaría.
+      `SELECT c.relname AS tabla
+         FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relname <> 'schema_migrations'
+          AND NOT (has_table_privilege('acalud_app', c.oid, 'SELECT')
+               AND has_table_privilege('acalud_app', c.oid, 'INSERT'))`,
+    );
+    expect(r.rows.map((f) => f.tabla)).toEqual([]);
+  });
+
+  it('toda clave foránea de las tablas v2 tiene un índice que la cubre', async () => {
+    // Postgres no indexa las FK solo; sin índice, los JOIN y los ON DELETE recorren la tabla
+    // entera (skill supabase-postgres-best-practices: schema-foreign-key-indexes).
+    // Se controla solo lo creado desde 0022: las tablas v1 se revisan al renombrarlas.
+    const r = await db.query<{ tabla: string; columna: string }>(
+      `SELECT c.conrelid::regclass::text AS tabla, a.attname AS columna
+         FROM pg_constraint c
+         JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+        WHERE c.contype = 'f'
+          AND c.conrelid::regclass::text = ANY($1::text[])
+          AND NOT EXISTS (
+            SELECT 1 FROM pg_index i
+             WHERE i.indrelid = c.conrelid AND i.indkey[0] = c.conkey[1])`,
+      [TABLAS_V2],
+    );
+    expect(r.rows).toEqual([]);
+  });
+});
+
+/** Tablas creadas por las migraciones v2 (se agrega cada tabla nueva acá). */
+const TABLAS_V2: string[] = ['soft_skills'];
+
+// ── 0022 ─────────────────────────────────────────────────────────────────────
+describe('0022 · niveles B2B y habilidades blandas (RN-08, CU-05, CU-07, CU-30)', () => {
+  it('Inicial, Primaria y Secundaria quedan habilitados para B2B; Superior / Adultos no', async () => {
+    const r = await db.query<{ name: string; allowed_in_b2b: boolean; display_order: number }>(
+      `SELECT name, allowed_in_b2b, display_order FROM levels ORDER BY display_order`,
+    );
+    expect(r.rows).toEqual([
+      { name: 'Inicial', allowed_in_b2b: true, display_order: 1 },
+      { name: 'Primaria', allowed_in_b2b: true, display_order: 2 },
+      { name: 'Secundaria', allowed_in_b2b: true, display_order: 3 },
+      { name: 'Superior / Adultos', allowed_in_b2b: false, display_order: 4 },
+    ]);
+  });
+
+  it('soft_skills no admite nombres repetidos', async () => {
+    await enTransaccion(async () => {
+      await db.query(`INSERT INTO soft_skills (name) VALUES ('Trabajo en equipo')`);
+      expect(await codigoDeError(`INSERT INTO soft_skills (name) VALUES ('Trabajo en equipo')`)).toBe(
+        UNIQUE_VIOLADO,
+      );
+    });
+  });
+
+  it('soft_skills genera el id solo', async () => {
+    await enTransaccion(async () => {
+      const r = await db.query<{ id: string }>(
+        `INSERT INTO soft_skills (name, description) VALUES ('Empatía', 'Ponerse en el lugar del otro') RETURNING id`,
+      );
+      expect(primeraFila(r).id).toMatch(/^[0-9a-f-]{36}$/);
+    });
+  });
+});
