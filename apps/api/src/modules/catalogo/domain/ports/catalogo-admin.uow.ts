@@ -3,6 +3,7 @@ import type { DemosAdminRepository } from './demos-admin.repository';
 import type { ProductosAdminRepository } from './productos-admin.repository';
 import type { RecursosAdminRepository } from './recursos-admin.repository';
 import type { EditorialesAdminRepository } from './editoriales-admin.repository';
+import type { TaxonomiaAdminRepository } from './taxonomia-admin.repository';
 
 /** Acciones v2 de CU-30 (patrón `<entidad>_<verbo>`, como product_created del CU). */
 export type AccionAuditoriaV2 =
@@ -15,6 +16,8 @@ export type AccionAuditoriaV2 =
   | 'subject_updated'
   | 'soft_skill_created'
   | 'soft_skill_updated'
+  | 'subject_deleted'
+  | 'soft_skill_deleted'
   | 'package_created'
   | 'package_updated';
 
@@ -44,6 +47,7 @@ export interface ReposCatalogoAdmin {
   demos: DemosAdminRepository;
   recursos: RecursosAdminRepository;
   editoriales: EditorialesAdminRepository;
+  taxonomia: TaxonomiaAdminRepository;
   auditoria: AuditoriaCatalogo;
 }
 

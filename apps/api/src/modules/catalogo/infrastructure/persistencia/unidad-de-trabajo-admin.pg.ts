@@ -1,3 +1,4 @@
+import { TaxonomiaAdminRepositoryPg } from './taxonomia-admin.repository.pg';
 import { EditorialesAdminRepositoryPg } from './editoriales-admin.repository.pg';
 import type { Pool } from 'pg';
 import type {
@@ -24,6 +25,7 @@ export class UnidadDeTrabajoCatalogoAdminPg implements UnidadDeTrabajoCatalogoAd
         demos: new DemosAdminRepositoryPg(client),
         recursos: new RecursosAdminRepositoryPg(client),
         editoriales: new EditorialesAdminRepositoryPg(client),
+        taxonomia: new TaxonomiaAdminRepositoryPg(client),
         auditoria: new AuditoriaCatalogoPg(client),
       });
       await client.query('COMMIT');

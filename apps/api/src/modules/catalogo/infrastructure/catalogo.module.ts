@@ -1,3 +1,5 @@
+import { AdminTaxonomiaController } from './http/admin-taxonomia.controller';
+import { EliminarTerminoTaxonomia, GuardarTerminoTaxonomia, VerTaxonomia } from '../application/taxonomia-admin';
 import { AdminEditorialesController } from './http/admin-editoriales.controller';
 import { GuardarEditorial, ListarEditorialesAdmin } from '../application/editoriales-admin';
 import { Module } from '@nestjs/common';
@@ -72,6 +74,7 @@ import { FavoritosController } from './http/favoritos.controller';
     AdminCatalogoController,
     AdminCategoriasController,
     AdminEditorialesController,
+    AdminTaxonomiaController,
     AdminDemosController,
     AdminRecursosController,
     EditorialesController,
@@ -168,6 +171,22 @@ import { FavoritosController } from './http/favoritos.controller';
     {
       provide: ReactivarProducto,
       useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): ReactivarProducto => new ReactivarProducto(uow),
+      inject: [UOW_CATALOGO_ADMIN],
+    },
+    // CU-30 (v2) A3 · Taxonomía pedagógica.
+    {
+      provide: VerTaxonomia,
+      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): VerTaxonomia => new VerTaxonomia(uow),
+      inject: [UOW_CATALOGO_ADMIN],
+    },
+    {
+      provide: GuardarTerminoTaxonomia,
+      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): GuardarTerminoTaxonomia => new GuardarTerminoTaxonomia(uow),
+      inject: [UOW_CATALOGO_ADMIN],
+    },
+    {
+      provide: EliminarTerminoTaxonomia,
+      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): EliminarTerminoTaxonomia => new EliminarTerminoTaxonomia(uow),
       inject: [UOW_CATALOGO_ADMIN],
     },
     // CU-30 (v2) A2 · ABM de editoriales.

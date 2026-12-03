@@ -2517,6 +2517,148 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '422': { $ref: '#/components/responses/Problem422' }
 
+  /admin/taxonomia:
+    get:
+      tags: [admin-catalogo]
+      summary: Ver taxonomía pedagógica (CU-30 v2, A3)
+      description: Niveles (solo lectura, indicador B2B protegido — RN-08), materias y habilidades blandas con su uso.
+      operationId: verTaxonomiaAdmin
+      responses:
+        '200':
+          description: Taxonomía
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [niveles, materias, habilidades]
+                properties:
+                  niveles:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, nombre, habilitado_b2b, orden]
+                      properties:
+                        id: { type: string, format: uuid }
+                        nombre: { type: string }
+                        habilitado_b2b: { type: boolean }
+                        orden: { type: integer }
+                  materias:
+                    type: array
+                    items: { $ref: '#/components/schemas/TerminoTaxonomia' }
+                  habilidades:
+                    type: array
+                    items: { $ref: '#/components/schemas/TerminoTaxonomia' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+
+  /admin/taxonomia/{tipo}:
+    post:
+      tags: [admin-catalogo]
+      summary: Alta de materia o habilidad blanda (CU-30 v2, A3)
+      operationId: crearTerminoTaxonomia
+      parameters:
+        - name: tipo
+          in: path
+          required: true
+          schema: { type: string, enum: [materias, habilidades] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre]
+              properties:
+                nombre: { type: string, minLength: 1, maxLength: 100 }
+                descripcion: { type: [string, 'null'], maxLength: 1000, description: Solo habilidades blandas }
+      responses:
+        '201':
+          description: Término creado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [termino]
+                properties:
+                  termino: { $ref: '#/components/schemas/TerminoTaxonomia' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Nombre duplicado
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+
+  /admin/taxonomia/{tipo}/{id}:
+    put:
+      tags: [admin-catalogo]
+      summary: Renombrar materia o habilidad blanda (CU-30 v2, A3)
+      operationId: editarTerminoTaxonomia
+      parameters:
+        - name: tipo
+          in: path
+          required: true
+          schema: { type: string, enum: [materias, habilidades] }
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre]
+              properties:
+                nombre: { type: string, minLength: 1, maxLength: 100 }
+                descripcion: { type: [string, 'null'], maxLength: 1000, description: Solo habilidades blandas }
+      responses:
+        '200':
+          description: Término actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [termino]
+                properties:
+                  termino: { $ref: '#/components/schemas/TerminoTaxonomia' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Nombre duplicado
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+    delete:
+      tags: [admin-catalogo]
+      summary: Eliminar materia o habilidad blanda sin uso (CU-30 v2, A3)
+      description: 409 si la usan juegos o perfiles docentes; el detalle informa cuáles.
+      operationId: eliminarTerminoTaxonomia
+      parameters:
+        - name: tipo
+          in: path
+          required: true
+          schema: { type: string, enum: [materias, habilidades] }
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Eliminado }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: En uso
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
   /admin/categories:
     get:
       tags: [admin-catalogo]
@@ -3384,6 +3526,16 @@ components:
         marca_propia: { type: boolean, default: false }
         activa: { type: boolean, default: true }
         confirmar_con_productos_activos: { type: boolean, default: false }
+
+    TerminoTaxonomia:
+      type: object
+      required: [id, nombre, juegos_que_la_usan, perfiles_que_la_usan]
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string }
+        descripcion: { type: [string, 'null'], description: Solo en habilidades blandas }
+        juegos_que_la_usan: { type: integer }
+        perfiles_que_la_usan: { type: integer }
 
     InventarioInstitucional:
       type: object

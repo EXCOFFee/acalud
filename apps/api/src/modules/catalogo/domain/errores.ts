@@ -148,3 +148,33 @@ export class EditorialConProductosActivos extends ErrorDeDominio {
     );
   }
 }
+
+/** CU-30 A3: ya existe una materia / habilidad blanda con ese nombre. → 409. */
+export class NombreTaxonomiaDuplicado extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Ya existe un término con ese nombre.');
+  }
+}
+
+/** CU-30 A3: la materia / habilidad no existe. → 404. */
+export class TerminoTaxonomiaNoEncontrado extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('No encontramos ese término de la taxonomía.');
+  }
+}
+
+/** CU-30 A3: referenciada por juegos o perfiles docentes (ON DELETE RESTRICT); se informa cuáles. → 409. */
+export class TerminoTaxonomiaEnUso extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(
+    readonly juegos: string[],
+    readonly perfiles: number,
+  ) {
+    const partes: string[] = [];
+    if (juegos.length) partes.push(`juegos: ${juegos.join(', ')}`);
+    if (perfiles) partes.push(`${perfiles} perfil(es) docente(s)`);
+    super(`No se puede eliminar porque está en uso (${partes.join('; ')}).`);
+  }
+}
