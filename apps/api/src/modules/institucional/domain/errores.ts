@@ -391,3 +391,11 @@ export class SoloEncargadoDescargaPresupuesto extends ErrorDeDominio {
     super('Solo el Encargado Institucional puede descargar el presupuesto.');
   }
 }
+
+/** CU-18 A1: solo el Encargado activo aprueba presupuestos y registra pagos. → 403. */
+export class SoloEncargadoApruebaPresupuesto extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Solo el Encargado Institucional está habilitado para aprobar presupuestos y registrar pagos.');
+  }
+}

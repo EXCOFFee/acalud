@@ -1410,6 +1410,68 @@ paths:
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
+  /instituciones/{institucion_id}/cotizaciones/por-aprobar:
+    get:
+      tags: [institucional]
+      summary: Presupuestos enviados y vigentes, esperando aprobación (CU-18 v2, paso 1)
+      description: Antes de listar, los enviados con vigencia vencida pasan a expired (A2). Solo el Encargado (A1).
+      operationId: listarPresupuestosPorAprobar
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Presupuestos por aprobar
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [presupuestos]
+                properties:
+                  presupuestos:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, numero, emitido_en, valida_hasta, precio, ciclo]
+                      properties:
+                        id: { type: string, format: uuid }
+                        numero: { type: integer }
+                        emitido_en: { type: string, format: date-time }
+                        valida_hasta: { type: string, format: date }
+                        precio: { type: number }
+                        ciclo: { type: string, enum: [monthly, annual] }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+  /instituciones/{institucion_id}/cotizaciones/{cotizacion_id}:
+    get:
+      tags: [institucional]
+      summary: Resumen definitivo del presupuesto para el Encargado (CU-18 v2, pasos 2–3, A1, A2)
+      description: >
+        Sin datos internos de Acalud (flota, stock). Si la vigencia venció, la cotización pasa a
+        expired en ese momento (A2). `transferencia` (CBU, alias, CUIT y referencia) solo viene
+        mientras se puede aprobar; sus valores salen de la configuración y pueden ser null.
+      operationId: verPresupuestoEncargado
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: cotizacion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Presupuesto
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PresupuestoEncargado' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
   /instituciones/{institucion_id}/inventario:
     get:
       tags: [institucional]
@@ -4117,6 +4179,43 @@ components:
         url: { type: string, format: uri }
         numero: { type: integer }
         expira_en_segundos: { type: integer }
+    PresupuestoEncargado:
+      type: object
+      required: [id, numero, estado, emitido_en, valida_hasta, institucion, items, jornadas, ciclo, precio, notas, tiene_pdf, transferencia]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: integer }
+        estado: { type: string, enum: [requested, sent, approved, rejected, expired] }
+        emitido_en: { type: string, format: date-time }
+        valida_hasta: { type: [string, 'null'], format: date }
+        institucion:
+          type: object
+          required: [razon_social, cuit, entidad_facturacion]
+          properties:
+            razon_social: { type: string }
+            cuit: { type: string }
+            entidad_facturacion: { type: [string, 'null'] }
+        items:
+          type: array
+          items:
+            type: object
+            required: [titulo, cantidad]
+            properties:
+              titulo: { type: string }
+              cantidad: { type: integer }
+        jornadas: { type: integer }
+        ciclo: { type: string, enum: [monthly, annual] }
+        precio: { type: [number, 'null'] }
+        notas: { type: [string, 'null'] }
+        tiene_pdf: { type: boolean }
+        transferencia:
+          type: [object, 'null']
+          required: [cbu, alias, cuit, referencia]
+          properties:
+            cbu: { type: [string, 'null'] }
+            alias: { type: [string, 'null'] }
+            cuit: { type: [string, 'null'] }
+            referencia: { type: string }
     PaqueteBase:
       type: object
       required: [id, nombre, descripcion, nivel_id, nivel_nombre, precio_mensual, precio_anual, jornadas_incluidas, activo, items]

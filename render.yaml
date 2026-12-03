@@ -67,6 +67,12 @@ services:
         sync: false
       - key: ACALUD_CONDICION_IVA
         sync: false
+      # Datos para transferir que ve el Encargado al aprobar un presupuesto (CU-18 paso 6).
+      # Opcionales: sin ellos la pantalla sugiere orden de compra o Mercado Pago.
+      - key: ACALUD_CBU
+        sync: false
+      - key: ACALUD_ALIAS
+        sync: false
       # Mercado Pago (CU-12, ADR-006: selección fija, sin fallback). Access token de PRUEBA
       # (sandbox) desde "Tus integraciones" → credenciales de prueba; el webhook secret se
       # genera al configurar la URL de notificaciones en el mismo panel. Sin estas dos, el

@@ -65,6 +65,7 @@ export class PresupuestosRepositoryPg implements PresupuestosRepository {
       quote_number: string;
       status: EstadoCotizacion;
       created_at: Date;
+      updated_at: Date;
       billing_cycle: CicloFacturacion;
       custom_workshops_qty: number;
       custom_price: string | null;
@@ -87,7 +88,7 @@ export class PresupuestosRepositoryPg implements PresupuestosRepository {
       base_annual_price: string | null;
       included_workshops_qty: number | null;
     }>(
-      `SELECT q.id, q.quote_number, q.status, q.created_at, q.billing_cycle, q.custom_workshops_qty,
+      `SELECT q.id, q.quote_number, q.status, q.created_at, q.updated_at, q.billing_cycle, q.custom_workshops_qty,
               q.custom_price, ${FECHA('q.valid_until')} AS valid_until, q.admin_notes, q.pdf_url,
               i.id AS institution_id, i.legal_name, i.tax_id, i.management_type, i.email, i.billing_entity_name,
               NULLIF(concat_ws(', ', NULLIF(concat_ws(' ', i.street, i.number), ''), i.city, i.province,
@@ -131,6 +132,7 @@ export class PresupuestosRepositoryPg implements PresupuestosRepository {
       numero: Number(q.quote_number),
       estado: q.status,
       solicitadaEn: q.created_at,
+      actualizadaEn: q.updated_at,
       institucion: {
         id: q.institution_id,
         razonSocial: q.legal_name,

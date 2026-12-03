@@ -5,6 +5,7 @@ import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
 import { SolicitarCotizacion, VerOpcionesCotizacion } from '../../application/cotizaciones';
 import { DescargarPresupuestoEncargado } from '../../application/presupuestos';
+import { VerPresupuestoEncargado, VerPresupuestosPorAprobar } from '../../application/aprobacion';
 import {
   CotizacionEnCurso,
   InstitucionSinNiveles,
@@ -12,6 +13,7 @@ import {
   PaqueteNoDisponible,
   PlantelNoVisible,
   PresupuestoSinPdf,
+  SoloEncargadoApruebaPresupuesto,
   SoloEncargadoCotiza,
   SoloEncargadoDescargaPresupuesto,
 } from '../../domain/errores';
@@ -42,6 +44,7 @@ type SolicitudBody = z.infer<typeof solicitudSchema>;
 function mapearError(error: unknown): never {
   if (error instanceof PlantelNoVisible) throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
   if (error instanceof PresupuestoSinPdf) throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
+  if (error instanceof SoloEncargadoApruebaPresupuesto) throw new HttpException({ title: 'Sin permiso', detail: error.message }, 403);
   if (error instanceof SoloEncargadoDescargaPresupuesto) throw new HttpException({ title: 'Sin permiso', detail: error.message }, 403);
   if (error instanceof SoloEncargadoCotiza) throw new HttpException({ title: 'Sin permiso', detail: error.message }, 403); // A1
   if (error instanceof InstitucionSinNiveles) throw new HttpException({ title: 'Conflicto', detail: error.message }, 409);
@@ -62,6 +65,8 @@ export class CotizacionesController {
     private readonly verOpciones: VerOpcionesCotizacion,
     private readonly solicitar: SolicitarCotizacion,
     private readonly descargarPresupuesto: DescargarPresupuestoEncargado,
+    private readonly porAprobar: VerPresupuestosPorAprobar,
+    private readonly verPresupuesto: VerPresupuestoEncargado,
   ) {}
 
   @Get('opciones')
@@ -135,6 +140,63 @@ export class CotizacionesController {
     try {
       const r = await this.descargarPresupuesto.ejecutar({ institucionId, cotizacionId, usuarioId: req.autenticado.id });
       return { url: r.url, numero: r.numero, expira_en_segundos: r.expiraEnSegundos };
+    } catch (e) {
+      mapearError(e);
+    }
+  }
+
+  /** CU-18 paso 1: presupuestos enviados y vigentes, esperando aprobación (los vencidos pasan a expired, A2). */
+  @Get('por-aprobar')
+  async presupuestosPorAprobar(@Req() req: RequestAutenticada, @Param('institucion_id') institucionId: string) {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    if (!UUID_RE.test(institucionId)) mapearError(new PlantelNoVisible());
+    try {
+      const lista = await this.porAprobar.ejecutar({ institucionId, usuarioId: req.autenticado.id });
+      return {
+        presupuestos: lista.map((p) => ({
+          id: p.id,
+          numero: p.numero,
+          emitido_en: p.emitidoEn.toISOString(),
+          valida_hasta: p.validaHasta,
+          precio: p.precio,
+          ciclo: p.ciclo,
+        })),
+      };
+    } catch (e) {
+      mapearError(e);
+    }
+  }
+
+  /** CU-18 pasos 2–3 (A1, A2): resumen definitivo del presupuesto para el Encargado. */
+  @Get(':cotizacion_id')
+  async presupuesto(
+    @Req() req: RequestAutenticada,
+    @Param('institucion_id') institucionId: string,
+    @Param('cotizacion_id') cotizacionId: string,
+  ) {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    if (!UUID_RE.test(institucionId) || !UUID_RE.test(cotizacionId)) mapearError(new PlantelNoVisible());
+    try {
+      const p = await this.verPresupuesto.ejecutar({ institucionId, cotizacionId, usuarioId: req.autenticado.id });
+      return {
+        id: p.id,
+        numero: p.numero,
+        estado: p.estado,
+        emitido_en: p.emitidoEn.toISOString(),
+        valida_hasta: p.validaHasta,
+        institucion: {
+          razon_social: p.institucion.razonSocial,
+          cuit: p.institucion.cuit,
+          entidad_facturacion: p.institucion.entidadFacturacion,
+        },
+        items: p.items,
+        jornadas: p.jornadas,
+        ciclo: p.ciclo,
+        precio: p.precio,
+        notas: p.notas,
+        tiene_pdf: p.tienePdf,
+        transferencia: p.transferencia,
+      };
     } catch (e) {
       mapearError(e);
     }

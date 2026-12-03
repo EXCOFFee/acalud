@@ -36,6 +36,8 @@ import {
   VerCotizacionAdmin,
 } from '../application/presupuestos';
 import type { DatosEmisorAcalud } from '../application/generar-pdf-presupuesto';
+import { VerPresupuestoEncargado, VerPresupuestosPorAprobar } from '../application/aprobacion';
+import type { DatosTransferenciaAcalud } from '../domain/ports/aprobacion.repository';
 import { STORAGE_PROVIDER, type StorageProvider } from '../../../platform/storage/storage-provider.port';
 import { AdminCotizacionesController } from './http/admin-cotizaciones.controller';
 import {
@@ -60,6 +62,15 @@ const EMISOR_ACALUD = Symbol('EmisorAcalud');
  * CU-33 paso 10 · Membrete fiscal del presupuesto. Decisión del usuario (2026-12-03): se carga en
  * las variables de entorno de Render; el PDF muestra solo las que estén definidas.
  */
+/**
+ * CU-18 paso 6 · CBU / alias / CUIT para transferir. Decisión del usuario (2026-12-03): variables de
+ * entorno; el CUIT es el mismo del membrete (ACALUD_CUIT).
+ */
+function leerTransferenciaAcalud(): DatosTransferenciaAcalud {
+  const leer = (clave: string): string | null => process.env[clave]?.trim() || null;
+  return { cbu: leer('ACALUD_CBU'), alias: leer('ACALUD_ALIAS'), cuit: leer('ACALUD_CUIT') };
+}
+
 function leerEmisorAcalud(): DatosEmisorAcalud {
   const leer = (clave: string): string | null => process.env[clave]?.trim() || null;
   return {
@@ -122,6 +133,17 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): DescargarPresupuestoEncargado =>
         new DescargarPresupuestoEncargado(uow, storage),
       inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
+    },
+    {
+      provide: VerPresupuestosPorAprobar,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerPresupuestosPorAprobar => new VerPresupuestosPorAprobar(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerPresupuestoEncargado,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerPresupuestoEncargado =>
+        new VerPresupuestoEncargado(uow, leerTransferenciaAcalud()),
+      inject: [UOW_INSTITUCIONAL],
     },
     {
       provide: VerBandejaCotizaciones,

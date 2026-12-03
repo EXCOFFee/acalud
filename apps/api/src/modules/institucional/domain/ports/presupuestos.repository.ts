@@ -43,6 +43,8 @@ export interface DetalleCotizacion {
   numero: number;
   estado: EstadoCotizacion;
   solicitadaEn: Date;
+  /** Última emisión (updated_at): en 'sent' coincide con la fecha del PDF vigente (CU-18 paso 3). */
+  actualizadaEn: Date;
   institucion: {
     id: string;
     razonSocial: string;
