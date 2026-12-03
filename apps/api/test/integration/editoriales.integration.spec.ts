@@ -24,20 +24,20 @@ describe('CU-17 · Explorar Editoriales Aliadas', () => {
     userId = (await ctx.pg.query(`SELECT id FROM users WHERE email = $1`, ['explora@test.com'])).rows[0].id;
 
     const activa = await ctx.pg.query(
-      `INSERT INTO editorial_partners (name, logo_url, description, external_website_url, category, is_active)
-       VALUES ('Editorial Activa Test', 'https://logo.test/a.png', 'Descripción breve', 'https://editorial.test', 'Juegos de Mesa', true)
+      `INSERT INTO editorial_partners (name, slug, logo_url, description, external_website_url, category, is_active)
+       VALUES ('Editorial Activa Test', 'editorial-activa-test', 'https://logo.test/a.png', 'Descripción breve', 'https://editorial.test', 'Juegos de Mesa', true)
        RETURNING id`,
     );
     activaId = activa.rows[0].id;
 
     const inactiva = await ctx.pg.query(
-      `INSERT INTO editorial_partners (name, is_active) VALUES ('Editorial Inactiva Test', false) RETURNING id`,
+      `INSERT INTO editorial_partners (name, slug, is_active) VALUES ('Editorial Inactiva Test', 'editorial-inactiva-test', false) RETURNING id`,
     );
     inactivaId = inactiva.rows[0].id;
 
     const sinUrl = await ctx.pg.query(
-      `INSERT INTO editorial_partners (name, description, is_active, category)
-       VALUES ('Editorial Sin Sitio Test', 'Sin URL configurada', true, 'Tecnología') RETURNING id`,
+      `INSERT INTO editorial_partners (name, slug, description, is_active, category)
+       VALUES ('Editorial Sin Sitio Test', 'editorial-sin-sitio-test', 'Sin URL configurada', true, 'Tecnología') RETURNING id`,
     );
     sinUrlId = sinUrl.rows[0].id;
   });

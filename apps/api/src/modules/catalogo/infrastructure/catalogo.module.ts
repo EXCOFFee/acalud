@@ -1,3 +1,5 @@
+import { AdminEditorialesController } from './http/admin-editoriales.controller';
+import { GuardarEditorial, ListarEditorialesAdmin } from '../application/editoriales-admin';
 import { Module } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { PG_POOL } from '../../../platform/db/pg.module';
@@ -69,6 +71,7 @@ import { FavoritosController } from './http/favoritos.controller';
     CatalogoController,
     AdminCatalogoController,
     AdminCategoriasController,
+    AdminEditorialesController,
     AdminDemosController,
     AdminRecursosController,
     EditorialesController,
@@ -165,6 +168,17 @@ import { FavoritosController } from './http/favoritos.controller';
     {
       provide: ReactivarProducto,
       useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): ReactivarProducto => new ReactivarProducto(uow),
+      inject: [UOW_CATALOGO_ADMIN],
+    },
+    // CU-30 (v2) A2 · ABM de editoriales.
+    {
+      provide: ListarEditorialesAdmin,
+      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): ListarEditorialesAdmin => new ListarEditorialesAdmin(uow),
+      inject: [UOW_CATALOGO_ADMIN],
+    },
+    {
+      provide: GuardarEditorial,
+      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): GuardarEditorial => new GuardarEditorial(uow),
       inject: [UOW_CATALOGO_ADMIN],
     },
     {

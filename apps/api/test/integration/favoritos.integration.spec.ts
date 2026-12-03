@@ -37,7 +37,7 @@ describe('CU-18 · Guardar Favorito', () => {
     recursoId = recurso.rows[0].id;
 
     const editorial = await ctx.pg.query(
-      `INSERT INTO editorial_partners (name, is_active) VALUES ('Editorial Favorita Test', true) RETURNING id`,
+      `INSERT INTO editorial_partners (name, slug, is_active) VALUES ('Editorial Favorita Test', 'editorial-favorita-test', true) RETURNING id`,
     );
     editorialId = editorial.rows[0].id;
   });

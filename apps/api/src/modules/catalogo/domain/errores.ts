@@ -119,3 +119,32 @@ export class FavoritoNoEncontrado extends ErrorDeDominio {
     super('Favorito no encontrado');
   }
 }
+
+/** CU-30 A2 / RN unicidad: ya existe una editorial con ese nombre. → 409. */
+export class NombreEditorialDuplicado extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Ya existe una editorial con ese nombre.');
+  }
+}
+
+/** CU-30 A2: ya existe una editorial con ese slug (ruta pública /editoriales/[slug]). → 409. */
+export class SlugEditorialDuplicado extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Ya existe una editorial con ese slug web.');
+  }
+}
+
+/**
+ * CU-30 A2 "desactivación segura": la editorial todavía tiene títulos publicados. Se informa
+ * cuántos y se pide confirmación (o desactivar antes sus productos). → 409.
+ */
+export class EditorialConProductosActivos extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly cantidad: number) {
+    super(
+      `La editorial tiene ${cantidad} juego(s) publicado(s). Confirmá la desactivación o desactivá primero sus productos.`,
+    );
+  }
+}

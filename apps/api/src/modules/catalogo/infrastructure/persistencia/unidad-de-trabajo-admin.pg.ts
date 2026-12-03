@@ -1,3 +1,4 @@
+import { EditorialesAdminRepositoryPg } from './editoriales-admin.repository.pg';
 import type { Pool } from 'pg';
 import type {
   ReposCatalogoAdmin,
@@ -22,6 +23,7 @@ export class UnidadDeTrabajoCatalogoAdminPg implements UnidadDeTrabajoCatalogoAd
         categorias: new CategoriasAdminRepositoryPg(client),
         demos: new DemosAdminRepositoryPg(client),
         recursos: new RecursosAdminRepositoryPg(client),
+        editoriales: new EditorialesAdminRepositoryPg(client),
         auditoria: new AuditoriaCatalogoPg(client),
       });
       await client.query('COMMIT');

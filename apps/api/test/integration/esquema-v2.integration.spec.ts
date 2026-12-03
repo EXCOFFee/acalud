@@ -220,7 +220,7 @@ describe('0024 · columnas v2 de editoriales y juegos (CU-07, CU-08, CU-30)', ()
         UNIQUE_VIOLADO,
       );
       expect(
-        await codigoDeError(`INSERT INTO editorial_partners (name, wholesale_margin_pct) VALUES ('Ed C', 120)`),
+        await codigoDeError(`INSERT INTO editorial_partners (name, slug, wholesale_margin_pct) VALUES ('Ed C', 'ed-c', 120)`),
       ).toBe(CHECK);
     });
   });
@@ -229,7 +229,7 @@ describe('0024 · columnas v2 de editoriales y juegos (CU-07, CU-08, CU-30)', ()
     await enTransaccion(async () => {
       const id = primeraFila(
         await db.query<{ id: string }>(
-          `INSERT INTO editorial_partners (name, updated_at) VALUES ('Ed D', now() - interval '1 day') RETURNING id`,
+          `INSERT INTO editorial_partners (name, slug, updated_at) VALUES ('Ed D', 'ed-d', now() - interval '1 day') RETURNING id`,
         ),
       ).id;
       const r = await db.query<{ reciente: boolean }>(
@@ -324,7 +324,7 @@ describe('0026 · compras mayoristas e inventario segregado (CU-31, RN-10)', () 
       ),
     ).id;
     const ed = primeraFila(
-      await db.query<{ id: string }>(`INSERT INTO editorial_partners (name) VALUES (gen_random_uuid()::text) RETURNING id`),
+      await db.query<{ id: string }>(`INSERT INTO editorial_partners (name, slug) VALUES (gen_random_uuid()::text, gen_random_uuid()::text) RETURNING id`),
     ).id;
     return primeraFila(
       await db.query<{ id: string }>(
@@ -898,6 +898,19 @@ describe('0034 · institution_members (CU-21; RN-21.1, RN-21.4; V8, V11)', () =>
         [esc],
       );
       expect(await invitar()).toBeUndefined();
+    });
+  });
+});
+
+// ── 0035 ─────────────────────────────────────────────────────────────────────
+describe('0035 · editoriales: nombre único y slug obligatorio (CU-30 A2)', () => {
+  it('el nombre es único sin importar mayúsculas y el slug es obligatorio', async () => {
+    await enTransaccion(async () => {
+      await db.query(`INSERT INTO editorial_partners (name, slug) VALUES ('Ruibal', 'ruibal')`);
+      expect(await codigoDeError(`INSERT INTO editorial_partners (name, slug) VALUES ('RUIBAL', 'ruibal-2')`)).toBe(
+        UNIQUE_VIOLADO,
+      );
+      expect(await codigoDeError(`INSERT INTO editorial_partners (name) VALUES ('Sin Slug')`)).toBe('23502');
     });
   });
 });

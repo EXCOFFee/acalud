@@ -2,6 +2,24 @@ import type { CategoriasAdminRepository } from './categorias-admin.repository';
 import type { DemosAdminRepository } from './demos-admin.repository';
 import type { ProductosAdminRepository } from './productos-admin.repository';
 import type { RecursosAdminRepository } from './recursos-admin.repository';
+import type { EditorialesAdminRepository } from './editoriales-admin.repository';
+
+/** Acciones v2 de CU-30 (patrón `<entidad>_<verbo>`, como product_created del CU). */
+export type AccionAuditoriaV2 =
+  | 'product_created'
+  | 'product_updated'
+  | 'product_deactivated'
+  | 'editorial_created'
+  | 'editorial_updated'
+  | 'subject_created'
+  | 'subject_updated'
+  | 'soft_skill_created'
+  | 'soft_skill_updated'
+  | 'package_created'
+  | 'package_updated';
+
+/** Nombres de tabla v2 (entity_name de los CU). */
+export type EntidadAuditoriaV2 = 'products' | 'editorial_partners' | 'subjects' | 'soft_skills' | 'ludoteca_packages';
 
 /** Auditoría propia del BC (RN-002/RNF-002, CU-19). Cada contexto declara la suya: ADR-002. */
 export interface AuditoriaCatalogo {
@@ -10,8 +28,10 @@ export interface AuditoriaCatalogo {
      * `audit_log.action`: CU-19 la enumera taxativamente como create/update/delete;
      * `reactivate` es F2 (inverso de la baja lógica, gap del CU no cubierto en la especificación).
      */
-    tipo: 'create' | 'update' | 'delete' | 'reactivate';
-    sujetoTipo: 'product' | 'category' | 'demo' | 'resource';
+    tipo: 'create' | 'update' | 'delete' | 'reactivate' | AccionAuditoriaV2;
+    sujetoTipo: 'product' | 'category' | 'demo' | 'resource' | EntidadAuditoriaV2;
+    /** v2 (audit_logs.module): el Backoffice registra 'backoffice' (CU-30). */
+    modulo?: 'backoffice';
     sujetoId: string;
     actorId: string;
     datos?: Record<string, unknown>;
@@ -23,6 +43,7 @@ export interface ReposCatalogoAdmin {
   categorias: CategoriasAdminRepository;
   demos: DemosAdminRepository;
   recursos: RecursosAdminRepository;
+  editoriales: EditorialesAdminRepository;
   auditoria: AuditoriaCatalogo;
 }
 

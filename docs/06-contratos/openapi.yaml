@@ -2422,6 +2422,101 @@ paths:
         '404': { $ref: '#/components/responses/Problem404' }
         '422': { $ref: '#/components/responses/Problem422' }
 
+  /admin/editoriales:
+    get:
+      tags: [admin-catalogo]
+      summary: Listar editoriales (CU-30 v2, A2)
+      description: Incluye los datos internos (correo de contacto, margen). Solo Administrador.
+      operationId: listarEditorialesAdmin
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 100 }
+        - name: activa
+          in: query
+          schema: { type: string, enum: ['true', 'false'] }
+      responses:
+        '200':
+          description: Editoriales (marca propia primero)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [editoriales]
+                properties:
+                  editoriales:
+                    type: array
+                    items: { $ref: '#/components/schemas/EditorialAdmin' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '422': { $ref: '#/components/responses/Problem422' }
+    post:
+      tags: [admin-catalogo]
+      summary: Alta de editorial (CU-30 v2, A2)
+      description: Sin URL de compra externa (RN-07). Nombre y slug únicos.
+      operationId: crearEditorialAdmin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EditorialAdminInput' }
+      responses:
+        '201':
+          description: Editorial creada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [editorial]
+                properties:
+                  editorial: { $ref: '#/components/schemas/EditorialAdmin' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '409':
+          description: Nombre o slug duplicados
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+
+  /admin/editoriales/{editorial_id}:
+    put:
+      tags: [admin-catalogo]
+      summary: Editar editorial (CU-30 v2, A2)
+      description: >
+        Desactivación segura: si pasa a inactiva con títulos publicados responde 409
+        `urn:acalud:problema:editorial-con-productos` salvo `confirmar_con_productos_activos: true`.
+      operationId: editarEditorialAdmin
+      parameters:
+        - name: editorial_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EditorialAdminInput' }
+      responses:
+        '200':
+          description: Editorial actualizada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [editorial]
+                properties:
+                  editorial: { $ref: '#/components/schemas/EditorialAdmin' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Nombre o slug duplicados, o editorial con productos activos sin confirmar
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+
   /admin/categories:
     get:
       tags: [admin-catalogo]
@@ -3260,6 +3355,35 @@ components:
         tiene_cuenta: { type: boolean }
         invitado_en: { type: string, format: date-time }
         ingreso_en: { type: [string, 'null'], format: date-time }
+
+    EditorialAdmin:
+      type: object
+      required: [id, nombre, slug, descripcion, logo_url, email_contacto, margen_mayorista_pct, marca_propia, activa, productos_activos]
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string }
+        slug: { type: string }
+        descripcion: { type: [string, 'null'] }
+        logo_url: { type: [string, 'null'] }
+        email_contacto: { type: [string, 'null'], description: Interno (CU-08 RN-08.2) }
+        margen_mayorista_pct: { type: [number, 'null'], description: Interno (CU-08 RN-08.2) }
+        marca_propia: { type: boolean }
+        activa: { type: boolean }
+        productos_activos: { type: integer }
+
+    EditorialAdminInput:
+      type: object
+      required: [nombre, slug, descripcion]
+      properties:
+        nombre: { type: string, minLength: 1, maxLength: 150 }
+        slug: { type: string, maxLength: 160, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' }
+        descripcion: { type: string, minLength: 1, maxLength: 4000 }
+        logo_url: { type: [string, 'null'], format: uri, maxLength: 500 }
+        email_contacto: { type: [string, 'null'], format: email, maxLength: 255 }
+        margen_mayorista_pct: { type: [number, 'null'], minimum: 0, maximum: 100 }
+        marca_propia: { type: boolean, default: false }
+        activa: { type: boolean, default: true }
+        confirmar_con_productos_activos: { type: boolean, default: false }
 
     InventarioInstitucional:
       type: object
