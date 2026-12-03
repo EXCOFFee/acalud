@@ -85,7 +85,7 @@ describe('CU-16 (v2) · Registrar institución educativa', () => {
 
     // Paso 8: encargado activo.
     const miembro = await ctx.pg.query<{ id: string; is_admin: boolean; status: string }>(
-      `SELECT id, is_admin, status FROM institutional_teachers WHERE institution_id = $1 AND user_id = $2`,
+      `SELECT id, (role = 'encargado') AS is_admin, status FROM institution_members WHERE institution_id = $1 AND user_id = $2`,
       [institucionId, usuarioId],
     );
     expect(miembro.rows[0]?.is_admin).toBe(true);
@@ -120,7 +120,7 @@ describe('CU-16 (v2) · Registrar institución educativa', () => {
     expect((await registrar(token, cuerpo({ tipo_gestion: 'privada' }))).status).toBe(201);
 
     const n = await ctx.pg.query<{ n: string }>(
-      `SELECT count(*) AS n FROM institutional_teachers WHERE user_id = $1 AND is_admin AND status = 'active'`,
+      `SELECT count(*) AS n FROM institution_members WHERE user_id = $1 AND role = 'encargado' AND status = 'active'`,
       [id],
     );
     expect(Number(n.rows[0]!.n)).toBe(2);
@@ -211,7 +211,7 @@ describe('CU-16 (v2) · Registrar institución educativa', () => {
         IF NEW.user_id = '${id}' THEN RAISE EXCEPTION 'falla forzada'; END IF;
         RETURN NEW;
       END $f$;
-      CREATE TRIGGER trg_fallar_membresia BEFORE INSERT ON institutional_teachers
+      CREATE TRIGGER trg_fallar_membresia BEFORE INSERT ON institution_members
         FOR EACH ROW EXECUTE FUNCTION fallar_membresia();`);
     try {
       const body = cuerpo();
@@ -225,7 +225,7 @@ describe('CU-16 (v2) · Registrar institución educativa', () => {
       );
       expect(Number(n.rows[0]!.n)).toBe(0);
     } finally {
-      await ctx.pg.query(`DROP TRIGGER trg_fallar_membresia ON institutional_teachers; DROP FUNCTION fallar_membresia();`);
+      await ctx.pg.query(`DROP TRIGGER trg_fallar_membresia ON institution_members; DROP FUNCTION fallar_membresia();`);
     }
   });
 });
@@ -278,8 +278,8 @@ describe('GET /instituciones/mine', () => {
 
     const otro = await docente();
     await ctx.pg.query(
-      `INSERT INTO institutional_teachers (institution_id, user_id, invited_email, is_admin, status, joined_at)
-       VALUES ($1, $2, $3, false, 'active', now())`,
+      `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at)
+       VALUES ($1, $2, $3, 'docente', 'active', now())`,
       [institucionId, otro.id, otro.email],
     );
 

@@ -114,6 +114,7 @@ const TABLAS_V2: string[] = [
   'session_field_answers',
   'reviews',
   'review_reports',
+  'institution_members',
 ];
 
 const FK_VIOLADA = '23503';
@@ -382,8 +383,8 @@ describe('0027 · cotizaciones, suscripciones y pagos B2B (CU-17, 18, 33, 34, 37
     ).id;
     const miembro = primeraFila(
       await db.query<{ id: string }>(
-        `INSERT INTO institutional_teachers (institution_id, invited_email, status, is_admin)
-         VALUES ($1, 'encargado@escuela.edu.ar', 'active', true) RETURNING id`,
+        `INSERT INTO institution_members (institution_id, invited_email, status, role)
+         VALUES ($1, 'encargado@escuela.edu.ar', 'active', 'encargado') RETURNING id`,
         [institucion],
       ),
     ).id;
@@ -492,9 +493,9 @@ describe('0028 · flota en comodato (CU-19, 20, 23, 24, 31, 34; RN-03, RN-04, RN
     const miembro = async (email: string, admin: boolean): Promise<string> =>
       primeraFila(
         await db.query<{ id: string }>(
-          `INSERT INTO institutional_teachers (institution_id, invited_email, status, is_admin)
+          `INSERT INTO institution_members (institution_id, invited_email, status, role)
            VALUES ($1, $2, 'active', $3) RETURNING id`,
-          [esc, email, admin],
+          [esc, email, admin ? 'encargado' : 'docente'],
         ),
       ).id;
     const encargado = await miembro('enc@escuela.edu.ar', true);
@@ -635,8 +636,8 @@ describe('0029 · cuestionario del PI (CU-25..29; RN-05, RN-25.1)', () => {
     ).id;
     const encargado = primeraFila(
       await db.query<{ id: string }>(
-        `INSERT INTO institutional_teachers (institution_id, invited_email, status, is_admin)
-         VALUES ($1, 'pi@escuela.edu.ar', 'active', true) RETURNING id`,
+        `INSERT INTO institution_members (institution_id, invited_email, status, role)
+         VALUES ($1, 'pi@escuela.edu.ar', 'active', 'encargado') RETURNING id`,
         [esc],
       ),
     ).id;
@@ -838,6 +839,65 @@ describe('0032 · módulo de origen en la auditoría', () => {
         );
       for (const m of ['auth', 'b2c', 'b2b', 'backoffice', null]) expect(await ins(m)).toBeUndefined();
       expect(await ins('ventas')).toBe('23514');
+    });
+  });
+});
+
+// ── 0034 ─────────────────────────────────────────────────────────────────────
+describe('0034 · institution_members (CU-21; RN-21.1, RN-21.4; V8, V11)', () => {
+  const CHECK = '23514';
+
+  async function escuela(): Promise<string> {
+    const cuit = `30-${Math.floor(10_000_000 + Math.random() * 89_999_999)}-9`;
+    return primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO institutions (legal_name, tax_id, email) VALUES ('Escuela 0034', $1, $2) RETURNING id`,
+        [cuit, `${cuit}@escuela.edu.ar`],
+      ),
+    ).id;
+  }
+
+  it('la tabla vieja y su enum ya no existen', async () => {
+    const r = await db.query<{ tabla: string | null; tipo: string | null }>(
+      `SELECT to_regclass('public.institutional_teachers')::text AS tabla,
+              to_regtype('public.membership_status')::text AS tipo`,
+    );
+    expect(primeraFila(r)).toEqual({ tabla: null, tipo: null });
+  });
+
+  it('por defecto: rol docente (CU-21 paso 5) y estado invitado; solo valores literales de los CU', async () => {
+    await enTransaccion(async () => {
+      const esc = await escuela();
+      const r = await db.query<{ role: string; status: string }>(
+        `INSERT INTO institution_members (institution_id, invited_email) VALUES ($1, 'nuevo@x.com') RETURNING role, status`,
+        [esc],
+      );
+      expect(primeraFila(r)).toEqual({ role: 'docente', status: 'invited' });
+      const ins = (rol: string, estado: string): Promise<string | undefined> =>
+        codigoDeError(
+          `INSERT INTO institution_members (institution_id, invited_email, role, status) VALUES ($1, gen_random_uuid() || '@x.com', $2, $3)`,
+          [esc, rol, estado],
+        );
+      expect(await ins('admin', 'active')).toBe(CHECK);
+      expect(await ins('docente', 'unlinked')).toBe(CHECK);
+      expect(await ins('encargado', 'revoked')).toBeUndefined();
+    });
+  });
+
+  it('V8: una sola invitación vigente por correo; revocada no bloquea volver a invitar', async () => {
+    await enTransaccion(async () => {
+      const esc = await escuela();
+      const invitar = (): Promise<string | undefined> =>
+        codigoDeError(`INSERT INTO institution_members (institution_id, invited_email) VALUES ($1, 'Profe@X.com')`, [esc]);
+      expect(await invitar()).toBeUndefined();
+      expect(
+        await codigoDeError(`INSERT INTO institution_members (institution_id, invited_email) VALUES ($1, 'profe@x.com')`, [esc]),
+      ).toBe(UNIQUE_VIOLADO);
+      await db.query(
+        `UPDATE institution_members SET status = 'revoked', revoked_at = now() WHERE institution_id = $1`,
+        [esc],
+      );
+      expect(await invitar()).toBeUndefined();
     });
   });
 });

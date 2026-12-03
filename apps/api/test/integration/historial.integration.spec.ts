@@ -48,8 +48,8 @@ describe('GET /pedidos · historial distinguible (order_type/institution_id/bill
     const login = await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW });
     const id = (await ctx.pg.query(`SELECT id FROM users WHERE email = $1`, [email])).rows[0].id;
     await ctx.pg.query(
-      `INSERT INTO institutional_teachers (institution_id, user_id, invited_email, is_admin, status, joined_at)
-       VALUES ($1, $2, $3, true, 'active', now())`,
+      `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at)
+       VALUES ($1, $2, $3, 'encargado', 'active', now())`,
       [institucionId, id, email],
     );
     return { token: login.body.token as string };

@@ -118,15 +118,15 @@ describe('Idempotencia y unicidad (2.3 §6)', () => {
     const email = `${randomUUID()}@profe.com`;
     const invitar = (): Promise<unknown> =>
       db.query(
-        `INSERT INTO institutional_teachers (institution_id, invited_email, is_admin)
-         VALUES ($1, $2, false)`,
+        `INSERT INTO institution_members (institution_id, invited_email, role)
+         VALUES ($1, $2, 'docente')`,
         [inst, email],
       );
     await invitar();
     await expect(invitar()).rejects.toThrow(/duplicate key|unique/i);
 
     await db.query(
-      `UPDATE institutional_teachers SET status = 'unlinked', unlinked_at = now()
+      `UPDATE institution_members SET status = 'revoked', revoked_at = now()
        WHERE institution_id = $1 AND lower(invited_email) = lower($2)`,
       [inst, email],
     );
@@ -134,7 +134,7 @@ describe('Idempotencia y unicidad (2.3 §6)', () => {
 
     const n = primeraFila(
       await db.query<{ n: number }>(
-        `SELECT count(*)::int AS n FROM institutional_teachers WHERE institution_id = $1`,
+        `SELECT count(*)::int AS n FROM institution_members WHERE institution_id = $1`,
         [inst],
       ),
     ).n;
@@ -197,8 +197,8 @@ describe('Sesiones de uso en el aula (CU-029)', () => {
     const inst = await crearInstitucion();
     return primeraFila(
       await db.query<{ id: string }>(
-        `INSERT INTO institutional_teachers (institution_id, invited_email, is_admin, status, user_id)
-         VALUES ($1, $2, false, 'active', $3) RETURNING id`,
+        `INSERT INTO institution_members (institution_id, invited_email, role, status, user_id)
+         VALUES ($1, $2, 'docente', 'active', $3) RETURNING id`,
         [inst, `${randomUUID()}@profe.com`, await crearCuenta()],
       ),
     ).id;

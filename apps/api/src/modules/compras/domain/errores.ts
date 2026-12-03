@@ -10,7 +10,7 @@ export class JuegoNoDisponible extends ErrorDeDominio {
 
 /**
  * CU-24 A1/A3 / RN-001: el usuario no está vinculado a esa institución, o no es su encargado
- * principal (`is_admin = true`, membresía `active`). Recurso ajeno = 404 (mismo criterio que
+ * principal (`role = 'encargado'`, membresía `active`). Recurso ajeno = 404 (mismo criterio que
  * `SinPermisosDeEncargado` del lado institucional): no se revela si la institución existe.
  */
 export class SinPermisosInstitucionales extends ErrorDeDominio {

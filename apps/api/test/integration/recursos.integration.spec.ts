@@ -52,11 +52,11 @@ describe('Catálogo: Descarga de Recursos (CU-08 y CU-09)', () => {
     // Institución
     await ctx.pg.query(`INSERT INTO institutions (id, legal_name, tax_id, email, status) VALUES ($1, 'Inst Test', '30-71000000-1', 'inst@test.com', 'active')`, [instId]);
     await ctx.pg.query(`
-      INSERT INTO institutional_teachers (id, institution_id, user_id, invited_email, status) VALUES 
+      INSERT INTO institution_members (id, institution_id, user_id, invited_email, status) VALUES 
       (gen_random_uuid(), $1, $2, 'asignado@test.com', 'active')
       RETURNING id
     `, [instId, realAsignadoId]);
-    const itId = (await ctx.pg.query(`SELECT id FROM institutional_teachers WHERE user_id = $1`, [realAsignadoId])).rows[0].id;
+    const itId = (await ctx.pg.query(`SELECT id FROM institution_members WHERE user_id = $1`, [realAsignadoId])).rows[0].id;
 
     // Productos
     await ctx.pg.query(`

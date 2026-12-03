@@ -66,7 +66,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
     const countQuery = `
       SELECT COUNT(*)::int as total 
       FROM game_sessions gs
-      JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+      JOIN institution_members it ON it.id = gs.institutional_teacher_id
       ${where}
     `;
     const countResult = await this.client.query<{ total: number }>(countQuery, values);
@@ -77,7 +77,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
       SELECT gs.id, gs.session_date, gs.product_id, p.name AS product_name, gs.group_name,
              gs.student_count, gs.duration_minutes, gs.teacher_satisfaction, gs.key_learnings
       FROM game_sessions gs
-      JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+      JOIN institution_members it ON it.id = gs.institutional_teacher_id
       JOIN products p ON p.id = gs.product_id
       ${where}
       ORDER BY gs.session_date DESC, gs.created_at DESC
@@ -136,7 +136,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
               gs.student_count, gs.duration_minutes, gs.teacher_satisfaction, gs.key_learnings,
               gs.difficulties, gs.would_reuse, gs.created_at
          FROM game_sessions gs
-         JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+         JOIN institution_members it ON it.id = gs.institutional_teacher_id
          JOIN products p ON p.id = gs.product_id
         WHERE it.user_id = $1 AND gs.id = $2`,
       [usuarioId, sesionId],
@@ -186,7 +186,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
               AVG(gs.teacher_satisfaction)::numeric(3,2) AS satisfaccion_promedio,
               ROUND(AVG(gs.would_reuse::int) * 100)::int AS tasa_reutilizacion
          FROM game_sessions gs
-         JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+         JOIN institution_members it ON it.id = gs.institutional_teacher_id
          JOIN products p ON p.id = gs.product_id
         ${where}
         GROUP BY p.id, p.name
@@ -229,7 +229,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
               AVG(gs.teacher_satisfaction)::numeric(3,2) AS satisfaccion_promedio,
               ROUND(AVG(gs.would_reuse::int) * 100)::int AS tasa_reutilizacion
          FROM game_sessions gs
-         JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+         JOIN institution_members it ON it.id = gs.institutional_teacher_id
          JOIN users u ON u.id = it.user_id
         ${where}
         GROUP BY it.user_id, u.full_name
@@ -258,7 +258,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
               COUNT(*)::int AS sesiones,
               AVG(gs.teacher_satisfaction)::numeric(3,2) AS satisfaccion_promedio
          FROM game_sessions gs
-         JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+         JOIN institution_members it ON it.id = gs.institutional_teacher_id
         ${where}
         GROUP BY date_trunc('month', gs.session_date)
         ORDER BY date_trunc('month', gs.session_date)`,
@@ -282,7 +282,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
       `SELECT EXTRACT(ISODOW FROM gs.session_date)::int AS dia_semana,
               COUNT(*)::int AS sesiones
          FROM game_sessions gs
-         JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+         JOIN institution_members it ON it.id = gs.institutional_teacher_id
         ${where}
         GROUP BY EXTRACT(ISODOW FROM gs.session_date)`,
       params,
@@ -305,7 +305,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
     const r = await this.client.query<{ key_learnings: string }>(
       `SELECT gs.key_learnings
          FROM game_sessions gs
-         JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+         JOIN institution_members it ON it.id = gs.institutional_teacher_id
         ${where}`,
       params,
     );
@@ -323,7 +323,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
     const r = await this.client.query<{ difficulties: string }>(
       `SELECT gs.difficulties
          FROM game_sessions gs
-         JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+         JOIN institution_members it ON it.id = gs.institutional_teacher_id
         ${where}
           AND gs.difficulties IS NOT NULL`,
       params,
@@ -346,7 +346,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
               AVG(gs.teacher_satisfaction)::numeric(3,2) AS satisfaccion_promedio,
               COUNT(DISTINCT gs.product_id)::int AS juegos_en_uso
          FROM game_sessions gs
-         JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+         JOIN institution_members it ON it.id = gs.institutional_teacher_id
         ${where}`,
       params,
     );
@@ -379,7 +379,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
               COALESCE(SUM(gs.student_count), 0)::int AS alumnos_alcanzados,
               AVG(gs.teacher_satisfaction)::numeric(3,2) AS satisfaccion_promedio
          FROM game_sessions gs
-         JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+         JOIN institution_members it ON it.id = gs.institutional_teacher_id
          JOIN products p ON p.id = gs.product_id
         ${where}
         GROUP BY p.name`,
@@ -403,7 +403,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
           `SELECT gs.session_date, it.user_id, u.full_name, gs.group_name,
                   gs.student_count, gs.duration_minutes, gs.teacher_satisfaction
              FROM game_sessions gs
-             JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+             JOIN institution_members it ON it.id = gs.institutional_teacher_id
              JOIN users u ON u.id = it.user_id
             ${where}
             ORDER BY gs.session_date DESC`,
@@ -456,7 +456,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
               COUNT(*)::int AS total_sesiones,
               COALESCE(SUM(gs.student_count), 0)::int AS alumnos_alcanzados
          FROM game_sessions gs
-         JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+         JOIN institution_members it ON it.id = gs.institutional_teacher_id
          JOIN users u ON u.id = it.user_id
         ${where}
         GROUP BY u.full_name, u.email`,
@@ -470,7 +470,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
         .query<{ product_id: string; name: string; sesiones: number }>(
           `SELECT p.id AS product_id, p.name, COUNT(*)::int AS sesiones
              FROM game_sessions gs
-             JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+             JOIN institution_members it ON it.id = gs.institutional_teacher_id
              JOIN products p ON p.id = gs.product_id
             ${where}
             GROUP BY p.id, p.name
@@ -495,7 +495,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
           `SELECT gs.session_date, gs.product_id, p.name, gs.group_name,
                   gs.student_count, gs.duration_minutes, gs.teacher_satisfaction
              FROM game_sessions gs
-             JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+             JOIN institution_members it ON it.id = gs.institutional_teacher_id
              JOIN products p ON p.id = gs.product_id
             ${where}
             ORDER BY gs.session_date DESC`,
@@ -532,7 +532,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
     const r = await this.client.query<{ estrellas: number; cantidad: number }>(
       `SELECT gs.teacher_satisfaction AS estrellas, COUNT(*)::int AS cantidad
          FROM game_sessions gs
-         JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+         JOIN institution_members it ON it.id = gs.institutional_teacher_id
         ${where}
         GROUP BY gs.teacher_satisfaction`,
       params,
@@ -562,7 +562,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
       `SELECT gs.session_date, p.name AS product_name, u.full_name, gs.group_name,
               gs.student_count, gs.duration_minutes, gs.teacher_satisfaction, gs.key_learnings
          FROM game_sessions gs
-         JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+         JOIN institution_members it ON it.id = gs.institutional_teacher_id
          JOIN products p ON p.id = gs.product_id
          JOIN users u ON u.id = it.user_id
         ${where}
@@ -587,7 +587,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
     const r = await this.client.query<{ total: number }>(
       `SELECT COUNT(*)::int AS total
          FROM game_sessions gs
-         JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+         JOIN institution_members it ON it.id = gs.institutional_teacher_id
         ${where}`,
       params,
     );
@@ -723,7 +723,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
               AVG(gs.teacher_satisfaction)::numeric(3,2) AS satisfaccion_promedio,
               ROUND(AVG(gs.would_reuse::int) * 100)::int AS tasa_reutilizacion
          FROM game_sessions gs
-         JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+         JOIN institution_members it ON it.id = gs.institutional_teacher_id
         ${where}`,
       params,
     );
@@ -747,7 +747,7 @@ export class SesionesRepositoryPg implements SesionesRepository {
       `SELECT to_char(date_trunc('week', gs.session_date), 'IYYY-"W"IW') AS semana,
               COUNT(*)::int AS sesiones
          FROM game_sessions gs
-         JOIN institutional_teachers it ON it.id = gs.institutional_teacher_id
+         JOIN institution_members it ON it.id = gs.institutional_teacher_id
         ${where}
         GROUP BY date_trunc('week', gs.session_date)
         ORDER BY date_trunc('week', gs.session_date)`,

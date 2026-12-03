@@ -278,7 +278,7 @@ describe('CU-16 · Registrar institución', () => {
     expect(institution.rows[0]?.tax_id).toBe('30712345671');
 
     const membership = await ctx.pg.query<{ is_admin: boolean }>(
-      `SELECT is_admin FROM institutional_teachers it
+      `SELECT (it.role = 'encargado') AS is_admin FROM institution_members it
          JOIN users u ON u.id = it.user_id
         WHERE lower(u.email) = lower($1)`,
       [email],

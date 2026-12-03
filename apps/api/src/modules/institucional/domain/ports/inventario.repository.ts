@@ -1,8 +1,8 @@
 /**
  * Puerto de lectura del inventario institucional (CU-25).
  *
- * La membresía se resuelve contra `institutional_teachers`: sin membresía activa con
- * is_admin = true, el inventario de la institución no existe para el caller (RN-004, A2;
+ * La membresía se resuelve contra `institution_members`: sin membresía activa con
+ * role = 'encargado', el inventario de la institución no existe para el caller (RN-004, A2;
  * la regla de seguridad del proyecto responde 404, no 403).
  */
 export interface MembresiaInstitucional {

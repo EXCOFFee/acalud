@@ -38,8 +38,8 @@ export class InventarioRepositoryPg implements InventarioRepository {
     usuarioId: string,
   ): Promise<MembresiaInstitucional | null> {
     const r = await this.client.query<{ id: string; is_admin: boolean }>(
-      `SELECT id, is_admin
-         FROM institutional_teachers
+      `SELECT id, (role = 'encargado') AS is_admin
+         FROM institution_members
         WHERE institution_id = $1 AND user_id = $2 AND status = 'active'`,
       [institucionId, usuarioId],
     );
@@ -181,7 +181,7 @@ export class InventarioRepositoryPg implements InventarioRepository {
       `SELECT u.id AS docente_id, u.full_name AS nombre,
               a.quantity_assigned AS cantidad, a.assigned_at AS asignada_en, a.status AS estado
          FROM institutional_assignments a
-         JOIN institutional_teachers it ON it.id = a.institutional_teacher_id
+         JOIN institution_members it ON it.id = a.institutional_teacher_id
          JOIN users u ON u.id = it.user_id
         WHERE a.institution_id = $1 AND a.product_id = $2
         ORDER BY a.assigned_at DESC`,

@@ -58,7 +58,7 @@ export class AsignacionRepositoryPg implements AsignacionRepository {
       email: string;
     }>(
       `SELECT it.id, it.user_id, u.full_name, u.email
-         FROM institutional_teachers it
+         FROM institution_members it
          JOIN users u ON u.id = it.user_id
         WHERE it.institution_id = $1 AND it.user_id = $2 AND it.status = 'active'`,
       [institucionId, usuarioId],

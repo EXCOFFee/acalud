@@ -23,7 +23,7 @@ export class InstitucionRepositoryPg implements InstitucionRepository {
 
   async estaVinculado(usuarioId: string): Promise<boolean> {
     const r = await this.client.query(
-      `SELECT 1 FROM institutional_teachers WHERE user_id = $1 AND status <> 'unlinked' LIMIT 1`,
+      `SELECT 1 FROM institution_members WHERE user_id = $1 AND status <> 'revoked' LIMIT 1`,
       [usuarioId],
     );
     return r.rowCount !== null && r.rowCount > 0;
@@ -32,8 +32,8 @@ export class InstitucionRepositoryPg implements InstitucionRepository {
   async buscarPropia(usuarioId: string): Promise<MembresiaPropia | null> {
     const r = await this.client.query<{ institution_id: string; is_admin: boolean }>(
       // RN-16.2: puede haber varias; la más reciente, hasta que exista el selector de contexto.
-      `SELECT institution_id, is_admin FROM institutional_teachers
-        WHERE user_id = $1 AND status <> 'unlinked'
+      `SELECT institution_id, (role = 'encargado') AS is_admin FROM institution_members
+        WHERE user_id = $1 AND status <> 'revoked'
         ORDER BY joined_at DESC NULLS LAST, invited_at DESC
         LIMIT 1`,
       [usuarioId],
@@ -151,8 +151,8 @@ export class InstitucionRepositoryPg implements InstitucionRepository {
   async vincularEncargado(institucionId: string, usuarioId: string): Promise<string> {
     // RN-16.2: sin chequeo de "ya vinculado" — el usuario puede ser encargado de varias escuelas.
     const r = await this.client.query<{ id: string }>(
-      `INSERT INTO institutional_teachers (institution_id, user_id, invited_email, is_admin, status, joined_at)
-       VALUES ($1, $2, (SELECT email FROM users WHERE id = $2), true, 'active', now())
+      `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at)
+       VALUES ($1, $2, (SELECT email FROM users WHERE id = $2), 'encargado', 'active', now())
        RETURNING id`,
       [institucionId, usuarioId],
     );

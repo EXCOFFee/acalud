@@ -1,7 +1,7 @@
 /**
  * Puerto de asignación de licencias institucionales (CU-26).
  *
- * La asignación apunta a la MEMBRESÍA (`institutional_teachers`), no al usuario: es lo que
+ * La asignación apunta a la MEMBRESÍA (`institution_members`), no al usuario: es lo que
  * modela el esquema y lo que permite conservar el historial cuando el docente se desvincula
  * (CU-28 RN-007/RN-008). La API habla de docentes, así que la traducción usuario → membresía
  * ocurre acá, en el borde de persistencia.

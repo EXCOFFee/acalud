@@ -55,7 +55,7 @@ export interface DetalleProductoInventario {
 /**
  * CU-25 · Ver Tenencia de Licencias Institucionales.
  *
- * Sólo el encargado (is_admin = true, RN-004) ve el inventario. Cada consulta queda
+ * Sólo el encargado (role = 'encargado', RN-004) ve el inventario. Cada consulta queda
  * registrada (RN-006: evento inventory_viewed) en la MISMA transacción que la lectura.
  */
 export class VerInventario {
@@ -107,7 +107,7 @@ export class VerInventario {
     });
   }
 
-  /** CU-25 A2: sin membresía activa con is_admin, el inventario no es visible (404). */
+  /** CU-25 A2: sin membresía activa con role 'encargado', el inventario no es visible (404). */
   private async exigirEncargado(
     inventario: InventarioRepository,
     institucionId: string,

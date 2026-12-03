@@ -62,8 +62,8 @@ async function docenteVinculado(
 ): Promise<{ token: string; email: string; id: string; teacherId: string }> {
   const d = await docente(nombre);
   const r = await ctx.pg.query<{ id: string }>(
-    `INSERT INTO institutional_teachers (institution_id, user_id, invited_email, is_admin, status, joined_at)
-     VALUES ($1, $2, $3, false, 'active', now()) RETURNING id`,
+    `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at)
+     VALUES ($1, $2, $3, 'docente', 'active', now()) RETURNING id`,
     [institucionId, d.id, d.email],
   );
   return { ...d, teacherId: r.rows[0]!.id };
@@ -102,7 +102,7 @@ const exportarDashboard = (token: string, institucionId: string, qs = '') =>
     });
 
 async function encargadoTeacherIdDe(usuarioId: string): Promise<string> {
-  const r = await ctx.pg.query<{ id: string }>(`SELECT id FROM institutional_teachers WHERE user_id = $1`, [
+  const r = await ctx.pg.query<{ id: string }>(`SELECT id FROM institution_members WHERE user_id = $1`, [
     usuarioId,
   ]);
   return r.rows[0]!.id;

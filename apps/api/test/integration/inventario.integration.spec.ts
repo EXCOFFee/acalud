@@ -66,8 +66,8 @@ async function inventario(
 async function docenteVinculado(institucionId: string, nombre: string): Promise<string> {
   const d = await docente(nombre);
   const r = await ctx.pg.query<{ id: string }>(
-    `INSERT INTO institutional_teachers (institution_id, user_id, invited_email, is_admin, status, joined_at)
-     VALUES ($1, $2, $3, false, 'active', now()) RETURNING id`,
+    `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at)
+     VALUES ($1, $2, $3, 'docente', 'active', now()) RETURNING id`,
     [institucionId, d.id, d.email],
   );
   return r.rows[0]!.id;
@@ -75,7 +75,7 @@ async function docenteVinculado(institucionId: string, nombre: string): Promise<
 
 async function membresiaDe(institucionId: string, usuarioId: string): Promise<string> {
   const r = await ctx.pg.query<{ id: string }>(
-    `SELECT id FROM institutional_teachers WHERE institution_id = $1 AND user_id = $2`,
+    `SELECT id FROM institution_members WHERE institution_id = $1 AND user_id = $2`,
     [institucionId, usuarioId],
   );
   return r.rows[0]!.id;
@@ -192,8 +192,8 @@ describe('CU-025 · Ver tenencia de licencias institucionales', () => {
 
     const profe = await docente();
     await ctx.pg.query(
-      `INSERT INTO institutional_teachers (institution_id, user_id, invited_email, is_admin, status, joined_at)
-       VALUES ($1, $2, $3, false, 'active', now())`,
+      `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at)
+       VALUES ($1, $2, $3, 'docente', 'active', now())`,
       [institucionId, profe.id, profe.email],
     );
 

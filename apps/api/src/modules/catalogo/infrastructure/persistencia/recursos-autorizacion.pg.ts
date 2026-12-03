@@ -23,7 +23,7 @@ export class RecursosAutorizacionPg implements RecursosAutorizacionPort {
 
     // Verificamos en BC Institucional (asignaciones activas)
     const instRes = await this.pool.query(
-      `SELECT 1 FROM institutional_teachers it
+      `SELECT 1 FROM institution_members it
        JOIN institutional_assignments a ON a.institutional_teacher_id = it.id
        WHERE it.user_id = $1 
          AND it.status = 'active'

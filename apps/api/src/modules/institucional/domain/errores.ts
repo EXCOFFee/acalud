@@ -38,7 +38,7 @@ export class NivelNoHabilitadoB2B extends ErrorDeDominio {
 }
 
 /**
- * CU-25 A2 / RN-004: el caller no es encargado (is_admin) de la institución —o ni siquiera es
+ * CU-25 A2 / RN-004: el caller no es encargado (role 'encargado') de la institución —o ni siquiera es
  * miembro— y el inventario institucional no es visible para él. → 404 (regla del proyecto:
  * recurso ajeno se responde como inexistente, nunca 403).
  */
@@ -58,7 +58,7 @@ export class ProductoNoEnInventario extends ErrorDeDominio {
 }
 
 /**
- * CU-26/CU-27/CU-28 RN-001: el caller no es encargado (is_admin) de la institución.
+ * CU-26/CU-27/CU-28 RN-001: el caller no es encargado (role 'encargado') de la institución.
  * → 404 (recurso ajeno, misma regla que InventarioNoVisible).
  */
 export class SinPermisosDeEncargado extends ErrorDeDominio {

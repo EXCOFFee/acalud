@@ -41,16 +41,16 @@ describe('CU-24 · Carrito institucional', () => {
     encargadoToken = encargado.token;
     encargadoId = encargado.id;
     await ctx.pg.query(
-      `INSERT INTO institutional_teachers (institution_id, user_id, invited_email, is_admin, status, joined_at)
-       VALUES ($1, $2, 'encargado@test.com', true, 'active', now())`,
+      `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at)
+       VALUES ($1, $2, 'encargado@test.com', 'encargado', 'active', now())`,
       [institucionId, encargadoId],
     );
 
     const docenteSinPermiso = await crearUsuario();
     docenteSinPermisoToken = docenteSinPermiso.token;
     await ctx.pg.query(
-      `INSERT INTO institutional_teachers (institution_id, user_id, invited_email, is_admin, status, joined_at)
-       VALUES ($1, $2, 'docente@test.com', false, 'active', now())`,
+      `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at)
+       VALUES ($1, $2, 'docente@test.com', 'docente', 'active', now())`,
       [institucionId, docenteSinPermiso.id],
     );
 

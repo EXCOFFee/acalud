@@ -53,8 +53,8 @@ async function escenario(cantidad: number): Promise<{
   const productoId = await producto();
   const profesor = await docente('Laura Profesora');
   await ctx.pg.query(
-    `INSERT INTO institutional_teachers (institution_id, user_id, invited_email, is_admin, status, joined_at)
-     VALUES ($1, $2, $3, false, 'active', now())`,
+    `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at)
+     VALUES ($1, $2, $3, 'docente', 'active', now())`,
     [institucionId, profesor.id, profesor.email],
   );
   await ctx.pg.query(

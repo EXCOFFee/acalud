@@ -48,7 +48,7 @@ export class DocentesRepositoryPg implements DocentesRepository {
       `SELECT u.id AS user_id, u.full_name, u.email,
               COALESCE(SUM(a.quantity_assigned) FILTER (WHERE a.status = 'active'), 0)::int AS total_licencias,
               MAX(a.assigned_at) AS ultima_asignacion_en
-         FROM institutional_teachers it
+         FROM institution_members it
          JOIN users u ON u.id = it.user_id
          LEFT JOIN institutional_assignments a ON a.institutional_teacher_id = it.id
         WHERE it.institution_id = $1 AND it.status = 'active'
@@ -81,7 +81,7 @@ export class DocentesRepositoryPg implements DocentesRepository {
     }>(
       `SELECT COUNT(DISTINCT it.id) FILTER (WHERE a.status = 'active')::int AS total_docentes,
               COALESCE(SUM(a.quantity_assigned) FILTER (WHERE a.status = 'active'), 0)::int AS total_licencias
-         FROM institutional_teachers it
+         FROM institution_members it
          LEFT JOIN institutional_assignments a ON a.institutional_teacher_id = it.id
         WHERE it.institution_id = $1 AND it.status = 'active'`,
       [institucionId],
@@ -119,7 +119,7 @@ export class DocentesRepositoryPg implements DocentesRepository {
       joined_at: Date | null;
     }>(
       `SELECT u.id AS user_id, u.full_name, u.email, it.joined_at
-         FROM institutional_teachers it
+         FROM institution_members it
          JOIN users u ON u.id = it.user_id
         WHERE it.institution_id = $1 AND it.user_id = $2 AND it.status = 'active'`,
       [institucionId, docenteId],
@@ -158,11 +158,11 @@ export class DocentesRepositoryPg implements DocentesRepository {
               ub.full_name AS assigned_by_name, a.status,
               a.revoked_at, ur.full_name AS revoked_by_name, a.revocation_reason
          FROM institutional_assignments a
-         JOIN institutional_teachers it ON it.id = a.institutional_teacher_id
+         JOIN institution_members it ON it.id = a.institutional_teacher_id
          JOIN products p ON p.id = a.product_id
-         LEFT JOIN institutional_teachers tb ON tb.id = a.assigned_by
+         LEFT JOIN institution_members tb ON tb.id = a.assigned_by
          LEFT JOIN users ub ON ub.id = tb.user_id
-         LEFT JOIN institutional_teachers tr ON tr.id = a.revoked_by
+         LEFT JOIN institution_members tr ON tr.id = a.revoked_by
          LEFT JOIN users ur ON ur.id = tr.user_id
         WHERE a.institution_id = $1 AND it.user_id = $2
         ORDER BY a.assigned_at DESC`,
@@ -192,7 +192,7 @@ export class DocentesRepositoryPg implements DocentesRepository {
   async buscarMembresiaConJuegoAsignado(usuarioId: string, productoId: string): Promise<{ institucionId: string; docenteId: string } | null> {
     const r = await this.client.query<{ institution_id: string; id: string }>(
       `SELECT it.institution_id, it.id
-         FROM institutional_teachers it
+         FROM institution_members it
          JOIN institutional_assignments a ON a.institutional_teacher_id = it.id
         WHERE it.user_id = $1 
           AND it.status = 'active'
@@ -224,7 +224,7 @@ export class DocentesRepositoryPg implements DocentesRepository {
               COUNT(gs.id)::int AS total_sesiones,
               MAX(gs.session_date) AS ultima_sesion_en
          FROM institutional_assignments a
-         JOIN institutional_teachers it ON it.id = a.institutional_teacher_id
+         JOIN institution_members it ON it.id = a.institutional_teacher_id
          JOIN products p ON p.id = a.product_id
          LEFT JOIN game_sessions gs
            ON gs.institutional_teacher_id = it.id AND gs.product_id = a.product_id

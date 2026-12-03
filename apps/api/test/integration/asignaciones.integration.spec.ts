@@ -68,8 +68,8 @@ async function docenteVinculado(
 ): Promise<{ token: string; email: string; id: string }> {
   const d = await docente(nombre);
   await ctx.pg.query(
-    `INSERT INTO institutional_teachers (institution_id, user_id, invited_email, is_admin, status, joined_at)
-     VALUES ($1, $2, $3, false, 'active', now())`,
+    `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at)
+     VALUES ($1, $2, $3, 'docente', 'active', now())`,
     [institucionId, d.id, d.email],
   );
   return d;
@@ -127,8 +127,8 @@ describe('CU-026 · Asignar licencia de juego a un docente', () => {
       `SELECT a.quantity_assigned, a.status, a.notes,
               td.user_id AS docente, ta.user_id AS autor
          FROM institutional_assignments a
-         JOIN institutional_teachers td ON td.id = a.institutional_teacher_id
-         JOIN institutional_teachers ta ON ta.id = a.assigned_by
+         JOIN institution_members td ON td.id = a.institutional_teacher_id
+         JOIN institution_members ta ON ta.id = a.assigned_by
         WHERE a.institution_id = $1 AND a.product_id = $2`,
       [institucionId, productoId],
     );
@@ -196,7 +196,7 @@ describe('CU-026 · Asignar licencia de juego a un docente', () => {
     const filas = await ctx.pg.query<{ docente: string; cantidad: number }>(
       `SELECT t.user_id AS docente, a.quantity_assigned AS cantidad
          FROM institutional_assignments a
-         JOIN institutional_teachers t ON t.id = a.institutional_teacher_id
+         JOIN institution_members t ON t.id = a.institutional_teacher_id
         WHERE a.institution_id = $1 ORDER BY a.quantity_assigned`,
       [institucionId],
     );

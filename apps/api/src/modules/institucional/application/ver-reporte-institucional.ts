@@ -56,7 +56,7 @@ export interface FilaReporteDocenteDTO {
 /**
  * CU-31 · Ver reporte de uso institucional (por juego/docente).
  *
- * PRE: membresía activa rol `encargado` (is_admin = true).
+ * PRE: membresía activa rol `encargado` (role = 'encargado').
  * Directiva IA: agregaciones por GROUP BY, sin tablas de resumen precalculadas en v1.
  */
 export class VerReporteInstitucional {

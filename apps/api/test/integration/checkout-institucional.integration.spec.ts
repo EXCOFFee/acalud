@@ -50,16 +50,16 @@ describe('CU-24 · Checkout institucional', () => {
     const encargado = await crearUsuario();
     encargadoToken = encargado.token;
     await ctx.pg.query(
-      `INSERT INTO institutional_teachers (institution_id, user_id, invited_email, is_admin, status, joined_at)
-       VALUES ($1, $2, 'encargado-checkout@test.com', true, 'active', now())`,
+      `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at)
+       VALUES ($1, $2, 'encargado-checkout@test.com', 'encargado', 'active', now())`,
       [institucionId, encargado.id],
     );
 
     const docenteSinPermiso = await crearUsuario();
     docenteSinPermisoToken = docenteSinPermiso.token;
     await ctx.pg.query(
-      `INSERT INTO institutional_teachers (institution_id, user_id, invited_email, is_admin, status, joined_at)
-       VALUES ($1, $2, 'docente-checkout@test.com', false, 'active', now())`,
+      `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at)
+       VALUES ($1, $2, 'docente-checkout@test.com', 'docente', 'active', now())`,
       [institucionId, docenteSinPermiso.id],
     );
   });
@@ -79,8 +79,8 @@ describe('CU-24 · Checkout institucional', () => {
     const login = await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW });
     const id = (await ctx.pg.query(`SELECT id FROM users WHERE email = $1`, [email])).rows[0].id;
     await ctx.pg.query(
-      `INSERT INTO institutional_teachers (institution_id, user_id, invited_email, is_admin, status, joined_at)
-       VALUES ($1, $2, $3, true, 'active', now())`,
+      `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at)
+       VALUES ($1, $2, $3, 'encargado', 'active', now())`,
       [nuevaInstitucionId, id, email],
     );
     return { institucionId: nuevaInstitucionId, token: login.body.token as string };

@@ -6,7 +6,7 @@ import { DocenteNoVinculado, SesionNoEncontrada } from '../domain/errores';
  * CU-30 · Ver mis sesiones cargadas (docente).
  *
  * El repositorio recibe el `usuarioId` (no el id de la membresía) y resuelve con un JOIN a
- * `institutional_teachers` cuáles son las sesiones propias. Así no depende de que el usuario
+ * `institution_members` cuáles son las sesiones propias. Así no depende de que el usuario
  * tenga una sola membresía activa (hoy CU-23 A1 lo garantiza, pero la consulta no lo asume).
  */
 export class VerHistorialSesiones {
