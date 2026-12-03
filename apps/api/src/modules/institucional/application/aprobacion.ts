@@ -1,9 +1,25 @@
-import { PlantelNoVisible, SoloEncargadoApruebaPresupuesto } from '../domain/errores';
-import type { DatosTransferenciaAcalud, PresupuestoPorAprobar } from '../domain/ports/aprobacion.repository';
+import { detectarTipoReal } from '../../../platform/archivos/tipo-real';
+import type { StorageProvider } from '../../../platform/storage/storage-provider.port';
+import {
+  ComodatoNoAceptado,
+  ComprobanteInvalido,
+  ComprobanteNoAlmacenado,
+  PlantelNoVisible,
+  PresupuestoVencido,
+  PresupuestoYaProcesado,
+  SoloEncargadoApruebaPresupuesto,
+} from '../domain/errores';
+import type { CotizacionBloqueada, DatosTransferenciaAcalud, PresupuestoPorAprobar } from '../domain/ports/aprobacion.repository';
 import type { CicloFacturacion } from '../domain/ports/cotizaciones.repository';
 import type { ReposInstitucional, UnidadDeTrabajoInstitucional } from '../domain/ports/institucion.repository';
 import type { EstadoCotizacion } from '../domain/ports/presupuestos.repository';
+import { fechaAr } from './generar-pdf-presupuesto';
 import { autorizarEncargado } from './plantel';
+
+/** Bucket PRIVADO de comprobantes de pago (RNF-02): se guarda la ruta, nunca una URL pública. */
+export const BUCKET_COMPROBANTES = 'comprobantes';
+/** A4: límite del comprobante (el CU da 5 MB como ejemplo). */
+export const TAMANIO_MAXIMO_COMPROBANTE = 5 * 1024 * 1024;
 
 /** Paso 2 / A1: Encargado activo de ESA institución (docente → 403, ajeno → 404). */
 export const autorizarAprobacion = (repos: ReposInstitucional, institucionId: string, usuarioId: string) =>
@@ -76,6 +92,130 @@ export class VerPresupuestoEncargado {
         tienePdf: d.tienePdf,
         transferencia: d.estado === 'sent' ? { ...this.transferencia, referencia: `Presupuesto #${d.numero}` } : null,
       };
+    });
+  }
+}
+
+/**
+ * Pasos 2 y 9 (A2, A5, RN-18.1, RN-18.2): sobre la fila ya bloqueada, ¿se puede aprobar?
+ * Una cotización de otra escuela responde 404, sin revelar que existe.
+ */
+export function exigirAprobable(c: CotizacionBloqueada | null, institucionId: string): CotizacionBloqueada & { precio: number; validaHasta: string } {
+  if (c === null || c.institucionId !== institucionId) throw new PlantelNoVisible();
+  // A2: vencida por fecha, o ya marcada 'expired' (al listar, al abrir o en el paso previo).
+  if ((c.estado === 'sent' && c.vencida) || (c.estado === 'expired' && c.validaHasta !== null)) {
+    throw new PresupuestoVencido(fechaAr(c.validaHasta!));
+  }
+  if (c.estado !== 'sent' || c.tieneSuscripcion) throw new PresupuestoYaProcesado(c.estado);
+  return c as CotizacionBloqueada & { precio: number; validaHasta: string };
+}
+
+/**
+ * CU-18 pasos 4–11 (A2, A4, A5, A7) · Aprobación con Transferencia u Orden de Compra: acepta el
+ * comodato (RN-03), guarda el comprobante en el bucket privado y, en UNA transacción con la
+ * cotización bloqueada, la pasa a approved, crea la suscripción pending_payment y el primer pago
+ * pending_review, audita y avisa a Acalud (CU-34) y al Encargado. Si algo falla: rollback y el
+ * comprobante subido se borra (best-effort).
+ */
+export class AprobarPresupuestoConComprobante {
+  constructor(
+    private readonly uow: UnidadDeTrabajoInstitucional,
+    private readonly storage: StorageProvider,
+  ) {}
+
+  async ejecutar(input: {
+    institucionId: string;
+    cotizacionId: string;
+    usuarioId: string;
+    metodo: 'transfer' | 'purchase_order';
+    aceptaComodato: boolean;
+    comprobante: Buffer | null;
+  }): Promise<{ suscripcionId: string; numero: number }> {
+    // Paso 8 / A4: validaciones del envío, con el error específico de cada caso.
+    if (!input.aceptaComodato) throw new ComodatoNoAceptado();
+    if (input.comprobante === null || input.comprobante.length === 0) {
+      throw new ComprobanteInvalido(input.metodo === 'purchase_order' ? 'Adjuntá la orden de compra.' : 'Adjuntá el comprobante de la transferencia.');
+    }
+    if (input.comprobante.length > TAMANIO_MAXIMO_COMPROBANTE) throw new ComprobanteInvalido('El comprobante no puede superar los 5 MB.');
+    const tipo = detectarTipoReal(input.comprobante); // RNF-02: por contenido, no por extensión
+    if (tipo === null) throw new ComprobanteInvalido('El comprobante debe ser un PDF, JPG o PNG.');
+
+    // A2: si venció, queda expired aunque la aprobación se rechace (transacción aparte).
+    await this.uow.transaccion(async (repos) => {
+      await autorizarAprobacion(repos, input.institucionId, input.usuarioId);
+      await repos.aprobacion.vencerPresupuestos(input.institucionId);
+    });
+
+    let subido = null as string | null; // se asigna dentro de la transacción
+    try {
+      return await this.uow.transaccion(async (repos) => {
+        const { nombreInstitucion, miembroCaller } = await autorizarAprobacion(repos, input.institucionId, input.usuarioId);
+        // Paso 9 (RNF-03): fila bloqueada mientras se aprueba.
+        const c = exigirAprobable(await repos.aprobacion.bloquear(input.cotizacionId), input.institucionId);
+
+        const ruta = `suscripciones/${input.institucionId}/${input.cotizacionId}/comprobante-${Date.now()}.${tipo.extension}`;
+        try {
+          await this.storage.subirArchivo(BUCKET_COMPROBANTES, ruta, input.comprobante!, tipo.tipo);
+        } catch {
+          throw new ComprobanteNoAlmacenado(); // A7
+        }
+        subido = ruta;
+
+        const { suscripcionId } = await repos.aprobacion.aprobar({
+          cotizacionId: input.cotizacionId,
+          institucionId: input.institucionId,
+          ciclo: c.ciclo,
+          precio: c.precio,
+          metodo: input.metodo,
+          comprobante: ruta,
+          pagoAprobado: false,
+        });
+        await repos.auditoria.registrar({
+          tipo: 'quote_approved_payment_submitted',
+          modulo: 'b2b',
+          sujetoTipo: 'subscriptions',
+          sujetoId: suscripcionId,
+          actorId: input.usuarioId,
+          datos: { cotizacion: input.cotizacionId, numero: c.numero, metodo: input.metodo, importe: c.precio, comodato_aceptado: true },
+        });
+        await avisarAprobacion(repos, {
+          cotizacionId: input.cotizacionId,
+          numero: c.numero,
+          institucion: nombreInstitucion,
+          metodo: input.metodo,
+          emailEncargado: miembroCaller.email,
+        });
+        return { suscripcionId, numero: c.numero };
+      });
+    } catch (e) {
+      if (subido !== null) await this.storage.eliminarArchivo(BUCKET_COMPROBANTES, subido).catch(() => undefined);
+      throw e;
+    }
+  }
+}
+
+const METODOS: Record<string, string> = { transfer: 'transferencia bancaria', purchase_order: 'orden de compra', mercado_pago: 'Mercado Pago' };
+
+/** Paso 10: alerta a los administradores (CU-34) + correo de confirmación al Encargado. */
+export async function avisarAprobacion(
+  repos: ReposInstitucional,
+  d: { cotizacionId: string; numero: number; institucion: string; metodo: string; emailEncargado: string | null },
+): Promise<void> {
+  for (const admin of await repos.cotizaciones.administradores()) {
+    await repos.notificaciones.crear({
+      destinatarioId: admin,
+      tipo: 'presupuesto_aprobado',
+      titulo: `Presupuesto #${d.numero} aprobado`,
+      mensaje: `${d.institucion} aprobó el presupuesto #${d.numero} y registró el pago por ${METODOS[d.metodo] ?? d.metodo}. Validá el pago, asigná los ejemplares y activá la suscripción.`,
+      entidadTipo: 'b2b_quotes',
+      entidadId: d.cotizacionId,
+    });
+  }
+  if (d.emailEncargado) {
+    await repos.outbox.encolar({
+      tipo: 'presupuesto_aprobado',
+      destinatario: d.emailEncargado,
+      payload: { numero: d.numero, institucion: d.institucion, metodo: METODOS[d.metodo] ?? d.metodo },
     });
   }
 }

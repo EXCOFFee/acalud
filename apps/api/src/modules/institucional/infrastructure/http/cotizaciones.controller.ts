@@ -1,18 +1,37 @@
-import { Body, Controller, Get, HttpException, Param, Post, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpException,
+  Param,
+  Post,
+  Req,
+  UnauthorizedException,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { AuthGuard } from '../../../../platform/auth/auth.guard';
 import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
 import { SolicitarCotizacion, VerOpcionesCotizacion } from '../../application/cotizaciones';
 import { DescargarPresupuestoEncargado } from '../../application/presupuestos';
-import { VerPresupuestoEncargado, VerPresupuestosPorAprobar } from '../../application/aprobacion';
+import { AprobarPresupuestoConComprobante, VerPresupuestoEncargado, VerPresupuestosPorAprobar } from '../../application/aprobacion';
 import {
   CotizacionEnCurso,
   InstitucionSinNiveles,
   JuegosNoDisponibles,
   PaqueteNoDisponible,
+  ComodatoNoAceptado,
+  ComprobanteInvalido,
+  ComprobanteNoAlmacenado,
   PlantelNoVisible,
   PresupuestoSinPdf,
+  PresupuestoVencido,
+  PresupuestoYaProcesado,
   SoloEncargadoApruebaPresupuesto,
   SoloEncargadoCotiza,
   SoloEncargadoDescargaPresupuesto,
@@ -20,6 +39,20 @@ import {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const PROBLEMA_COTIZACION_EN_CURSO = 'urn:acalud:problema:cotizacion-en-curso';
+export const PROBLEMA_PRESUPUESTO_VENCIDO = 'urn:acalud:problema:presupuesto-vencido';
+export const PROBLEMA_PRESUPUESTO_YA_PROCESADO = 'urn:acalud:problema:presupuesto-ya-procesado';
+
+/** Campos de texto del multipart de aprobación (CU-18 pasos 5–7). */
+const aprobacionSchema = z.object({
+  metodo: z.enum(['transfer', 'purchase_order'], { message: 'Elegí el medio de pago.' }),
+  // En multipart todo llega como texto.
+  acepta_comodato: z.enum(['true', 'false']).default('false'),
+});
+type AprobacionBody = z.infer<typeof aprobacionSchema>;
+
+interface ArchivoSubido {
+  buffer: Buffer;
+}
 
 /** Cuerpo de POST (CU-17 pasos 5–7, A3). */
 const solicitudSchema = z.object({
@@ -43,6 +76,16 @@ type SolicitudBody = z.infer<typeof solicitudSchema>;
 
 function mapearError(error: unknown): never {
   if (error instanceof PlantelNoVisible) throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
+  if (error instanceof PresupuestoVencido) {
+    throw new HttpException({ type: PROBLEMA_PRESUPUESTO_VENCIDO, title: 'Presupuesto vencido', detail: error.message }, 409); // A2
+  }
+  if (error instanceof PresupuestoYaProcesado) {
+    throw new HttpException({ type: PROBLEMA_PRESUPUESTO_YA_PROCESADO, title: 'Presupuesto ya procesado', detail: error.message }, 409); // A5
+  }
+  if (error instanceof ComodatoNoAceptado || error instanceof ComprobanteInvalido) {
+    throw new HttpException({ title: 'Dato inválido', detail: error.message }, 422); // A4
+  }
+  if (error instanceof ComprobanteNoAlmacenado) throw new HttpException({ title: 'Servicio no disponible', detail: error.message }, 503); // A7
   if (error instanceof PresupuestoSinPdf) throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
   if (error instanceof SoloEncargadoApruebaPresupuesto) throw new HttpException({ title: 'Sin permiso', detail: error.message }, 403);
   if (error instanceof SoloEncargadoDescargaPresupuesto) throw new HttpException({ title: 'Sin permiso', detail: error.message }, 403);
@@ -67,6 +110,7 @@ export class CotizacionesController {
     private readonly descargarPresupuesto: DescargarPresupuestoEncargado,
     private readonly porAprobar: VerPresupuestosPorAprobar,
     private readonly verPresupuesto: VerPresupuestoEncargado,
+    private readonly aprobar: AprobarPresupuestoConComprobante,
   ) {}
 
   @Get('opciones')
@@ -162,6 +206,38 @@ export class CotizacionesController {
           ciclo: p.ciclo,
         })),
       };
+    } catch (e) {
+      mapearError(e);
+    }
+  }
+
+  /**
+   * CU-18 pasos 4–11 (A2, A4, A5, A7): aprobar y registrar el pago por transferencia u orden de
+   * compra. multipart/form-data: `metodo`, `acepta_comodato` y el archivo `comprobante`.
+   * El tope de multer es más alto que el de negocio (5 MB) para responder con el error del CU.
+   */
+  @Post(':cotizacion_id/aprobacion')
+  @HttpCode(201)
+  @UseInterceptors(FileInterceptor('comprobante', { limits: { fileSize: 6 * 1024 * 1024, files: 1 } }))
+  async aprobarPresupuesto(
+    @Req() req: RequestAutenticada,
+    @Param('institucion_id') institucionId: string,
+    @Param('cotizacion_id') cotizacionId: string,
+    @Body(new ZodValidationPipe(aprobacionSchema)) body: AprobacionBody,
+    @UploadedFile() archivo: ArchivoSubido | undefined,
+  ) {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    if (!UUID_RE.test(institucionId) || !UUID_RE.test(cotizacionId)) mapearError(new PlantelNoVisible());
+    try {
+      const r = await this.aprobar.ejecutar({
+        institucionId,
+        cotizacionId,
+        usuarioId: req.autenticado.id,
+        metodo: body.metodo,
+        aceptaComodato: body.acepta_comodato === 'true',
+        comprobante: archivo?.buffer ?? null,
+      });
+      return { suscripcion_id: r.suscripcionId, numero: r.numero };
     } catch (e) {
       mapearError(e);
     }

@@ -295,6 +295,21 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         ),
       };
     }
+    // CU-18 paso 10: confirmación al Encargado de la aprobación y el pago registrado.
+    case 'presupuesto_aprobado': {
+      const numero = escaparHtml(String(payload['numero'] ?? ''));
+      const escuela = escaparHtml(String(payload['institucion'] ?? ''));
+      const metodo = escaparHtml(String(payload['metodo'] ?? ''));
+      return {
+        asunto: `Presupuesto #${enLinea(String(payload['numero'] ?? ''))} aprobado`,
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">¡Presupuesto #${numero} aprobado!</h1>
+           <p style="margin:0 0 12px;">Registramos la aprobación de <strong>${escuela}</strong> y el pago por ${metodo}.</p>
+           <p style="margin:0 0 20px;">Te avisaremos en cuanto Acalud valide el pago y coordine la entrega de tu ludoteca.</p>
+           <p style="margin:0;">${boton(`${WEB}/institucion`, 'Ir a mi institución')}</p>`,
+        ),
+      };
+    }
     default:
       return null;
   }

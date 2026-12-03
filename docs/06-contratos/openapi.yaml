@@ -1472,6 +1472,64 @@ paths:
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
+  /instituciones/{institucion_id}/cotizaciones/{cotizacion_id}/aprobacion:
+    post:
+      tags: [institucional]
+      summary: Aprobar el presupuesto y registrar el pago por transferencia u orden de compra (CU-18 v2, pasos 4–11)
+      description: >
+        Acepta el comodato (RN-03) y adjunta el comprobante (PDF, JPG o PNG reales, hasta 5 MB;
+        RNF-02 valida la firma del archivo, no la extensión). Con la cotización bloqueada: pasa a
+        approved, crea la suscripción pending_payment y el primer pago pending_review (período
+        provisorio, lo fija CU-34), audita quote_approved_payment_submitted y avisa a Acalud.
+        RN-18.2: una sola suscripción por cotización aunque lleguen envíos simultáneos.
+      operationId: aprobarPresupuesto
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: cotizacion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [metodo, acepta_comodato, comprobante]
+              properties:
+                metodo: { type: string, enum: [transfer, purchase_order] }
+                acepta_comodato: { type: string, enum: ['true', 'false'] }
+                comprobante: { type: string, format: binary }
+      responses:
+        '201':
+          description: Presupuesto aprobado y pago registrado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [suscripcion_id, numero]
+                properties:
+                  suscripcion_id: { type: string, format: uuid }
+                  numero: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: >
+            A2: vencido (type urn:acalud:problema:presupuesto-vencido). A5: ya aprobado, rechazado
+            o con suscripción (type urn:acalud:problema:presupuesto-ya-procesado).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+        '503':
+          description: 'A7: no se pudo guardar el comprobante; nada cambió'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /instituciones/{institucion_id}/inventario:
     get:
       tags: [institucional]

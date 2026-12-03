@@ -399,3 +399,45 @@ export class SoloEncargadoApruebaPresupuesto extends ErrorDeDominio {
     super('Solo el Encargado Institucional está habilitado para aprobar presupuestos y registrar pagos.');
   }
 }
+
+/** CU-18 A4 / RN-03: no se aprueba sin aceptar el comodato. → 422. */
+export class ComodatoNoAceptado extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor() {
+    super('Para aprobar el presupuesto tenés que aceptar las condiciones del comodato.');
+  }
+}
+
+/** CU-18 A4 / RNF-02: falta el comprobante, no es PDF/JPG/PNG real o supera el tamaño. → 422. */
+export class ComprobanteInvalido extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(motivo: string) {
+    super(motivo);
+  }
+}
+
+/** CU-18 A2 / RN-18.1: la vigencia pasó. Mensaje literal del CU. → 409. */
+export class PresupuestoVencido extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly fecha: string) {
+    super(`Este presupuesto venció el ${fecha}. Podés solicitar una actualización de cotización.`);
+  }
+}
+
+/** CU-18 A5 / RN-18.2: ya aprobado, rechazado o con suscripción (doble envío). → 409. */
+export class PresupuestoYaProcesado extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly estado: string) {
+    const como: Record<string, string> = { approved: 'aprobado', rejected: 'rechazado', expired: 'vencido', requested: 'en preparación' };
+    super(`Este presupuesto ya está ${como[estado] ?? estado}: no se puede volver a procesar.`);
+  }
+}
+
+/** CU-18 A7: falló el almacenamiento del comprobante. Rollback completo, se puede reintentar. → 503. */
+export class ComprobanteNoAlmacenado extends ErrorDeDominio {
+  readonly clase = 'INVARIANT' as const;
+  override readonly retryable = true;
+  constructor() {
+    super('No pudimos guardar el comprobante en este momento. Intentá nuevamente.');
+  }
+}

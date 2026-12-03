@@ -1,6 +1,11 @@
 import type { PoolClient } from 'pg';
 import type { CicloFacturacion } from '../../domain/ports/cotizaciones.repository';
-import type { AprobacionRepository, PresupuestoPorAprobar } from '../../domain/ports/aprobacion.repository';
+import type {
+  AprobacionRepository,
+  CotizacionBloqueada,
+  MetodoPagoB2B,
+  PresupuestoPorAprobar,
+} from '../../domain/ports/aprobacion.repository';
 
 const HOY_AR = `(now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date`;
 
@@ -39,5 +44,62 @@ export class AprobacionRepositoryPg implements AprobacionRepository {
       precio: Number(f.custom_price),
       ciclo: f.billing_cycle,
     }));
+  }
+
+  async bloquear(cotizacionId: string): Promise<CotizacionBloqueada | null> {
+    // RNF-03: dos aprobaciones simultáneas (doble clic, dos encargados) se ordenan acá.
+    const r = await this.client.query<{
+      institution_id: string;
+      quote_number: string;
+      status: CotizacionBloqueada['estado'];
+      valid_until: string | null;
+      vencida: boolean;
+      custom_price: string | null;
+      billing_cycle: CicloFacturacion;
+    }>(
+      `SELECT institution_id, quote_number, status, to_char(valid_until, 'YYYY-MM-DD') AS valid_until,
+              COALESCE(valid_until < ${HOY_AR}, false) AS vencida, custom_price, billing_cycle
+         FROM b2b_quotes WHERE id = $1 FOR UPDATE`,
+      [cotizacionId],
+    );
+    const f = r.rows[0];
+    if (f === undefined) return null;
+    const s = await this.client.query(`SELECT 1 FROM subscriptions WHERE quote_id = $1`, [cotizacionId]);
+    return {
+      institucionId: f.institution_id,
+      numero: Number(f.quote_number),
+      estado: f.status,
+      validaHasta: f.valid_until,
+      vencida: f.vencida,
+      precio: f.custom_price === null ? null : Number(f.custom_price),
+      ciclo: f.billing_cycle,
+      tieneSuscripcion: (s.rowCount ?? 0) > 0,
+    };
+  }
+
+  async aprobar(d: {
+    cotizacionId: string;
+    institucionId: string;
+    ciclo: CicloFacturacion;
+    precio: number;
+    metodo: MetodoPagoB2B;
+    comprobante: string | null;
+    pagoAprobado: boolean;
+  }): Promise<{ suscripcionId: string; pagoId: string }> {
+    await this.client.query(`UPDATE b2b_quotes SET status = 'approved' WHERE id = $1`, [d.cotizacionId]);
+    const s = await this.client.query<{ id: string }>(
+      `INSERT INTO subscriptions (institution_id, quote_id, billing_cycle, agreed_price, status)
+       VALUES ($1, $2, $3, $4, 'pending_payment') RETURNING id`,
+      [d.institucionId, d.cotizacionId, d.ciclo, d.precio],
+    );
+    const suscripcionId = s.rows[0]!.id;
+    const p = await this.client.query<{ id: string }>(
+      `INSERT INTO subscription_payments (subscription_id, period_start, period_end, amount, payment_method, receipt_url, status, paid_at)
+       VALUES ($1, ${HOY_AR}, (${HOY_AR} + CASE WHEN $2::varchar = 'annual' THEN interval '1 year' ELSE interval '1 month' END)::date,
+               $3, $4, $5, $6::varchar, CASE WHEN $6::varchar = 'approved' THEN now() END)
+       RETURNING id`,
+      [suscripcionId, d.ciclo, d.precio, d.metodo, d.comprobante, d.pagoAprobado ? 'approved' : 'pending_review'],
+    );
+    return { suscripcionId, pagoId: p.rows[0]!.id };
   }
 }

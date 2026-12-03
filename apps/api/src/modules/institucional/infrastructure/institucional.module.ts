@@ -36,7 +36,7 @@ import {
   VerCotizacionAdmin,
 } from '../application/presupuestos';
 import type { DatosEmisorAcalud } from '../application/generar-pdf-presupuesto';
-import { VerPresupuestoEncargado, VerPresupuestosPorAprobar } from '../application/aprobacion';
+import { AprobarPresupuestoConComprobante, VerPresupuestoEncargado, VerPresupuestosPorAprobar } from '../application/aprobacion';
 import type { DatosTransferenciaAcalud } from '../domain/ports/aprobacion.repository';
 import { STORAGE_PROVIDER, type StorageProvider } from '../../../platform/storage/storage-provider.port';
 import { AdminCotizacionesController } from './http/admin-cotizaciones.controller';
@@ -132,6 +132,12 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       provide: DescargarPresupuestoEncargado,
       useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): DescargarPresupuestoEncargado =>
         new DescargarPresupuestoEncargado(uow, storage),
+      inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
+    },
+    {
+      provide: AprobarPresupuestoConComprobante,
+      useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): AprobarPresupuestoConComprobante =>
+        new AprobarPresupuestoConComprobante(uow, storage),
       inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
     },
     {

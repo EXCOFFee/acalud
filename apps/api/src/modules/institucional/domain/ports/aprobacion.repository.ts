@@ -21,7 +21,38 @@ export interface DatosTransferenciaAcalud {
   cuit: string | null;
 }
 
+export type MetodoPagoB2B = 'transfer' | 'purchase_order' | 'mercado_pago';
+
+/** Cotización bloqueada (FOR UPDATE) para aprobarla (paso 9 / RNF-03). */
+export interface CotizacionBloqueada {
+  institucionId: string;
+  numero: number;
+  estado: 'requested' | 'sent' | 'approved' | 'rejected' | 'expired';
+  /** AAAA-MM-DD. */
+  validaHasta: string | null;
+  /** ¿La vigencia ya pasó (fecha de hoy en Argentina)? */
+  vencida: boolean;
+  precio: number | null;
+  ciclo: CicloFacturacion;
+  /** RN-18.2: ¿ya originó una suscripción? */
+  tieneSuscripcion: boolean;
+}
+
 export interface AprobacionRepository {
+  bloquear(cotizacionId: string): Promise<CotizacionBloqueada | null>;
+  /**
+   * Paso 10: cotización → approved, suscripción pending_payment (precio y ciclo de la cotización)
+   * y primer pago. El período es provisorio (hoy → +1 mes/año): CU-34 lo fija al activar.
+   */
+  aprobar(datos: {
+    cotizacionId: string;
+    institucionId: string;
+    ciclo: CicloFacturacion;
+    precio: number;
+    metodo: MetodoPagoB2B;
+    comprobante: string | null;
+    pagoAprobado: boolean;
+  }): Promise<{ suscripcionId: string; pagoId: string }>;
   /** A2: las 'sent' de la institución con vigencia anterior a hoy (Argentina) pasan a 'expired'. Devuelve cuántas. */
   vencerPresupuestos(institucionId: string): Promise<number>;
   /** Paso 1: presupuestos enviados y vigentes, esperando la aprobación del Encargado. */
