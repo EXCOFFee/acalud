@@ -252,3 +252,178 @@ describe('CU-21 · reenviar invitación (A4)', () => {
     ).toBe(404);
   });
 });
+
+const accion = (token: string, institucionId: string, miembroId: string, ruta: string, body?: Record<string, unknown>) =>
+  ctx.request.post(`/api/v1/instituciones/${institucionId}/plantel/${miembroId}/${ruta}`).set(bearer(token)).send(body ?? {});
+
+const cambiarRol = (token: string, institucionId: string, miembroId: string, rol: string) =>
+  ctx.request.patch(`/api/v1/instituciones/${institucionId}/plantel/${miembroId}`).set(bearer(token)).send({ rol });
+
+async function miembroDe(institucionId: string, usuarioId: string): Promise<string> {
+  const r = await ctx.pg.query<{ id: string }>(
+    `SELECT id FROM institution_members WHERE institution_id = $1 AND user_id = $2`,
+    [institucionId, usuarioId],
+  );
+  return r.rows[0]!.id;
+}
+
+/** Préstamo físico abierto del miembro (cotización → suscripción activa → ejemplar → préstamo). */
+async function prestamoAbierto(institucionId: string, encargadoMiembroId: string, docenteMiembroId: string): Promise<string> {
+  const cot = await ctx.pg.query<{ id: string }>(
+    `INSERT INTO b2b_quotes (institution_id, requested_by_member_id, billing_cycle) VALUES ($1, $2, 'monthly') RETURNING id`,
+    [institucionId, encargadoMiembroId],
+  );
+  const sus = await ctx.pg.query<{ id: string }>(
+    `INSERT INTO subscriptions (institution_id, quote_id, billing_cycle, agreed_price, status)
+     VALUES ($1, $2, 'monthly', 1, 'active') RETURNING id`,
+    [institucionId, cot.rows[0]!.id],
+  );
+  const juego = await ctx.pg.query<{ id: string }>(
+    `INSERT INTO products (name, price, weight_grams, stock, is_active) VALUES ('Caja', 1, 500, 0, true) RETURNING id`,
+  );
+  const copia = await ctx.pg.query<{ id: string }>(
+    `INSERT INTO physical_copies (product_id, asset_code, current_subscription_id, location_status)
+     VALUES ($1, 'ACA-' || gen_random_uuid(), $2, 'assigned_to_school') RETURNING id`,
+    [juego.rows[0]!.id, sus.rows[0]!.id],
+  );
+  const prestamo = await ctx.pg.query<{ id: string }>(
+    `INSERT INTO physical_loans (subscription_id, physical_copy_id, teacher_member_id, handled_by_member_id, course_group)
+     VALUES ($1, $2, $3, $4, '4° A') RETURNING id`,
+    [sus.rows[0]!.id, copia.rows[0]!.id, docenteMiembroId, encargadoMiembroId],
+  );
+  return prestamo.rows[0]!.id;
+}
+
+describe('CU-21 · revocar acceso (A5)', () => {
+  it('revoca a un docente activo: queda revocado (lógico) y se audita', async () => {
+    const { id, encargado } = await escuela();
+    const docente = await cuenta();
+    const mId = await agregarMiembro(id, docente.id, 'docente', 'active');
+    const res = await accion(encargado.token, id, mId, 'revocacion');
+    expect(res.status).toBe(200);
+    expect(res.body.miembro.estado).toBe('revoked');
+    // RN-21.4: la fila sigue existiendo.
+    const fila = await ctx.pg.query<{ status: string; revoked_at: Date | null }>(
+      `SELECT status, revoked_at FROM institution_members WHERE id = $1`,
+      [mId],
+    );
+    expect(fila.rows[0]!.status).toBe('revoked');
+    expect(fila.rows[0]!.revoked_at).not.toBeNull();
+    const evento = await ctx.pg.query(`SELECT 1 FROM audit_log WHERE action = 'member_revoked' AND entity_id = $1 AND module = 'b2b'`, [mId]);
+    expect(evento.rows).toHaveLength(1);
+    // Volver a revocar no aplica.
+    expect((await accion(encargado.token, id, mId, 'revocacion')).status).toBe(409);
+  });
+
+  it('también revoca una invitación pendiente', async () => {
+    const { id, encargado } = await escuela();
+    const docente = await cuenta();
+    const mId = await agregarMiembro(id, docente.id, 'docente', 'invited');
+    expect((await accion(encargado.token, id, mId, 'revocacion')).status).toBe(200);
+  });
+
+  it('RN-21.2: con ejemplares en préstamo sin devolver → 409 con la cantidad; devuelto, se puede', async () => {
+    const { id, encargado } = await escuela();
+    const docente = await cuenta();
+    const mId = await agregarMiembro(id, docente.id, 'docente', 'active');
+    const prestamo = await prestamoAbierto(id, await miembroDe(id, encargado.id), mId);
+
+    const bloqueado = await accion(encargado.token, id, mId, 'revocacion');
+    expect(bloqueado.status).toBe(409);
+    expect(bloqueado.body.detail).toBe(
+      'No se puede revocar a este docente porque tiene 1 ejemplar(es) en préstamo sin devolver. Registrá primero las devoluciones.',
+    );
+
+    await ctx.pg.query(`UPDATE physical_loans SET returned_at = now(), return_condition = 'intact' WHERE id = $1`, [prestamo]);
+    expect((await accion(encargado.token, id, mId, 'revocacion')).status).toBe(200);
+  });
+
+  it('RN-21.3: el único encargado activo no puede revocarse; con otro encargado, sí', async () => {
+    const { id, encargado } = await escuela();
+    const propio = await miembroDe(id, encargado.id);
+    const solo = await accion(encargado.token, id, propio, 'revocacion');
+    expect(solo.status).toBe(409);
+    expect(solo.body.detail).toBe('La institución debe conservar al menos un Encargado activo. Primero designá otro Encargado.');
+
+    const otro = await cuenta();
+    await agregarMiembro(id, otro.id, 'encargado', 'active');
+    expect((await accion(encargado.token, id, propio, 'revocacion')).status).toBe(200);
+    // Revocado, pierde el acceso al plantel de inmediato.
+    expect((await listar(encargado.token, id)).status).toBe(403);
+  });
+});
+
+describe('CU-21 · cambiar rol (A6)', () => {
+  it('docente → encargado, con aviso al miembro y auditoría', async () => {
+    const { id, encargado } = await escuela();
+    const docente = await cuenta();
+    const mId = await agregarMiembro(id, docente.id, 'docente', 'active');
+    const res = await cambiarRol(encargado.token, id, mId, 'encargado');
+    expect(res.status).toBe(200);
+    expect(res.body.miembro.rol).toBe('encargado');
+    const aviso = await ctx.pg.query(`SELECT 1 FROM notifications WHERE recipient_user_id = $1 AND type = 'rol_plantel_actualizado'`, [
+      docente.id,
+    ]);
+    expect(aviso.rows).toHaveLength(1);
+    const evento = await ctx.pg.query(`SELECT 1 FROM audit_log WHERE action = 'member_role_updated' AND entity_id = $1`, [mId]);
+    expect(evento.rows).toHaveLength(1);
+    // El nuevo encargado ya gestiona el plantel.
+    expect((await listar(docente.token, id)).status).toBe(200);
+  });
+
+  it('RN-21.3: no se degrada al único encargado; solo miembros activos; rol inválido → 422', async () => {
+    const { id, encargado } = await escuela();
+    const propio = await miembroDe(id, encargado.id);
+    expect((await cambiarRol(encargado.token, id, propio, 'docente')).status).toBe(409);
+
+    const invitado = await cuenta();
+    const invId = await agregarMiembro(id, invitado.id, 'docente', 'invited');
+    expect((await cambiarRol(encargado.token, id, invId, 'encargado')).status).toBe(409);
+    expect((await cambiarRol(encargado.token, id, invId, 'admin')).status).toBe(422);
+  });
+
+  it('concurrencia: dos encargados que se degradan mutuamente a la vez → uno solo lo logra (sin deadlock)', async () => {
+    const { id, encargado } = await escuela();
+    const otro = await cuenta();
+    const otroId = await agregarMiembro(id, otro.id, 'encargado', 'active');
+    const propio = await miembroDe(id, encargado.id);
+
+    const [a, b] = await Promise.all([
+      cambiarRol(encargado.token, id, otroId, 'docente'),
+      cambiarRol(otro.token, id, propio, 'docente'),
+    ]);
+    const exitos = [a, b].filter((r) => r.status === 200).length;
+    expect(exitos).toBe(1);
+    expect([a.status, b.status].every((s) => s === 200 || s === 403 || s === 409)).toBe(true);
+    const encargados = await ctx.pg.query(
+      `SELECT 1 FROM institution_members WHERE institution_id = $1 AND role = 'encargado' AND status = 'active'`,
+      [id],
+    );
+    expect(encargados.rows).toHaveLength(1);
+  });
+});
+
+describe('CU-21 · rehabilitar (A7, decisión V8)', () => {
+  it('un revocado vuelve a invitado (no directo a activo) y recibe la invitación', async () => {
+    const { id, encargado } = await escuela();
+    const docente = await cuenta();
+    const mId = await agregarMiembro(id, docente.id, 'docente', 'revoked');
+    const res = await accion(encargado.token, id, mId, 'rehabilitacion', { rol: 'docente' });
+    expect(res.status).toBe(200);
+    expect(res.body.miembro).toMatchObject({ estado: 'invited', rol: 'docente', ingreso_en: null });
+    const correo = await ctx.pg.query(`SELECT 1 FROM outbox_emails WHERE template = 'invitacion_plantel' AND recipient = $1`, [
+      docente.email,
+    ]);
+    expect(correo.rows).toHaveLength(1);
+    const evento = await ctx.pg.query(`SELECT 1 FROM audit_log WHERE action = 'member_reactivated' AND entity_id = $1`, [mId]);
+    expect(evento.rows).toHaveLength(1);
+  });
+
+  it('solo aplica a revocados; exige rol', async () => {
+    const { id, encargado } = await escuela();
+    const docente = await cuenta();
+    const mId = await agregarMiembro(id, docente.id, 'docente', 'active');
+    expect((await accion(encargado.token, id, mId, 'rehabilitacion', { rol: 'docente' })).status).toBe(409);
+    expect((await accion(encargado.token, id, mId, 'rehabilitacion', {})).status).toBe(422);
+  });
+});

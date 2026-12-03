@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpException,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -15,15 +16,26 @@ import { z } from 'zod';
 import { AuthGuard } from '../../../../platform/auth/auth.guard';
 import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
-import { InvitarMiembro, type MiembroDto, ReenviarInvitacion, VerPlantel } from '../../application/plantel';
+import {
+  CambiarRolMiembro,
+  InvitarMiembro,
+  type MiembroDto,
+  ReenviarInvitacion,
+  RehabilitarMiembro,
+  RevocarMiembro,
+  VerPlantel,
+} from '../../application/plantel';
 import {
   CorreoSinCuenta,
+  EstadoMiembroNoPermite,
   InvitacionNoPendiente,
   MiembroNoEncontrado,
   MiembroRevocado,
   MiembroYaEnPlantel,
   PlantelNoVisible,
+  RevocacionConPrestamosAbiertos,
   SoloEncargadoGestionaPlantel,
+  UltimoEncargadoActivo,
 } from '../../domain/errores';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -48,6 +60,9 @@ const invitarSchema = z.object({
 });
 type InvitarBody = z.infer<typeof invitarSchema>;
 
+const rolSchema = z.object({ rol: z.enum(['docente', 'encargado']) });
+type RolBody = z.infer<typeof rolSchema>;
+
 function noEncontrado(): never {
   throw new HttpException({ title: 'No encontrado', detail: 'Recurso inexistente' }, 404);
 }
@@ -69,7 +84,12 @@ function mapearError(error: unknown): never {
     const type = error.estado === 'invited' ? PROBLEMA.invitacionPendiente : undefined;
     throw new HttpException({ ...(type ? { type } : {}), title: 'Ya está en el plantel', detail: error.message }, 409);
   }
-  if (error instanceof InvitacionNoPendiente) {
+  if (
+    error instanceof InvitacionNoPendiente ||
+    error instanceof EstadoMiembroNoPermite ||
+    error instanceof RevocacionConPrestamosAbiertos || // A5 / RN-21.2
+    error instanceof UltimoEncargadoActivo // A5, A6 / RN-21.3
+  ) {
     throw new HttpException({ title: 'Conflicto', detail: error.message }, 409);
   }
   throw error;
@@ -83,6 +103,9 @@ export class PlantelController {
     private readonly verPlantel: VerPlantel,
     private readonly invitarMiembro: InvitarMiembro,
     private readonly reenviarInvitacion: ReenviarInvitacion,
+    private readonly revocarMiembro: RevocarMiembro,
+    private readonly cambiarRolMiembro: CambiarRolMiembro,
+    private readonly rehabilitarMiembro: RehabilitarMiembro,
   ) {}
 
   /** Paso 3: grilla del plantel (filtro por estado, búsqueda por nombre/correo). */
@@ -141,6 +164,68 @@ export class PlantelController {
     if (!UUID_RE.test(institucionId) || !UUID_RE.test(miembroId)) noEncontrado();
     try {
       return await this.reenviarInvitacion.ejecutar({ institucionId, usuarioId: req.autenticado.id, miembroId });
+    } catch (e) {
+      mapearError(e);
+    }
+  }
+
+  /** A5: revocar acceso (bloqueos RN-21.2 y RN-21.3). */
+  @Post(':miembro_id/revocacion')
+  @HttpCode(200)
+  async revocar(
+    @Req() req: RequestAutenticada,
+    @Param('institucion_id') institucionId: string,
+    @Param('miembro_id') miembroId: string,
+  ): Promise<{ miembro: MiembroDto }> {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    if (!UUID_RE.test(institucionId) || !UUID_RE.test(miembroId)) noEncontrado();
+    try {
+      return await this.revocarMiembro.ejecutar({ institucionId, usuarioId: req.autenticado.id, miembroId });
+    } catch (e) {
+      mapearError(e);
+    }
+  }
+
+  /** A6: cambiar rol de un miembro activo. */
+  @Patch(':miembro_id')
+  async cambiarRol(
+    @Req() req: RequestAutenticada,
+    @Param('institucion_id') institucionId: string,
+    @Param('miembro_id') miembroId: string,
+    @Body(new ZodValidationPipe(rolSchema)) body: RolBody,
+  ): Promise<{ miembro: MiembroDto }> {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    if (!UUID_RE.test(institucionId) || !UUID_RE.test(miembroId)) noEncontrado();
+    try {
+      return await this.cambiarRolMiembro.ejecutar({
+        institucionId,
+        usuarioId: req.autenticado.id,
+        miembroId,
+        rol: body.rol,
+      });
+    } catch (e) {
+      mapearError(e);
+    }
+  }
+
+  /** A7: rehabilitar un miembro revocado (vuelve a invitado, decisión V8). */
+  @Post(':miembro_id/rehabilitacion')
+  @HttpCode(200)
+  async rehabilitar(
+    @Req() req: RequestAutenticada,
+    @Param('institucion_id') institucionId: string,
+    @Param('miembro_id') miembroId: string,
+    @Body(new ZodValidationPipe(rolSchema)) body: RolBody,
+  ): Promise<{ miembro: MiembroDto }> {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    if (!UUID_RE.test(institucionId) || !UUID_RE.test(miembroId)) noEncontrado();
+    try {
+      return await this.rehabilitarMiembro.ejecutar({
+        institucionId,
+        usuarioId: req.autenticado.id,
+        miembroId,
+        rol: body.rol,
+      });
     } catch (e) {
       mapearError(e);
     }

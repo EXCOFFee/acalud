@@ -1,11 +1,14 @@
 import {
   CorreoSinCuenta,
+  EstadoMiembroNoPermite,
   InvitacionNoPendiente,
   MiembroNoEncontrado,
   MiembroRevocado,
   MiembroYaEnPlantel,
   PlantelNoVisible,
+  RevocacionConPrestamosAbiertos,
   SoloEncargadoGestionaPlantel,
+  UltimoEncargadoActivo,
 } from '../domain/errores';
 import type { ReposInstitucional, UnidadDeTrabajoInstitucional } from '../domain/ports/institucion.repository';
 import type { EstadoMiembro, Miembro, RolMiembro } from '../domain/ports/plantel.repository';
@@ -167,6 +170,145 @@ export class ReenviarInvitacion {
         payload: { institucion: nombreInstitucion, rol: miembro.rol, email: miembro.email },
       });
 
+      const actualizado = await repos.plantel.buscarMiembro(input.institucionId, miembro.id);
+      return { miembro: aDto(actualizado!) };
+    });
+  }
+}
+
+/**
+ * CU-21 A5 · Revocar acceso. Sobre un miembro 'active' o 'invited'. Bloqueos: préstamos físicos
+ * abiertos (RN-21.2) y último encargado activo (RN-21.3). Revocación lógica (RN-21.4): el
+ * historial de préstamos y sesiones queda intacto; los permisos se pierden porque toda consulta
+ * del Módulo B exige status = 'active'.
+ */
+export class RevocarMiembro {
+  constructor(private readonly uow: UnidadDeTrabajoInstitucional) {}
+
+  async ejecutar(input: { institucionId: string; usuarioId: string; miembroId: string }): Promise<{ miembro: MiembroDto }> {
+    return this.uow.transaccion(async (repos) => {
+      await autorizarEncargado(repos, input.institucionId, input.usuarioId);
+      const encargados = await repos.plantel.bloquearEncargadosActivos(input.institucionId);
+      const miembro = await repos.plantel.buscarMiembro(input.institucionId, input.miembroId, true);
+      if (miembro === null) throw new MiembroNoEncontrado();
+      if (miembro.estado === 'revoked') throw new EstadoMiembroNoPermite('Este miembro ya figura revocado.');
+
+      const prestamos = await repos.plantel.contarPrestamosAbiertos(miembro.id);
+      if (prestamos > 0) throw new RevocacionConPrestamosAbiertos(prestamos);
+      if (miembro.rol === 'encargado' && miembro.estado === 'active') {
+        if (encargados.filter((id) => id !== miembro.id).length === 0) throw new UltimoEncargadoActivo();
+      }
+
+      await repos.plantel.revocar(miembro.id);
+      await repos.auditoria.registrar({
+        tipo: 'member_revoked',
+        modulo: 'b2b',
+        sujetoTipo: 'institution_members',
+        sujetoId: miembro.id,
+        actorId: input.usuarioId,
+        datos: { estado_anterior: miembro.estado },
+      });
+      const actualizado = await repos.plantel.buscarMiembro(input.institucionId, miembro.id);
+      return { miembro: aDto(actualizado!) };
+    });
+  }
+}
+
+/** CU-21 A6 · Cambiar rol de un miembro activo (docente ↔ encargado), sin dejar la escuela sin encargado. */
+export class CambiarRolMiembro {
+  constructor(private readonly uow: UnidadDeTrabajoInstitucional) {}
+
+  async ejecutar(input: {
+    institucionId: string;
+    usuarioId: string;
+    miembroId: string;
+    rol: RolMiembro;
+  }): Promise<{ miembro: MiembroDto }> {
+    return this.uow.transaccion(async (repos) => {
+      const { nombreInstitucion } = await autorizarEncargado(repos, input.institucionId, input.usuarioId);
+      const encargados = await repos.plantel.bloquearEncargadosActivos(input.institucionId);
+      const miembro = await repos.plantel.buscarMiembro(input.institucionId, input.miembroId, true);
+      if (miembro === null) throw new MiembroNoEncontrado();
+      if (miembro.estado !== 'active') {
+        throw new EstadoMiembroNoPermite('Solo se puede cambiar el rol de un miembro activo.');
+      }
+      if (miembro.rol === input.rol) return { miembro: aDto(miembro) }; // sin cambios: idempotente
+
+      if (miembro.rol === 'encargado' && input.rol === 'docente') {
+        if (encargados.filter((id) => id !== miembro.id).length === 0) throw new UltimoEncargadoActivo();
+      }
+
+      await repos.plantel.cambiarRol(miembro.id, input.rol);
+      await repos.auditoria.registrar({
+        tipo: 'member_role_updated',
+        modulo: 'b2b',
+        sujetoTipo: 'institution_members',
+        sujetoId: miembro.id,
+        actorId: input.usuarioId,
+        datos: { rol_anterior: miembro.rol, rol_nuevo: input.rol },
+      });
+      if (miembro.usuarioId) {
+        // A6: "notifica al miembro".
+        await repos.notificaciones.crear({
+          destinatarioId: miembro.usuarioId,
+          tipo: 'rol_plantel_actualizado',
+          titulo: 'Cambió tu rol en la ludoteca',
+          mensaje: `En ${nombreInstitucion} ahora tenés el rol ${input.rol === 'encargado' ? 'Encargado' : 'Docente'}.`,
+          entidadTipo: 'institution_members',
+          entidadId: miembro.id,
+        });
+      }
+      const actualizado = await repos.plantel.buscarMiembro(input.institucionId, miembro.id);
+      return { miembro: aDto(actualizado!) };
+    });
+  }
+}
+
+/**
+ * CU-21 A7 · Rehabilitar un miembro revocado. Decisión V8: SIEMPRE vuelve a 'invited' (nueva
+ * invited_at) para que el docente consienta; se le reenvía la invitación.
+ */
+export class RehabilitarMiembro {
+  constructor(private readonly uow: UnidadDeTrabajoInstitucional) {}
+
+  async ejecutar(input: {
+    institucionId: string;
+    usuarioId: string;
+    miembroId: string;
+    rol: RolMiembro;
+  }): Promise<{ miembro: MiembroDto }> {
+    return this.uow.transaccion(async (repos) => {
+      const { nombreInstitucion } = await autorizarEncargado(repos, input.institucionId, input.usuarioId);
+      const miembro = await repos.plantel.buscarMiembro(input.institucionId, input.miembroId, true);
+      if (miembro === null) throw new MiembroNoEncontrado();
+      if (miembro.estado !== 'revoked') {
+        throw new EstadoMiembroNoPermite('Solo se puede rehabilitar a un miembro revocado.');
+      }
+
+      await repos.plantel.rehabilitar(miembro.id, input.rol);
+      await repos.auditoria.registrar({
+        tipo: 'member_reactivated',
+        modulo: 'b2b',
+        sujetoTipo: 'institution_members',
+        sujetoId: miembro.id,
+        actorId: input.usuarioId,
+        datos: { rol: input.rol },
+      });
+      await repos.outbox.encolar({
+        tipo: miembro.usuarioId ? 'invitacion_plantel' : 'invitacion_plantel_sin_cuenta',
+        destinatario: miembro.email,
+        payload: { institucion: nombreInstitucion, rol: input.rol, email: miembro.email },
+      });
+      if (miembro.usuarioId) {
+        await repos.notificaciones.crear({
+          destinatarioId: miembro.usuarioId,
+          tipo: 'invitacion_plantel',
+          titulo: 'Te invitaron a una ludoteca escolar',
+          mensaje: `${nombreInstitucion} te invitó a volver a su ludoteca. Aceptá o rechazá la invitación.`,
+          entidadTipo: 'institution_members',
+          entidadId: miembro.id,
+        });
+      }
       const actualizado = await repos.plantel.buscarMiembro(input.institucionId, miembro.id);
       return { miembro: aDto(actualizado!) };
     });

@@ -1057,6 +1057,122 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
 
+  /instituciones/{institucion_id}/plantel/{miembro_id}/revocacion:
+    post:
+      tags: [institucional]
+      summary: Revocar acceso (CU-21 v2, A5)
+      description: >
+        Sobre un miembro activo o invitado. 409 si tiene ejemplares en préstamo sin devolver (RN-21.2) o si es el último encargado activo (RN-21.3). Revocación lógica (RN-21.4).
+      operationId: revocarMiembroPlantel
+      parameters:
+        - { $ref: '#/components/parameters/institucion_id' }
+        - name: miembro_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Miembro actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [miembro]
+                properties:
+                  miembro: { $ref: '#/components/schemas/MiembroPlantel' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Bloqueado por regla de negocio o estado del miembro
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /instituciones/{institucion_id}/plantel/{miembro_id}:
+    patch:
+      tags: [institucional]
+      summary: Cambiar rol de un miembro activo (CU-21 v2, A6)
+      description: >
+        No se puede degradar al último encargado activo (RN-21.3). Notifica al miembro.
+      operationId: cambiarRolMiembroPlantel
+      parameters:
+        - { $ref: '#/components/parameters/institucion_id' }
+        - name: miembro_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rol]
+              properties:
+                rol: { type: string, enum: [docente, encargado] }
+      responses:
+        '200':
+          description: Miembro actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [miembro]
+                properties:
+                  miembro: { $ref: '#/components/schemas/MiembroPlantel' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Bloqueado por regla de negocio o estado del miembro
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+
+  /instituciones/{institucion_id}/plantel/{miembro_id}/rehabilitacion:
+    post:
+      tags: [institucional]
+      summary: Rehabilitar un miembro revocado (CU-21 v2, A7)
+      description: >
+        Vuelve a 'invited' con nueva invitación para que el docente consienta (decisión V8).
+      operationId: rehabilitarMiembroPlantel
+      parameters:
+        - { $ref: '#/components/parameters/institucion_id' }
+        - name: miembro_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rol]
+              properties:
+                rol: { type: string, enum: [docente, encargado] }
+      responses:
+        '200':
+          description: Miembro actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [miembro]
+                properties:
+                  miembro: { $ref: '#/components/schemas/MiembroPlantel' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Bloqueado por regla de negocio o estado del miembro
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+
   /instituciones/{institucion_id}/inventario:
     get:
       tags: [institucional]

@@ -22,7 +22,14 @@ import { UnidadDeTrabajoInstitucionalPg } from './persistencia/unidad-de-trabajo
 
 import { DocentesController } from './http/docentes.controller';
 import { PlantelController } from './http/plantel.controller';
-import { InvitarMiembro, ReenviarInvitacion, VerPlantel } from '../application/plantel';
+import {
+  CambiarRolMiembro,
+  InvitarMiembro,
+  ReenviarInvitacion,
+  RehabilitarMiembro,
+  RevocarMiembro,
+  VerPlantel,
+} from '../application/plantel';
 import { CargarSesionJuego } from '../application/cargar-sesion-juego';
 import { VerHistorialSesiones } from '../application/ver-historial-sesiones';
 import { VerMisJuegosAsignados } from '../application/ver-mis-juegos-asignados';
@@ -51,6 +58,21 @@ import { VerMisJuegosAsignados } from '../application/ver-mis-juegos-asignados';
     {
       provide: ReenviarInvitacion,
       useFactory: (uow: UnidadDeTrabajoInstitucional): ReenviarInvitacion => new ReenviarInvitacion(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: RevocarMiembro,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): RevocarMiembro => new RevocarMiembro(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: CambiarRolMiembro,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): CambiarRolMiembro => new CambiarRolMiembro(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: RehabilitarMiembro,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): RehabilitarMiembro => new RehabilitarMiembro(uow),
       inject: [UOW_INSTITUCIONAL],
     },
     {

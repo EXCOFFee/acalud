@@ -137,4 +137,49 @@ export class PlantelRepositoryPg implements PlantelRepository {
   async renovarInvitacion(miembroId: string): Promise<void> {
     await this.client.query(`UPDATE institution_members SET invited_at = now() WHERE id = $1`, [miembroId]);
   }
+
+  async contarPrestamosAbiertos(miembroId: string): Promise<number> {
+    const r = await this.client.query<{ n: string }>(
+      `SELECT count(*) AS n FROM physical_loans WHERE teacher_member_id = $1 AND returned_at IS NULL`,
+      [miembroId],
+    );
+    return Number(r.rows[0]!.n);
+  }
+
+  async bloquearEncargadosActivos(institucionId: string): Promise<string[]> {
+    const r = await this.client.query<{ id: string }>(
+      `SELECT id FROM institution_members
+        WHERE institution_id = $1 AND role = 'encargado' AND status = 'active'
+        ORDER BY id
+        FOR UPDATE`,
+      [institucionId],
+    );
+    return r.rows.map((f) => f.id);
+  }
+
+  async revocar(miembroId: string): Promise<void> {
+    await this.client.query(
+      `UPDATE institution_members SET status = 'revoked', revoked_at = now() WHERE id = $1`,
+      [miembroId],
+    );
+  }
+
+  async cambiarRol(miembroId: string, rol: RolMiembro): Promise<void> {
+    await this.client.query(`UPDATE institution_members SET role = $2 WHERE id = $1`, [miembroId, rol]);
+  }
+
+  async rehabilitar(miembroId: string, rol: RolMiembro): Promise<void> {
+    try {
+      await this.client.query(
+        `UPDATE institution_members
+            SET status = 'invited', role = $2, invited_at = now(), joined_at = NULL, revoked_at = NULL
+          WHERE id = $1`,
+        [miembroId, rol],
+      );
+    } catch (e) {
+      // Mientras estaba revocado se pudo haber invitado de nuevo ese correo: ya hay una vigente.
+      if ((e as { code?: string }).code === PG_VIOLACION_UNICIDAD) throw new MiembroYaEnPlantel('invited');
+      throw e;
+    }
+  }
 }

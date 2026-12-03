@@ -51,4 +51,16 @@ export interface PlantelRepository {
   }): Promise<string>;
   /** Reenvío (CU-21 A4): renueva invited_at. */
   renovarInvitacion(miembroId: string): Promise<void>;
+  /** RN-21.2: préstamos físicos abiertos (returned_at IS NULL) del miembro. */
+  contarPrestamosAbiertos(miembroId: string): Promise<number>;
+  /**
+   * RN-21.3: bloquea (FOR UPDATE, en orden de id) y devuelve los ids de los encargados activos.
+   * Se llama ANTES de bloquear al miembro afectado: siempre el mismo orden de bloqueo evita que
+   * dos encargados que actúan a la vez se traben mutuamente (deadlock).
+   */
+  bloquearEncargadosActivos(institucionId: string): Promise<string[]>;
+  revocar(miembroId: string): Promise<void>;
+  cambiarRol(miembroId: string, rol: RolMiembro): Promise<void>;
+  /** CU-21 A7 + decisión V8: vuelve a 'invited' (con nueva invited_at) para consentimiento. */
+  rehabilitar(miembroId: string, rol: RolMiembro): Promise<void>;
 }

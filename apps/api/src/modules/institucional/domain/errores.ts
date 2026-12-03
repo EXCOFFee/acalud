@@ -95,6 +95,32 @@ export class InvitacionNoPendiente extends ErrorDeDominio {
   }
 }
 
+/** CU-21 A5 / RN-21.2: el docente tiene ejemplares físicos en préstamo sin devolver. → 409. */
+export class RevocacionConPrestamosAbiertos extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly cantidad: number) {
+    super(
+      `No se puede revocar a este docente porque tiene ${cantidad} ejemplar(es) en préstamo sin devolver. Registrá primero las devoluciones.`,
+    );
+  }
+}
+
+/** CU-21 A5/A6 / RN-21.3: la institución debe conservar al menos un encargado activo. → 409. */
+export class UltimoEncargadoActivo extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('La institución debe conservar al menos un Encargado activo. Primero designá otro Encargado.');
+  }
+}
+
+/** CU-21 A5/A6/A7: la acción no aplica al estado actual del miembro. → 409. */
+export class EstadoMiembroNoPermite extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(mensaje: string) {
+    super(mensaje);
+  }
+}
+
 /** CU-16 A7 / RN-08: nivel inexistente o no habilitado para ludotecas B2B. → 422. */
 export class NivelNoHabilitadoB2B extends ErrorDeDominio {
   readonly clase = 'VALIDATION' as const;
