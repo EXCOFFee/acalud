@@ -314,3 +314,11 @@ export class CotizacionEnCurso extends ErrorDeDominio {
     );
   }
 }
+
+/** CU-33: la cotización no existe (Backoffice). → 404. */
+export class CotizacionNoEncontrada extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('La cotización no existe.');
+  }
+}

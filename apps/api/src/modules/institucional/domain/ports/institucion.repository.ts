@@ -89,6 +89,7 @@ export interface AuditoriaInstitucional {
 import type { SesionesRepository } from './sesiones.repository';
 import type { PlantelRepository } from './plantel.repository';
 import type { CotizacionesRepository } from './cotizaciones.repository';
+import type { PresupuestosRepository } from './presupuestos.repository';
 
 export interface ReposInstitucional {
   instituciones: InstitucionRepository;
@@ -101,6 +102,7 @@ export interface ReposInstitucional {
   sesiones: SesionesRepository;
   plantel: PlantelRepository;
   cotizaciones: CotizacionesRepository;
+  presupuestos: PresupuestosRepository;
 }
 
 /** Unit of Work de este bounded context: commit total o rollback total (ADR-002). */

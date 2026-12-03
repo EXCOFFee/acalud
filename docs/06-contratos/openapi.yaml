@@ -45,6 +45,10 @@ tags:
       Encuestas, propuestas de docentes y catálogo de niveles/materias (CU-14..16, CU-20,
       CU-21). OJO: acá los query params están en inglés (`status`, `search`, `order`,
       `level_id`), a diferencia de otros módulos (Fase 2).
+  - name: admin-cotizaciones
+    description: >
+      CU-33 (v2) · Cotizaciones y Presupuestos B2B del Backoffice: bandeja, editor del
+      presupuesto formal y emisión en PDF. Solo `role = admin` (AuthGuard + AdminGuard → 403).
   - name: admin-catalogo
     description: >
       ABM de productos (+ descuento mayorista CU-22), categorías, demos y recursos (CU-19).
@@ -2886,6 +2890,63 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '422': { $ref: '#/components/responses/Problem422' }
 
+  /admin/cotizaciones:
+    get:
+      tags: [admin-cotizaciones]
+      summary: Bandeja de cotizaciones B2B (CU-33 v2, pasos 1–3)
+      description: Filtrable por estado, institución (razón social) y fecha de solicitud; las `requested` primero.
+      operationId: listarCotizacionesAdmin
+      parameters:
+        - { name: estado, in: query, schema: { type: string, enum: [requested, sent, approved, rejected, expired] } }
+        - { name: institucion, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: desde, in: query, schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: tamanio, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Página de la bandeja
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items: { $ref: '#/components/schemas/CotizacionAdminFila' }
+                  paginacion:
+                    type: object
+                    required: [pagina, tamanio, total]
+                    properties:
+                      pagina: { type: integer }
+                      tamanio: { type: integer }
+                      total: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /admin/cotizaciones/{cotizacion_id}:
+    get:
+      tags: [admin-cotizaciones]
+      summary: Contexto del editor del presupuesto (CU-33 v2, pasos 4–5)
+      description: >
+        Datos institucionales de solo lectura, paquete base de referencia y composición con la
+        disponibilidad de flota en depósito (A2, informativa; RN-33.3: no reserva).
+      operationId: verCotizacionAdmin
+      parameters:
+        - name: cotizacion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Cotización
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CotizacionAdminDetalle' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
   /admin/categories:
     get:
       tags: [admin-catalogo]
@@ -3764,6 +3825,73 @@ components:
         juegos_que_la_usan: { type: integer }
         perfiles_que_la_usan: { type: integer }
 
+    CotizacionAdminFila:
+      type: object
+      required: [id, numero, institucion, estado, solicitada_en, ciclo, juegos, precio, valida_hasta]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: integer }
+        institucion: { type: string }
+        estado: { type: string, enum: [requested, sent, approved, rejected, expired] }
+        solicitada_en: { type: string, format: date-time }
+        ciclo: { type: string, enum: [monthly, annual] }
+        juegos: { type: integer }
+        precio: { type: [number, 'null'] }
+        valida_hasta: { type: [string, 'null'], format: date }
+    CotizacionAdminDetalle:
+      type: object
+      required: [id, numero, estado, solicitada_en, institucion, encargado, paquete_base, ciclo, jornadas, precio, valida_hasta, notas, tiene_pdf, items]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: integer }
+        estado: { type: string, enum: [requested, sent, approved, rejected, expired] }
+        solicitada_en: { type: string, format: date-time }
+        institucion:
+          type: object
+          required: [id, razon_social, cuit, tipo_gestion, niveles, domicilio, email, entidad_facturacion]
+          properties:
+            id: { type: string, format: uuid }
+            razon_social: { type: string }
+            cuit: { type: string }
+            tipo_gestion: { type: [string, 'null'], enum: [estatal, privada, null] }
+            niveles: { type: array, items: { type: string } }
+            domicilio: { type: [string, 'null'] }
+            email: { type: string }
+            entidad_facturacion: { type: [string, 'null'] }
+        encargado:
+          type: object
+          required: [nombre, email]
+          properties:
+            nombre: { type: [string, 'null'] }
+            email: { type: [string, 'null'] }
+        paquete_base:
+          type: [object, 'null']
+          required: [id, nombre, precio_mensual_orientativo, precio_anual_orientativo, jornadas_incluidas]
+          properties:
+            id: { type: string, format: uuid }
+            nombre: { type: string }
+            precio_mensual_orientativo: { type: number }
+            precio_anual_orientativo: { type: number }
+            jornadas_incluidas: { type: integer }
+        ciclo: { type: string, enum: [monthly, annual] }
+        jornadas: { type: integer, minimum: 0 }
+        precio: { type: [number, 'null'] }
+        valida_hasta: { type: [string, 'null'], format: date }
+        notas: { type: [string, 'null'] }
+        tiene_pdf: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            required: [producto_id, titulo, sku, cantidad, activo, disponibles_deposito, stock_minorista]
+            properties:
+              producto_id: { type: string, format: uuid }
+              titulo: { type: string }
+              sku: { type: [string, 'null'] }
+              cantidad: { type: integer, minimum: 1 }
+              activo: { type: boolean }
+              disponibles_deposito: { type: integer, description: 'Copias warehouse + intact (A2)' }
+              stock_minorista: { type: integer, description: 'Referencia de reasignación (CU-31)' }
     PaqueteBase:
       type: object
       required: [id, nombre, descripcion, nivel_id, nivel_nombre, precio_mensual, precio_anual, jornadas_incluidas, activo, items]
