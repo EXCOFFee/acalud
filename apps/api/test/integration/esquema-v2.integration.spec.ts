@@ -781,3 +781,48 @@ describe('0030 · reseñas verificadas y reportes (CU-07, CU-15, CU-35; RN-06; V
     });
   });
 });
+
+// ── 0031 ─────────────────────────────────────────────────────────────────────
+describe('0031 · órdenes B2C v2 (CU-12, CU-13, CU-32; RN-32.1)', () => {
+  const CHECK = '23514';
+
+  async function orden(): Promise<string> {
+    const u = primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO users (email, password_hash, full_name) VALUES (gen_random_uuid() || '@x.com', 'h', 'Comprador') RETURNING id`,
+      ),
+    ).id;
+    return primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO orders (order_number, order_type, user_id, shipping_street, shipping_method)
+         VALUES (gen_random_uuid()::text, 'b2c', $1, 'Calle 1', 'home_delivery') RETURNING id`,
+        [u],
+      ),
+    ).id;
+  }
+
+  it('las órdenes existentes quedan como Mercado Pago y existe el estado preparing', async () => {
+    await enTransaccion(async () => {
+      const o = await orden();
+      const r = await db.query<{ payment_method: string }>(`SELECT payment_method FROM orders WHERE id = $1`, [o]);
+      expect(primeraFila(r).payment_method).toBe('mercado_pago');
+      expect(await codigoDeError(`UPDATE orders SET status = 'preparing' WHERE id = $1`, [o])).toBeUndefined();
+    });
+  });
+
+  it('RN-13.4: el comprobante de transferencia solo en órdenes por transferencia', async () => {
+    await enTransaccion(async () => {
+      const o = await orden();
+      expect(
+        await codigoDeError(`UPDATE orders SET transfer_receipt_url = 'https://x/c.pdf' WHERE id = $1`, [o]),
+      ).toBe(CHECK);
+      expect(
+        await codigoDeError(
+          `UPDATE orders SET payment_method = 'bank_transfer', transfer_receipt_url = 'https://x/c.pdf' WHERE id = $1`,
+          [o],
+        ),
+      ).toBeUndefined();
+      expect(await codigoDeError(`UPDATE orders SET payment_method = 'efectivo' WHERE id = $1`, [o])).toBe(CHECK);
+    });
+  });
+});
