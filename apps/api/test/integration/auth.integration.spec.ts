@@ -241,10 +241,12 @@ describe('CU-004 · Actualizar perfil', () => {
   });
 });
 
-describe('CU-023 · Registrar institución', () => {
+describe('CU-16 · Registrar institución', () => {
   it('@scenario:AUT-CU023-HAPPY-001 · registra la institución y crea la membresía de encargado', async () => {
     const email = emailNuevo();
     await registrar(email);
+    // CU-01 RN-01.4 (v2): registrar una institución exige la cuenta verificada.
+    await ctx.pg.query(`UPDATE users SET email_verified = true WHERE email = $1`, [email]);
     const token = (await login(email)).body.token as string;
 
     const res = await ctx.request
@@ -252,7 +254,9 @@ describe('CU-023 · Registrar institución', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({
         nombre_legal: 'Escuela San Martín',
-        identificador_tributario: '30-71234567-8',
+        identificador_tributario: '30-71234567-1',
+        tipo_gestion: 'privada',
+        niveles: ['Primaria', 'Secundaria'],
         email_institucional: 'institucional@sanmartin.edu.ar',
         domicilio: {
           calle: 'Av. Siempre Viva',
@@ -271,7 +275,7 @@ describe('CU-023 · Registrar institución', () => {
     );
     expect(institution.rows[0]?.legal_name).toBe('Escuela San Martín');
     // RN-001: el CUIT se persiste normalizado a dígitos, sin guiones.
-    expect(institution.rows[0]?.tax_id).toBe('30712345678');
+    expect(institution.rows[0]?.tax_id).toBe('30712345671');
 
     const membership = await ctx.pg.query<{ is_admin: boolean }>(
       `SELECT is_admin FROM institutional_teachers it

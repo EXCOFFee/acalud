@@ -15,15 +15,21 @@ export interface DomicilioInstitucion {
   codigoPostal: string;
 }
 
+/** CU-16 paso 3 (v2): tipo de gestión del establecimiento. */
+export type TipoGestion = 'estatal' | 'privada';
+
 export interface DatosNuevaInstitucion {
   nombreLegal: string;
+  /** Solo dígitos (normalizado). */
   identificadorTributario: string;
   emailInstitucional: string;
   domicilio: DomicilioInstitucion;
-  /** Opcionales de CU-23 p3 y A11. */
+  tipoGestion: TipoGestion;
+  /** Ids de `levels` ya validados como B2B; el primero se copia a la columna v1 `level_id`. */
+  nivelesIds: string[];
   telefono: string | null;
-  nivelEducativo: string | null;
-  cantidadAlumnos: number | null;
+  /** RN-16.3: Cooperadora Escolar o razón social administrativa. */
+  entidadFacturacion: string | null;
 }
 
 export interface MembresiaPropia {
@@ -43,17 +49,21 @@ export interface DatosFacturacionEnvio {
 }
 
 export interface InstitucionRepository {
-  /** CU-23 A1: el usuario no puede estar vinculado a otra institución. */
+  /** ¿Tiene el usuario alguna membresía vigente? (historial de sesiones v1). */
   estaVinculado(usuarioId: string): Promise<boolean>;
-  /** Resuelve el nivel contra la tabla maestra `levels`; null si el nombre no existe. */
+  /** RN-08: resuelve el nivel en `levels` solo si está habilitado para B2B; null si no. */
   buscarNivelPorNombre(nombre: string): Promise<string | null>;
   crear(datos: DatosNuevaInstitucion): Promise<string>;
-  /** CU-23 p14: vincula al usuario como encargado principal (is_admin = true). */
-  vincularEncargado(institucionId: string, usuarioId: string): Promise<void>;
+  /** CU-16 paso 8: niveles de la institución en `institution_levels` (trigger RN-08). */
+  asociarNiveles(institucionId: string, nivelesIds: string[]): Promise<void>;
+  /** CU-16 paso 8: vincula al usuario como encargado activo; devuelve el id de la membresía. */
+  vincularEncargado(institucionId: string, usuarioId: string): Promise<string>;
+  /** Decisión V9: plantilla base del cuestionario del PI (versión 1, sin campos extra). */
+  crearPlantillaPiBase(institucionId: string, miembroId: string): Promise<void>;
   /**
-   * A qué institución pertenece el usuario, si a alguna (frontend: sin esto no hay forma de
-   * volver a encontrar `institucion_id` en una visita posterior a la del registro). null si no
-   * está vinculado a ninguna.
+   * A qué institución pertenece el usuario (frontend: sin esto no hay forma de volver a encontrar
+   * `institucion_id`). Con varias membresías (RN-16.2) devuelve la más reciente, hasta que exista
+   * el selector de contexto (CU-02 paso 10). null si no está vinculado a ninguna.
    */
   buscarPropia(usuarioId: string): Promise<MembresiaPropia | null>;
   /** CU-32 paso 12: nombre de la institución para el encabezado/nombre del archivo exportado. */
@@ -70,6 +80,8 @@ export interface AuditoriaInstitucional {
     actorId: string;
     /** Entidad apuntada por `sujetoId`. La institución es el caso corriente del BC. */
     sujetoTipo?: string;
+    /** v2 (audit_logs.module, migración 0032): módulo de origen del evento. */
+    modulo?: 'auth' | 'b2c' | 'b2b' | 'backoffice';
     datos?: Record<string, unknown>;
   }): Promise<void>;
 }

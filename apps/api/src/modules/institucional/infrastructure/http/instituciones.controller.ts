@@ -50,11 +50,11 @@ import {
   ExportExcedeLimite,
   InventarioNoVisible,
   LicenciasInsuficientes,
-  NivelEducativoInvalido,
+  NivelNoHabilitadoB2B,
+  CuentaSinVerificar,
   ProductoNoEnInventario,
   SinDatosParaExportar,
   SinPermisosDeEncargado,
-  UsuarioYaVinculado,
 } from '../../domain/errores';
 import {
   type AsignarLicenciasBody,
@@ -80,18 +80,18 @@ import {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function mapearError(error: unknown): never {
-  // Los tres conflictos de CU-23 (A1, A2, A3) responden 409 con su propio detalle.
-  if (
-    error instanceof UsuarioYaVinculado ||
-    error instanceof CuitDuplicado ||
-    error instanceof EmailInstitucionalDuplicado
-  ) {
+  // CU-16 A5 y A6: CUIT o correo institucional ya registrados → 409 con su propio detalle.
+  if (error instanceof CuitDuplicado || error instanceof EmailInstitucionalDuplicado) {
     throw new HttpException({ title: 'Conflicto', detail: error.message }, 409);
+  }
+  // CU-16 precondición + CU-01 RN-01.4: permiso faltante en la propia cuenta (no recurso ajeno).
+  if (error instanceof CuentaSinVerificar) {
+    throw new HttpException({ title: 'Cuenta sin verificar', detail: error.message }, 403);
   }
   // CU-26 A1 (RN-005), CU-26 A3 (RN-010) y CU-27 A2 (RN-002): datos válidos en forma,
   // rechazados por la regla de negocio.
   if (
-    error instanceof NivelEducativoInvalido ||
+    error instanceof NivelNoHabilitadoB2B ||
     error instanceof LicenciasInsuficientes ||
     error instanceof CantidadRevocacionInvalida ||
     error instanceof ExportExcedeLimite
@@ -153,11 +153,15 @@ export class InstitucionesController {
     @Req() req: RequestAutenticada,
     @Body(new ZodValidationPipe(registrarInstitucionSchema)) body: RegistrarInstitucionInput,
   ): Promise<InstitucionRegistrada> {
-    if (req.autenticado === undefined) throw new UnauthorizedException(); // CU-23 A9
+    if (req.autenticado === undefined) throw new UnauthorizedException(); // CU-16 A1
     try {
       return await this.registrar.ejecutar({
+        encargadoId: req.autenticado.id,
+        cuentaVerificada: req.autenticado.estado === 'verificada',
         nombreLegal: body.nombre_legal,
         identificadorTributario: body.identificador_tributario,
+        tipoGestion: body.tipo_gestion,
+        niveles: body.niveles,
         emailInstitucional: body.email_institucional,
         domicilio: {
           calle: body.domicilio.calle,
@@ -167,9 +171,7 @@ export class InstitucionesController {
           codigoPostal: body.domicilio.codigo_postal,
         },
         telefono: body.telefono ?? null,
-        nivelEducativo: body.nivel_educativo ?? null,
-        cantidadAlumnos: body.cantidad_alumnos ?? null,
-        encargadoId: req.autenticado.id,
+        entidadFacturacion: body.entidad_facturacion ?? null,
       });
     } catch (error) {
       mapearError(error);

@@ -1,34 +1,39 @@
 import { ErrorDeDominio } from '../../../shared/errors/problem-details';
 
-/** CU-23 A1 / RN-003: el usuario ya está vinculado a una institución. → 409. */
-export class UsuarioYaVinculado extends ErrorDeDominio {
+/**
+ * CU-16 (v2) precondición + CU-01 RN-01.4: registrar una institución exige la cuenta verificada.
+ * → 403: no es un recurso ajeno (eso sería 404), es un permiso que a la propia cuenta le falta.
+ */
+export class CuentaSinVerificar extends ErrorDeDominio {
   readonly clase = 'BUSINESS_RULE' as const;
   constructor() {
-    super('Ya pertenecés a una institución. Para registrar otra, primero salí de la actual');
+    super('Verificá tu correo electrónico para registrar una institución educativa.');
   }
 }
 
-/** CU-23 A2 / RN-001: el CUIT ya está registrado. → 409. */
+/** CU-16 A5 / RN-16.1: el CUIT ya está registrado. → 409. */
 export class CuitDuplicado extends ErrorDeDominio {
   readonly clase = 'BUSINESS_RULE' as const;
   constructor() {
-    super('El CUIT ingresado ya está registrado');
+    super(
+      'Ya existe una institución registrada con ese CUIT. Si necesitás solicitar acceso como encargado, contactá al soporte de Acalud.',
+    );
   }
 }
 
-/** CU-23 A3 / RN-002: el email institucional ya está asociado a otra institución. → 409. */
+/** CU-16 A6 / RN-16.1: el correo institucional ya está asociado a otra institución. → 409. */
 export class EmailInstitucionalDuplicado extends ErrorDeDominio {
   readonly clase = 'BUSINESS_RULE' as const;
   constructor() {
-    super('El email institucional ingresado ya está registrado');
+    super('El correo institucional ingresado ya está asociado a otra institución.');
   }
 }
 
-/** El nivel educativo enviado no existe en la tabla maestra `levels`. → 422. */
-export class NivelEducativoInvalido extends ErrorDeDominio {
+/** CU-16 A7 / RN-08: nivel inexistente o no habilitado para ludotecas B2B. → 422. */
+export class NivelNoHabilitadoB2B extends ErrorDeDominio {
   readonly clase = 'VALIDATION' as const;
   constructor() {
-    super('El nivel educativo seleccionado no es válido');
+    super('El módulo de Ludotecas solo admite instituciones de nivel Inicial, Primaria o Secundaria.');
   }
 }
 

@@ -894,7 +894,8 @@ paths:
       summary: A qué institución pertenezco
       description: >
         Siempre 200 con un objeto (nunca `null` crudo). `institucion_id = null` si el usuario no
-        está vinculado. `datos_facturacion_envio` (precarga del checkout B2B, CU-24) solo se
+        está vinculado. Con varias membresías (RN-16.2) devuelve la más reciente, hasta que exista
+        el selector de contexto (CU-02 paso 10). `datos_facturacion_envio` (precarga del checkout B2B, CU-24) solo se
         devuelve al ENCARGADO; para un docente común es null. Su `domicilio` es null si la
         institución no lo cargó.
       operationId: verMiInstitucion
@@ -909,8 +910,12 @@ paths:
   /instituciones:
     post:
       tags: [institucional]
-      summary: Registrar institución educativa (CU-23)
-      description: El usuario que la registra queda como su encargado (is_admin, activo).
+      summary: Registrar institución educativa (CU-16 v2)
+      description: >
+        Exige cuenta verificada (CU-01 RN-01.4). En una transacción crea la institución, sus
+        niveles B2B (RN-08), la membresía del usuario como encargado activo (puede ya ser encargado
+        de otras, RN-16.2), la plantilla base del cuestionario del PI (decisión V9) y el evento de
+        auditoría `institution_registered` (module b2b).
       operationId: registrarInstitucion
       requestBody:
         required: true
@@ -928,13 +933,18 @@ paths:
                 properties:
                   institucion_id: { type: string, format: uuid }
         '401': { $ref: '#/components/responses/Problem401' }
+        '403':
+          description: Cuenta sin verificar (CU-01 RN-01.4)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '409':
-          description: CUIT o email institucional ya registrados, o el usuario ya está vinculado a otra institución (A1/A2/A3)
+          description: CUIT (A5) o correo institucional (A6) ya registrados
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '422':
-          description: Entrada inválida (CUIT sin 11 dígitos, etc.) o nivel educativo inexistente
+          description: Entrada inválida (A2, A3 dígito verificador del CUIT, A4) o nivel no habilitado para B2B (A7, RN-08)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -2908,15 +2918,26 @@ components:
 
     InstitucionInput:
       type: object
-      required: [nombre_legal, identificador_tributario, email_institucional, domicilio]
+      required: [nombre_legal, identificador_tributario, tipo_gestion, niveles, email_institucional, domicilio]
       properties:
         nombre_legal: { type: string, minLength: 1, maxLength: 200 }
-        identificador_tributario: { type: string, description: 'CUIT: 11 dígitos, con o sin guiones' }
+        identificador_tributario:
+          type: string
+          description: 'CUIT XX-XXXXXXXX-X (con o sin guiones), con dígito verificador módulo 11 (CU-16 A3)'
+        tipo_gestion: { type: string, enum: [estatal, privada] }
+        niveles:
+          type: array
+          minItems: 1
+          maxItems: 10
+          description: 'Nombres de nivel habilitados para B2B (Inicial, Primaria, Secundaria — RN-08)'
+          items: { type: string, minLength: 1, maxLength: 100 }
         email_institucional: { type: string, format: email, maxLength: 255 }
         domicilio: { $ref: '#/components/schemas/Domicilio' }
         telefono: { type: [string, 'null'], maxLength: 30 }
-        nivel_educativo: { type: [string, 'null'], maxLength: 100, description: 'Nombre del nivel (ej. Primaria)' }
-        cantidad_alumnos: { type: [integer, 'null'], minimum: 1 }
+        entidad_facturacion:
+          type: [string, 'null']
+          maxLength: 200
+          description: 'Cooperadora Escolar o razón social administrativa (RN-16.3)'
 
     InventarioInstitucional:
       type: object

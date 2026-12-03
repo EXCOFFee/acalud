@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type CtxApp, levantarApp } from './helpers/app';
+import { cuerpoInstitucion } from './helpers/institucion';
 
 // CU-025 · Ver Tenencia de Licencias Institucionales, contra la app real + PostgreSQL real.
 const PW = 'correcta-bateria-caballo-grapa';
@@ -34,18 +35,7 @@ async function institucionDe(token: string): Promise<string> {
   const res = await ctx.request
     .post('/api/v1/instituciones')
     .set(bearer(token))
-    .send({
-      nombre_legal: 'Escuela Normal N°1',
-      identificador_tributario: `30-${Math.floor(10_000_000 + Math.random() * 89_999_999)}-9`,
-      email_institucional: `${randomUUID()}@institucion.edu.ar`,
-      domicilio: {
-        calle: 'San Martín',
-        numero: '450',
-        localidad: 'La Plata',
-        provincia: 'Buenos Aires',
-        codigo_postal: '1900',
-      },
-    });
+    .send(cuerpoInstitucion());
   expect(res.status).toBe(201);
   return res.body.institucion_id as string;
 }

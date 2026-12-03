@@ -1,20 +1,27 @@
 // CuitDuplicado y EmailInstitucionalDuplicado los levanta el adapter al traducir el 23505 de
 // PostgreSQL: la unicidad la garantiza la base, no una consulta previa (que sería carrera).
-import { NivelEducativoInvalido, UsuarioYaVinculado } from '../domain/errores';
+import { normalizarCuit } from '../domain/cuit';
+import { CuentaSinVerificar, NivelNoHabilitadoB2B } from '../domain/errores';
 import type {
   DomicilioInstitucion,
+  TipoGestion,
   UnidadDeTrabajoInstitucional,
 } from '../domain/ports/institucion.repository';
 
 export interface RegistrarInstitucionInput {
-  nombreLegal: string;
-  identificadorTributario: string;
-  emailInstitucional: string;
-  domicilio: DomicilioInstitucion;
-  telefono?: string | null;
-  nivelEducativo?: string | null;
-  cantidadAlumnos?: number | null;
   encargadoId: string;
+  /** CU-01 RN-01.4: solo una cuenta verificada registra instituciones. */
+  cuentaVerificada: boolean;
+  nombreLegal: string;
+  /** Ya validado (formato + dígito verificador) por el borde HTTP. */
+  identificadorTributario: string;
+  tipoGestion: TipoGestion;
+  /** Nombres de nivel (ej. "Primaria"), al menos uno. */
+  niveles: string[];
+  domicilio: DomicilioInstitucion;
+  emailInstitucional: string;
+  telefono?: string | null;
+  entidadFacturacion?: string | null;
 }
 
 export interface InstitucionRegistrada {
@@ -22,30 +29,31 @@ export interface InstitucionRegistrada {
 }
 
 /**
- * CU-23 · Registrar Institución Educativa.
+ * CU-16 (v2) · Registrar Institución Educativa.
  *
- * Todo ocurre en UNA transacción: crear la institución y vincular al encargado son un solo
- * hecho. Si el vínculo falla, la institución no queda huérfana (ADR-002, Unit of Work).
+ * Todo en UNA transacción (paso 8): institución, niveles, membresía del encargado, plantilla base
+ * del PI (decisión V9) y auditoría son un solo hecho; si algo falla no queda nada a medias.
+ * RN-16.2: el usuario puede ya pertenecer a otras instituciones — no se lo rechaza.
  */
 export class RegistrarInstitucion {
   constructor(private readonly uow: UnidadDeTrabajoInstitucional) {}
 
   async ejecutar(input: RegistrarInstitucionInput): Promise<InstitucionRegistrada> {
-    // El CUIT se normaliza a dígitos: el mismo número con o sin guiones es el mismo CUIT, y de
-    // otro modo RN-001 se esquivaría escribiéndolo distinto.
-    const cuit = input.identificadorTributario.replace(/\D/g, '');
+    if (!input.cuentaVerificada) throw new CuentaSinVerificar();
+
+    // El mismo CUIT con o sin guiones es el mismo CUIT: se guarda normalizado (RN-16.1).
+    const cuit = normalizarCuit(input.identificadorTributario);
     const email = input.emailInstitucional.trim().toLowerCase();
+    // Niveles repetidos en la solicitud no son un error: se cuentan una vez.
+    const nombresNivel = [...new Set(input.niveles.map((n) => n.trim()))];
 
     return this.uow.transaccion(async (repos) => {
-      // CU-23 A1 / RN-003: un usuario es encargado de UNA sola institución.
-      if (await repos.instituciones.estaVinculado(input.encargadoId)) {
-        throw new UsuarioYaVinculado();
-      }
-
-      let nivelId: string | null = null;
-      if (input.nivelEducativo != null && input.nivelEducativo.trim() !== '') {
-        nivelId = await repos.instituciones.buscarNivelPorNombre(input.nivelEducativo.trim());
-        if (nivelId === null) throw new NivelEducativoInvalido();
+      // Paso 7 / A7 / RN-08: cada nivel debe existir y estar habilitado para B2B.
+      const nivelesIds: string[] = [];
+      for (const nombre of nombresNivel) {
+        const id = await repos.instituciones.buscarNivelPorNombre(nombre);
+        if (id === null) throw new NivelNoHabilitadoB2B();
+        nivelesIds.push(id);
       }
 
       const institucionId = await repos.instituciones.crear({
@@ -53,16 +61,21 @@ export class RegistrarInstitucion {
         identificadorTributario: cuit,
         emailInstitucional: email,
         domicilio: input.domicilio,
+        tipoGestion: input.tipoGestion,
+        nivelesIds,
         telefono: input.telefono?.trim() || null,
-        nivelEducativo: nivelId,
-        cantidadAlumnos: input.cantidadAlumnos ?? null,
+        entidadFacturacion: input.entidadFacturacion?.trim() || null,
       });
 
-      await repos.instituciones.vincularEncargado(institucionId, input.encargadoId);
+      await repos.instituciones.asociarNiveles(institucionId, nivelesIds);
+      const miembroId = await repos.instituciones.vincularEncargado(institucionId, input.encargadoId);
+      await repos.instituciones.crearPlantillaPiBase(institucionId, miembroId);
 
-      // CU-23 p15 / RNF-011: el sujeto del evento es la institución, no el usuario.
+      // Paso 8: module = 'b2b', entity_name = 'institutions', action = 'institution_registered'.
       await repos.auditoria.registrar({
-        tipo: 'InstitucionRegistrada',
+        tipo: 'institution_registered',
+        modulo: 'b2b',
+        sujetoTipo: 'institutions',
         sujetoId: institucionId,
         actorId: input.encargadoId,
       });
