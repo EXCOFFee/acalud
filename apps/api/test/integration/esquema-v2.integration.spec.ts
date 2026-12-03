@@ -89,7 +89,28 @@ describe('Invariantes de seguridad y rendimiento del esquema', () => {
 });
 
 /** Tablas creadas por las migraciones v2 (se agrega cada tabla nueva acá). */
-const TABLAS_V2: string[] = ['soft_skills'];
+const TABLAS_V2: string[] = [
+  'soft_skills',
+  'product_levels',
+  'product_subjects',
+  'product_soft_skills',
+  'teacher_profile_levels',
+  'teacher_profile_subjects',
+];
+
+const FK_VIOLADA = '23503';
+
+async function crearJuego(): Promise<string> {
+  const r = await db.query<{ id: string }>(
+    `INSERT INTO products (name, price, weight_grams, stock, is_active)
+     VALUES ('Juego v2', 1000, 500, 5, true) RETURNING id`,
+  );
+  return primeraFila(r).id;
+}
+
+async function idNivel(nombre: string): Promise<string> {
+  return primeraFila(await db.query<{ id: string }>(`SELECT id FROM levels WHERE name = $1`, [nombre])).id;
+}
 
 // ── 0022 ─────────────────────────────────────────────────────────────────────
 describe('0022 · niveles B2B y habilidades blandas (RN-08, CU-05, CU-07, CU-30)', () => {
@@ -120,6 +141,51 @@ describe('0022 · niveles B2B y habilidades blandas (RN-08, CU-05, CU-07, CU-30)
         `INSERT INTO soft_skills (name, description) VALUES ('Empatía', 'Ponerse en el lugar del otro') RETURNING id`,
       );
       expect(primeraFila(r).id).toMatch(/^[0-9a-f-]{36}$/);
+    });
+  });
+});
+
+// ── 0023 ─────────────────────────────────────────────────────────────────────
+describe('0023 · etiquetas pedagógicas y perfil docente múltiple (CU-05, CU-07, CU-30)', () => {
+  it('un juego no repite el mismo nivel (PK compuesta)', async () => {
+    await enTransaccion(async () => {
+      const juego = await crearJuego();
+      const nivel = await idNivel('Primaria');
+      await db.query(`INSERT INTO product_levels (product_id, level_id) VALUES ($1, $2)`, [juego, nivel]);
+      expect(
+        await codigoDeError(`INSERT INTO product_levels (product_id, level_id) VALUES ($1, $2)`, [juego, nivel]),
+      ).toBe(UNIQUE_VIOLADO);
+    });
+  });
+
+  it('borrar un juego borra sus etiquetas; un nivel en uso no se puede borrar', async () => {
+    await enTransaccion(async () => {
+      const juego = await crearJuego();
+      const nivel = await idNivel('Secundaria');
+      await db.query(`INSERT INTO product_levels (product_id, level_id) VALUES ($1, $2)`, [juego, nivel]);
+      expect(await codigoDeError(`DELETE FROM levels WHERE id = $1`, [nivel])).toBe(FK_VIOLADA);
+      await db.query(`DELETE FROM products WHERE id = $1`, [juego]);
+      const r = await db.query(`SELECT 1 FROM product_levels WHERE product_id = $1`, [juego]);
+      expect(r.rows).toHaveLength(0);
+    });
+  });
+
+  it('el perfil docente admite varios niveles, incluido Superior / Adultos (CU-05 RN-05.3)', async () => {
+    await enTransaccion(async () => {
+      const u = primeraFila(
+        await db.query<{ id: string }>(
+          `INSERT INTO users (email, password_hash, full_name) VALUES ('perfil-v2@x.com', 'h', 'Docente') RETURNING id`,
+        ),
+      ).id;
+      await db.query(`INSERT INTO teacher_profiles (user_id) VALUES ($1)`, [u]);
+      for (const n of ['Primaria', 'Superior / Adultos']) {
+        await db.query(`INSERT INTO teacher_profile_levels (teacher_user_id, level_id) VALUES ($1, $2)`, [
+          u,
+          await idNivel(n),
+        ]);
+      }
+      const r = await db.query(`SELECT 1 FROM teacher_profile_levels WHERE teacher_user_id = $1`, [u]);
+      expect(r.rows).toHaveLength(2);
     });
   });
 });
