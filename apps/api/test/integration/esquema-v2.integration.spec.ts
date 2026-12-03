@@ -105,6 +105,10 @@ const TABLAS_V2: string[] = [
   'b2b_quote_items',
   'subscriptions',
   'subscription_payments',
+  'physical_copies',
+  'physical_loans',
+  'service_tickets',
+  'retrieval_items',
 ];
 
 const FK_VIOLADA = '23503';
@@ -463,6 +467,151 @@ describe('0027 · cotizaciones, suscripciones y pagos B2B (CU-17, 18, 33, 34, 37
       expect(await pago('rejected', null)).toBe(CHECK);
       expect(await pago('rejected', '   ')).toBe(CHECK);
       expect(await pago('approved', 'no corresponde')).toBe(CHECK);
+    });
+  });
+});
+
+// ── 0028 ─────────────────────────────────────────────────────────────────────
+describe('0028 · flota en comodato (CU-19, 20, 23, 24, 31, 34; RN-03, RN-04, RN-11; V3, V4, V5)', () => {
+  const CHECK = '23514';
+
+  /** Escuela con encargado, docente y suscripción activa. */
+  async function ludoteca(): Promise<{ sus: string; encargado: string; docente: string; juego: string }> {
+    const cuit = `30-${Math.floor(10_000_000 + Math.random() * 89_999_999)}-9`;
+    const esc = primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO institutions (legal_name, tax_id, email) VALUES ('Escuela flota', $1, $2) RETURNING id`,
+        [cuit, `${cuit}@escuela.edu.ar`],
+      ),
+    ).id;
+    const miembro = async (email: string, admin: boolean): Promise<string> =>
+      primeraFila(
+        await db.query<{ id: string }>(
+          `INSERT INTO institutional_teachers (institution_id, invited_email, status, is_admin)
+           VALUES ($1, $2, 'active', $3) RETURNING id`,
+          [esc, email, admin],
+        ),
+      ).id;
+    const encargado = await miembro('enc@escuela.edu.ar', true);
+    const docente = await miembro('doc@escuela.edu.ar', false);
+    const cot = primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO b2b_quotes (institution_id, requested_by_member_id, billing_cycle) VALUES ($1, $2, 'monthly') RETURNING id`,
+        [esc, encargado],
+      ),
+    ).id;
+    const sus = primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO subscriptions (institution_id, quote_id, billing_cycle, agreed_price, status)
+         VALUES ($1, $2, 'monthly', 1, 'active') RETURNING id`,
+        [esc, cot],
+      ),
+    ).id;
+    return { sus, encargado, docente, juego: await crearJuego() };
+  }
+
+  async function ejemplar(juego: string, sus: string | null, ubicacion: string, estado = 'intact'): Promise<string> {
+    return primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO physical_copies (product_id, asset_code, current_subscription_id, location_status, condition_status)
+         VALUES ($1, 'ACA-' || gen_random_uuid(), $2, $3, $4) RETURNING id`,
+        [juego, sus, ubicacion, estado],
+      ),
+    ).id;
+  }
+
+  it('RN-34.1: un ejemplar en depósito no tiene suscripción; uno en la escuela sí', async () => {
+    await enTransaccion(async () => {
+      const l = await ludoteca();
+      const ins = `INSERT INTO physical_copies (product_id, asset_code, current_subscription_id, location_status)
+                   VALUES ($1, 'ACA-' || gen_random_uuid(), $2, $3)`;
+      expect(await codigoDeError(ins, [l.juego, l.sus, 'warehouse'])).toBe(CHECK);
+      expect(await codigoDeError(ins, [l.juego, null, 'assigned_to_school'])).toBe(CHECK);
+      expect(await codigoDeError(ins, [l.juego, l.sus, 'assigned_to_school'])).toBeUndefined();
+    });
+  });
+
+  it('V4: perdido o pasado a la tienda queda sin suscripción y retirado', async () => {
+    await enTransaccion(async () => {
+      const l = await ludoteca();
+      const ins = `INSERT INTO physical_copies (product_id, asset_code, location_status, condition_status)
+                   VALUES ($1, 'ACA-' || gen_random_uuid(), $2, $3)`;
+      expect(await codigoDeError(ins, [l.juego, 'lost', 'damaged'])).toBe(CHECK);
+      expect(await codigoDeError(ins, [l.juego, 'lost', 'retired'])).toBeUndefined();
+      expect(await codigoDeError(ins, [l.juego, 'transferred_to_retail', 'retired'])).toBeUndefined();
+    });
+  });
+
+  it('RN-04 (trigger): solo se presta un ejemplar en estantería, sano y de esa suscripción', async () => {
+    await enTransaccion(async () => {
+      const l = await ludoteca();
+      const prestar = (copia: string): Promise<string | undefined> =>
+        codigoDeError(
+          `INSERT INTO physical_loans (subscription_id, physical_copy_id, teacher_member_id, handled_by_member_id, course_group)
+           VALUES ($1, $2, $3, $4, '3° B')`,
+          [l.sus, copia, l.docente, l.encargado],
+        );
+      expect(await prestar(await ejemplar(l.juego, null, 'warehouse'))).toBe(CHECK);
+      expect(await prestar(await ejemplar(l.juego, l.sus, 'assigned_to_school', 'damaged'))).toBe(CHECK);
+      const otra = await ludoteca();
+      expect(await prestar(await ejemplar(otra.juego, otra.sus, 'assigned_to_school'))).toBe(CHECK);
+
+      const buena = await ejemplar(l.juego, l.sus, 'assigned_to_school');
+      expect(await prestar(buena)).toBeUndefined();
+      // RN-23.1: un solo préstamo abierto por ejemplar.
+      expect(await prestar(buena)).toBe(UNIQUE_VIOLADO);
+    });
+  });
+
+  it('RN-19.1 y V5: mantenimiento exige ejemplar; "fuera de cupo" solo para jornadas', async () => {
+    await enTransaccion(async () => {
+      const l = await ludoteca();
+      const ticket = (tipo: string, copia: string | null, fueraDeCupo: boolean): Promise<string | undefined> =>
+        codigoDeError(
+          `INSERT INTO service_tickets (subscription_id, created_by_member_id, physical_copy_id, ticket_type, description, is_over_quota)
+           VALUES ($1, $2, $3, $4, 'Detalle', $5)`,
+          [l.sus, l.encargado, copia, tipo, fueraDeCupo],
+        );
+      expect(await ticket('maintenance', null, false)).toBe(CHECK);
+      expect(await ticket('special_workshop', null, true)).toBeUndefined();
+      expect(await ticket('maintenance', await ejemplar(l.juego, l.sus, 'assigned_to_school'), true)).toBe(CHECK);
+    });
+  });
+
+  it('RN-03/RN-11 (trigger): no se cierra con ejemplares vinculados ni con el acta sin conciliar', async () => {
+    await enTransaccion(async () => {
+      const l = await ludoteca();
+      const copia = await ejemplar(l.juego, l.sus, 'pending_retrieval');
+      const cerrar = (): Promise<string | undefined> =>
+        codigoDeError(`UPDATE subscriptions SET status = 'closed' WHERE id = $1`, [l.sus]);
+      expect(await cerrar()).toBe(CHECK);
+
+      const ticket = primeraFila(
+        await db.query<{ id: string }>(
+          `INSERT INTO service_tickets (subscription_id, ticket_type, description) VALUES ($1, 'retrieval', 'Retiro') RETURNING id`,
+          [l.sus],
+        ),
+      ).id;
+      await db.query(`INSERT INTO retrieval_items (service_ticket_id, physical_copy_id) VALUES ($1, $2)`, [ticket, copia]);
+      await db.query(
+        `UPDATE physical_copies SET current_subscription_id = NULL, location_status = 'warehouse' WHERE id = $1`,
+        [copia],
+      );
+      expect(await cerrar()).toBe(CHECK); // acta sin verificar
+
+      await db.query(
+        `UPDATE retrieval_items SET received_condition = 'intact', verified_at = now() WHERE physical_copy_id = $1`,
+        [copia],
+      );
+      expect(await cerrar()).toBeUndefined();
+    });
+  });
+
+  it('V3: tampoco se cancela una suscripción que tiene ejemplares asignados', async () => {
+    await enTransaccion(async () => {
+      const l = await ludoteca();
+      await ejemplar(l.juego, l.sus, 'assigned_to_school');
+      expect(await codigoDeError(`UPDATE subscriptions SET status = 'cancelled' WHERE id = $1`, [l.sus])).toBe(CHECK);
     });
   });
 });
