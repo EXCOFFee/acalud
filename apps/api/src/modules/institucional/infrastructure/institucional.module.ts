@@ -25,7 +25,14 @@ import { PlantelController } from './http/plantel.controller';
 import { InvitacionesController } from './http/invitaciones.controller';
 import { CotizacionesController } from './http/cotizaciones.controller';
 import { SolicitarCotizacion, VerOpcionesCotizacion } from '../application/cotizaciones';
-import { VerBandejaCotizaciones, VerCotizacionAdmin } from '../application/presupuestos';
+import {
+  EmitirPresupuesto,
+  PrevisualizarPresupuesto,
+  VerBandejaCotizaciones,
+  VerCotizacionAdmin,
+} from '../application/presupuestos';
+import type { DatosEmisorAcalud } from '../application/generar-pdf-presupuesto';
+import { STORAGE_PROVIDER, type StorageProvider } from '../../../platform/storage/storage-provider.port';
 import { AdminCotizacionesController } from './http/admin-cotizaciones.controller';
 import {
   AceptarInvitacion,
@@ -43,6 +50,22 @@ import { VerHistorialSesiones } from '../application/ver-historial-sesiones';
 import { VerMisJuegosAsignados } from '../application/ver-mis-juegos-asignados';
 
 /** BC Institucional (CU-23 … CU-33). Composición propia: no reutiliza la UoW de Identidad (ADR-002). */
+const EMISOR_ACALUD = Symbol('EmisorAcalud');
+
+/**
+ * CU-33 paso 10 · Membrete fiscal del presupuesto. Decisión del usuario (2026-12-03): se carga en
+ * las variables de entorno de Render; el PDF muestra solo las que estén definidas.
+ */
+function leerEmisorAcalud(): DatosEmisorAcalud {
+  const leer = (clave: string): string | null => process.env[clave]?.trim() || null;
+  return {
+    razonSocial: leer('ACALUD_RAZON_SOCIAL'),
+    cuit: leer('ACALUD_CUIT'),
+    domicilio: leer('ACALUD_DOMICILIO_FISCAL'),
+    condicionIva: leer('ACALUD_CONDICION_IVA'),
+  };
+}
+
 @Module({
   controllers: [InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController],
   providers: [
@@ -57,6 +80,22 @@ import { VerMisJuegosAsignados } from '../application/ver-mis-juegos-asignados';
       provide: VerOpcionesCotizacion,
       useFactory: (uow: UnidadDeTrabajoInstitucional): VerOpcionesCotizacion => new VerOpcionesCotizacion(uow),
       inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: EMISOR_ACALUD,
+      useFactory: leerEmisorAcalud,
+    },
+    {
+      provide: PrevisualizarPresupuesto,
+      useFactory: (uow: UnidadDeTrabajoInstitucional, emisor: DatosEmisorAcalud): PrevisualizarPresupuesto =>
+        new PrevisualizarPresupuesto(uow, emisor),
+      inject: [UOW_INSTITUCIONAL, EMISOR_ACALUD],
+    },
+    {
+      provide: EmitirPresupuesto,
+      useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider, emisor: DatosEmisorAcalud): EmitirPresupuesto =>
+        new EmitirPresupuesto(uow, storage, emisor),
+      inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER, EMISOR_ACALUD],
     },
     {
       provide: VerBandejaCotizaciones,

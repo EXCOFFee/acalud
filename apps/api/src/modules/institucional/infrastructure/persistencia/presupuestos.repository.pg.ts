@@ -1,7 +1,9 @@
 import type { PoolClient } from 'pg';
 import type { CicloFacturacion } from '../../domain/ports/cotizaciones.repository';
 import type {
+  CondicionesPresupuesto,
   DetalleCotizacion,
+  DisponibilidadJuego,
   EstadoCotizacion,
   FiltroBandeja,
   FilaBandeja,
@@ -166,5 +168,62 @@ export class PresupuestosRepositoryPg implements PresupuestosRepository {
         stockMinorista: x.stock,
       })),
     };
+  }
+
+  async bloquear(cotizacionId: string): Promise<{ estado: EstadoCotizacion } | null> {
+    // RNF-03: si el Encargado está aprobando en CU-18 al mismo tiempo, uno espera al otro.
+    const r = await this.client.query<{ status: EstadoCotizacion }>(
+      `SELECT status FROM b2b_quotes WHERE id = $1 FOR UPDATE`,
+      [cotizacionId],
+    );
+    return r.rows[0] ? { estado: r.rows[0].status } : null;
+  }
+
+  async hoy(): Promise<string> {
+    const r = await this.client.query<{ hoy: string }>(
+      `SELECT to_char((now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date, 'YYYY-MM-DD') AS hoy`,
+    );
+    return r.rows[0]!.hoy;
+  }
+
+  async disponibilidad(productoIds: string[]): Promise<DisponibilidadJuego[]> {
+    const r = await this.client.query<{ id: string; name: string; disponibles: number }>(
+      `SELECT p.id, p.name,
+              (SELECT count(*)::int FROM physical_copies pc
+                WHERE pc.product_id = p.id AND pc.location_status = 'warehouse' AND pc.condition_status = 'intact') AS disponibles
+         FROM products p WHERE p.id = ANY($1::uuid[])`,
+      [productoIds],
+    );
+    return r.rows.map((x) => ({ productoId: x.id, titulo: x.name, disponibles: x.disponibles }));
+  }
+
+  async guardarEmision(cotizacionId: string, c: CondicionesPresupuesto, pdfPath: string): Promise<void> {
+    // Paso 11: los ítems quitados se borran y los definitivos se insertan o actualizan (sin duplicados:
+    // uq_quote_product). Después, la cabecera pasa a 'sent' (ck_quote_sent_has_price).
+    await this.client.query(
+      `DELETE FROM b2b_quote_items WHERE quote_id = $1 AND NOT (product_id = ANY($2::uuid[]))`,
+      [cotizacionId, c.items.map((i) => i.productoId)],
+    );
+    await this.client.query(
+      `INSERT INTO b2b_quote_items (quote_id, product_id, quantity)
+       SELECT $1, x.producto, x.cantidad FROM unnest($2::uuid[], $3::int[]) AS x(producto, cantidad)
+       ON CONFLICT (quote_id, product_id) DO UPDATE SET quantity = EXCLUDED.quantity`,
+      [cotizacionId, c.items.map((i) => i.productoId), c.items.map((i) => i.cantidad)],
+    );
+    await this.client.query(
+      `UPDATE b2b_quotes
+          SET billing_cycle = $2, custom_workshops_qty = $3, custom_price = $4, valid_until = $5,
+              admin_notes = $6, pdf_url = $7, status = 'sent', updated_at = now()
+        WHERE id = $1`,
+      [cotizacionId, c.ciclo, c.jornadas, c.precio, c.validaHasta, c.notas, pdfPath],
+    );
+  }
+
+  async usuarioEncargado(cotizacionId: string): Promise<string | null> {
+    const r = await this.client.query<{ user_id: string | null }>(
+      `SELECT m.user_id FROM b2b_quotes q JOIN institution_members m ON m.id = q.requested_by_member_id WHERE q.id = $1`,
+      [cotizacionId],
+    );
+    return r.rows[0]?.user_id ?? null;
   }
 }

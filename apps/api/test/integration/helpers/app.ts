@@ -24,6 +24,8 @@ export interface CtxApp {
   request: Peticion;
   /** Contenido subido al StorageProvider fake, clave `bucket/path` — para verificar subida/borrado. */
   storageMock: Map<string, Buffer>;
+  /** A7 (CU-33): con `true`, el StorageProvider fake falla al subir, como una caída de Storage. */
+  fallarSubidas: (fallar: boolean) => void;
   detener: () => Promise<void>;
 }
 
@@ -51,6 +53,7 @@ export async function levantarApp(): Promise<CtxApp> {
   process.env.DATABASE_URL = uriApp.toString(); // lo lee el PgModule al instanciar el pool
   const { STORAGE_PROVIDER } = await import('../../../src/platform/storage/storage-provider.port');
   const storageMock = new Map<string, Buffer>();
+  let subidasFallan = false;
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     // El PaymentProvider real (MercadoPagoAdapter) llama a la API real de MP — en tests se
     // reemplaza por el fake determinista (ADR-006: selección fija en runtime, no en tests).
@@ -60,6 +63,7 @@ export async function levantarApp(): Promise<CtxApp> {
     .useValue({
       generarUrlFirmada: async (bucket: string, path: string, exp?: number) => `https://mock-storage.com/${bucket}/${path}?token=mock&exp=${exp}`,
       subirArchivo: async (bucket: string, path: string, contenido: Buffer) => {
+        if (subidasFallan) throw new Error('Storage no disponible (simulado)');
         storageMock.set(`${bucket}/${path}`, contenido);
         return { path, urlPublica: `https://mock-storage.com/${bucket}/${path}` };
       },
@@ -87,5 +91,9 @@ export async function levantarApp(): Promise<CtxApp> {
     await container.stop();
   };
 
-  return { app, container, pg, request, storageMock, detener };
+  const fallarSubidas = (fallar: boolean): void => {
+    subidasFallan = fallar;
+  };
+
+  return { app, container, pg, request, storageMock, fallarSubidas, detener };
 }

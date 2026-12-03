@@ -11,6 +11,8 @@ let nivel: Record<string, string>;
 let admin: string;
 let juegoA: string;
 let juegoB: string;
+let juegoC: string;
+let juegoInactivo: string;
 let paquete: string;
 
 const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
@@ -78,6 +80,10 @@ beforeAll(async () => {
   await copias(juegoA, 3); // 3 en depósito e intactas
   await copias(juegoA, 2, 'damaged'); // no cuentan
   await copias(juegoB, 4);
+  juegoC = await juego('Ajedrez escolar', 5);
+  await copias(juegoC, 2);
+  juegoInactivo = await juego('Descontinuado', 1);
+  await ctx.pg.query(`UPDATE products SET is_active = false WHERE id = $1`, [juegoInactivo]);
   paquete = (
     await ctx.pg.query<{ id: string }>(
       `INSERT INTO ludoteca_packages (name, description, target_level_id, base_monthly_price, base_annual_price, included_workshops_qty)
@@ -177,5 +183,224 @@ describe('CU-33 · editor del presupuesto (pasos 4–5, A2 informativa)', () => 
     expect((await ctx.request.get('/api/v1/admin/cotizaciones/no-es-uuid').set(bearer(admin))).status).toBe(404);
     const s = await solicitud(`Escuela Ajena ${randomUUID().slice(0, 8)}`);
     expect((await ctx.request.get(`/api/v1/admin/cotizaciones/${s.cotizacionId}`).set(bearer((await cuenta()).token))).status).toBe(403);
+  });
+});
+
+/** Fecha de hoy en Argentina ± días (YYYY-MM-DD), como la calcula la API. */
+async function dia(delta = 0): Promise<string> {
+  const r = await ctx.pg.query<{ d: string }>(
+    `SELECT to_char((now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date + $1::int, 'YYYY-MM-DD') AS d`,
+    [delta],
+  );
+  return r.rows[0]!.d;
+}
+
+const emitir = (id: string, body: Record<string, unknown>, token = admin) =>
+  ctx.request.post(`/api/v1/admin/cotizaciones/${id}/emision`).set(bearer(token)).send(body);
+
+/** Presupuesto válido: cambia la cantidad de A, quita B y agrega C (todo dentro de la flota disponible). */
+async function cuerpo(extra: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+  return {
+    ciclo: 'monthly',
+    jornadas: 3,
+    precio: 52500.5,
+    valida_hasta: await dia(30),
+    notas: 'Incluye 10% de descuento por ciclo lectivo completo.',
+    items: [
+      { producto_id: juegoA, cantidad: 3 },
+      { producto_id: juegoC, cantidad: 2 },
+    ],
+    ...extra,
+  };
+}
+
+const estado = async (id: string) =>
+  (
+    await ctx.pg.query<{ status: string; pdf_url: string | null; custom_price: string | null }>(
+      `SELECT status, pdf_url, custom_price FROM b2b_quotes WHERE id = $1`,
+      [id],
+    )
+  ).rows[0]!;
+
+describe('CU-33 · emitir el presupuesto formal (pasos 7–12)', () => {
+  it('pasa a sent con precio, vigencia, notas y PDF privado; sincroniza ítems, audita y avisa al Encargado', async () => {
+    const s = await solicitud(`Escuela Emite ${randomUUID().slice(0, 8)}`);
+    const body = await cuerpo();
+    const res = await emitir(s.cotizacionId, body);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ numero: s.numero, institucion: expect.stringContaining('Escuela Emite'), valida_hasta: body['valida_hasta'], revision: false });
+
+    const q = await ctx.pg.query<{
+      status: string; billing_cycle: string; custom_workshops_qty: number; custom_price: string; valid_until: string; admin_notes: string; pdf_url: string;
+    }>(
+      `SELECT status, billing_cycle, custom_workshops_qty, custom_price, to_char(valid_until, 'YYYY-MM-DD') AS valid_until, admin_notes, pdf_url
+         FROM b2b_quotes WHERE id = $1`,
+      [s.cotizacionId],
+    );
+    expect(q.rows[0]).toMatchObject({
+      status: 'sent',
+      billing_cycle: 'monthly',
+      custom_workshops_qty: 3,
+      custom_price: '52500.50',
+      valid_until: body['valida_hasta'],
+      admin_notes: 'Incluye 10% de descuento por ciclo lectivo completo.',
+    });
+    // RNF-02: se guarda la RUTA dentro del bucket privado, no una URL pública.
+    const ruta = q.rows[0]!.pdf_url;
+    expect(ruta).toMatch(new RegExp(`^[0-9a-f-]{36}/${s.cotizacionId}/presupuesto-${s.numero}-\\d+\\.pdf$`));
+    expect(ctx.storageMock.get(`presupuestos/${ruta}`)!.subarray(0, 5).toString()).toBe('%PDF-');
+
+    const items = await ctx.pg.query<{ product_id: string; quantity: number }>(
+      `SELECT product_id, quantity FROM b2b_quote_items WHERE quote_id = $1 ORDER BY quantity`,
+      [s.cotizacionId],
+    );
+    expect(items.rows).toEqual([
+      { product_id: juegoC, quantity: 2 },
+      { product_id: juegoA, quantity: 3 },
+    ]);
+
+    const audit = await ctx.pg.query<{ module: string; new_values: Record<string, unknown> }>(
+      `SELECT module, new_values FROM audit_log WHERE action = 'b2b_quote_sent' AND entity_id = $1`,
+      [s.cotizacionId],
+    );
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0]!.module).toBe('backoffice');
+    expect(audit.rows[0]!.new_values).toMatchObject({ importe: 52500.5, vigencia: body['valida_hasta'], ejemplares: 5 });
+
+    const aviso = await ctx.pg.query(
+      `SELECT 1 FROM notifications n JOIN users u ON u.id = n.recipient_user_id
+        WHERE u.email = $1 AND n.type = 'presupuesto_emitido' AND n.related_entity_id = $2`,
+      [s.email, s.cotizacionId],
+    );
+    expect(aviso.rows).toHaveLength(1);
+    const correo = await ctx.pg.query<{ subject: string }>(
+      `SELECT subject FROM outbox_emails WHERE template = 'presupuesto_emitido' AND recipient = $1`,
+      [s.email],
+    );
+    expect(correo.rows[0]!.subject).toBe(`Tu presupuesto formal #${s.numero} de Acalud`);
+
+    // RN-33.3: emitir no reserva ni mueve flota.
+    const movidas = await ctx.pg.query(`SELECT 1 FROM physical_copies WHERE location_status <> 'warehouse'`);
+    expect(movidas.rows).toHaveLength(0);
+  });
+
+  it('A2: si la flota no alcanza advierte sin emitir; con confirmación, emite', async () => {
+    const s = await solicitud(`Escuela Faltante ${randomUUID().slice(0, 8)}`);
+    const body = await cuerpo({ items: [{ producto_id: juegoA, cantidad: 5 }] }); // hay 3 intactas en depósito
+    const aviso = await emitir(s.cotizacionId, body);
+    expect(aviso.status).toBe(409);
+    expect(aviso.body.type).toBe('urn:acalud:problema:flota-insuficiente');
+    expect(aviso.body.detail).toBe('Faltan 2 ejemplares en depósito de Fracciones en juego para cubrir este presupuesto.');
+    expect((await estado(s.cotizacionId)).status).toBe('requested');
+
+    const confirmada = await emitir(s.cotizacionId, { ...body, confirmar_flota_insuficiente: true });
+    expect(confirmada.status).toBe(200);
+    expect((await estado(s.cotizacionId)).status).toBe('sent');
+  });
+
+  it('A3: re-emitir un presupuesto enviado genera otra versión del PDF, audita la revisión y avisa', async () => {
+    const s = await solicitud(`Escuela Revisa ${randomUUID().slice(0, 8)}`);
+    expect((await emitir(s.cotizacionId, await cuerpo())).status).toBe(200);
+    const primera = (await estado(s.cotizacionId)).pdf_url;
+
+    const res = await emitir(s.cotizacionId, await cuerpo({ precio: 48000 }));
+    expect(res.status).toBe(200);
+    expect(res.body.revision).toBe(true);
+    const despues = await estado(s.cotizacionId);
+    expect(despues).toMatchObject({ status: 'sent', custom_price: '48000.00' });
+    expect(despues.pdf_url).not.toBe(primera);
+    const audit = await ctx.pg.query(`SELECT 1 FROM audit_log WHERE action = 'b2b_quote_revised' AND entity_id = $1`, [s.cotizacionId]);
+    expect(audit.rows).toHaveLength(1);
+    const correo = await ctx.pg.query(`SELECT 1 FROM outbox_emails WHERE template = 'presupuesto_emitido' AND recipient = $1`, [s.email]);
+    expect(correo.rows).toHaveLength(2);
+  });
+
+  it('A5 / RN-33.4: aprobada, rechazada o vencida no se edita (409) y queda intacta', async () => {
+    for (const cerrado of ['approved', 'rejected', 'expired']) {
+      const s = await solicitud(`Escuela Cerrada ${randomUUID().slice(0, 8)}`);
+      await ctx.pg.query(
+        `UPDATE b2b_quotes SET status = $2, custom_price = 1, valid_until = current_date, pdf_url = 'x/y.pdf' WHERE id = $1`,
+        [s.cotizacionId, cerrado],
+      );
+      const res = await emitir(s.cotizacionId, await cuerpo());
+      expect(res.status, cerrado).toBe(409);
+      expect(res.body.type).toBe('urn:acalud:problema:cotizacion-no-editable');
+      expect(await estado(s.cotizacionId)).toMatchObject({ status: cerrado, custom_price: '1.00' });
+    }
+  });
+
+  it('A6: vigencia pasada, precio inválido, sin juegos, juego repetido o inactivo → 422 sin cambios', async () => {
+    const s = await solicitud(`Escuela Invalida ${randomUUID().slice(0, 8)}`);
+    const casos: Record<string, unknown>[] = [
+      { valida_hasta: await dia(-1) },
+      { precio: -1 },
+      { precio: 10.005 },
+      { precio: undefined },
+      { valida_hasta: undefined },
+      { jornadas: -1 },
+      { items: [] },
+      { items: [{ producto_id: juegoA, cantidad: 1 }, { producto_id: juegoA, cantidad: 2 }] },
+      { items: [{ producto_id: juegoInactivo, cantidad: 1 }] },
+    ];
+    for (const extra of casos) {
+      const res = await emitir(s.cotizacionId, await cuerpo(extra));
+      expect(res.status, JSON.stringify(extra)).toBe(422);
+    }
+    const inactivo = await emitir(s.cotizacionId, await cuerpo({ items: [{ producto_id: juegoInactivo, cantidad: 1 }] }));
+    expect(inactivo.body.detail).toContain('Descontinuado');
+    // Vigencia = hoy es válida (igual o posterior a la fecha actual).
+    expect((await emitir(s.cotizacionId, await cuerpo({ valida_hasta: await dia(0) }))).status).toBe(200);
+  });
+
+  it('A7: si falla el almacenamiento del PDF, 503 con el mensaje del CU y la cotización sigue como estaba', async () => {
+    const s = await solicitud(`Escuela Falla ${randomUUID().slice(0, 8)}`);
+    ctx.fallarSubidas(true);
+    try {
+      const res = await emitir(s.cotizacionId, await cuerpo());
+      expect(res.status).toBe(503);
+      expect(res.body.detail).toBe('No pudimos generar el PDF del presupuesto en este momento. Intentá nuevamente');
+    } finally {
+      ctx.fallarSubidas(false);
+    }
+    expect(await estado(s.cotizacionId)).toEqual({ status: 'requested', pdf_url: null, custom_price: null });
+    const audit = await ctx.pg.query(`SELECT 1 FROM audit_log WHERE entity_id = $1 AND module = 'backoffice'`, [s.cotizacionId]);
+    expect(audit.rows).toHaveLength(0);
+    const items = await ctx.pg.query(`SELECT 1 FROM b2b_quote_items WHERE quote_id = $1`, [s.cotizacionId]);
+    expect(items.rows).toHaveLength(2); // los de la solicitud original, sin sincronizar
+  });
+
+  it('RN-33.1: la base rechaza una cotización sent sin PDF', async () => {
+    const s = await solicitud(`Escuela Check ${randomUUID().slice(0, 8)}`);
+    await expect(
+      ctx.pg.query(`UPDATE b2b_quotes SET status = 'sent', custom_price = 1, valid_until = current_date WHERE id = $1`, [s.cotizacionId]),
+    ).rejects.toThrow(/ck_quote_sent_has_price/);
+  });
+
+  it('A1: un usuario sin rol admin no puede emitir', async () => {
+    const s = await solicitud(`Escuela NoAdmin ${randomUUID().slice(0, 8)}`);
+    expect((await emitir(s.cotizacionId, await cuerpo(), (await cuenta()).token)).status).toBe(403);
+    expect((await estado(s.cotizacionId)).status).toBe('requested');
+  });
+});
+
+describe('CU-33 · previsualizar el PDF (paso 6)', () => {
+  it('devuelve el PDF borrador sin guardar nada ni cambiar el estado', async () => {
+    const s = await solicitud(`Escuela Previa ${randomUUID().slice(0, 8)}`);
+    const archivos = ctx.storageMock.size;
+    const res = await ctx.request
+      .post(`/api/v1/admin/cotizaciones/${s.cotizacionId}/previsualizacion`)
+      .set(bearer(admin))
+      .send(await cuerpo({ items: [{ producto_id: juegoA, cantidad: 50 }] })) // A2 no frena la vista previa
+      .buffer(true)
+      .parse((r, cb) => {
+        const partes: Buffer[] = [];
+        r.on('data', (c: Buffer) => partes.push(c));
+        r.on('end', () => cb(null, Buffer.concat(partes)));
+      });
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toBe('application/pdf');
+    expect((res.body as Buffer).subarray(0, 5).toString()).toBe('%PDF-');
+    expect(ctx.storageMock.size).toBe(archivos);
+    expect(await estado(s.cotizacionId)).toEqual({ status: 'requested', pdf_url: null, custom_price: null });
   });
 });

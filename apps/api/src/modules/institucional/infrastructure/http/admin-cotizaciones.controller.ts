@@ -1,10 +1,41 @@
-import { Controller, Get, HttpException, Param, ParseUUIDPipe, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpException,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+  StreamableFile,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
 import { z } from 'zod';
 import { AdminGuard } from '../../../../platform/auth/admin.guard';
 import { AuthGuard } from '../../../../platform/auth/auth.guard';
+import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
-import { VerBandejaCotizaciones, VerCotizacionAdmin } from '../../application/presupuestos';
-import { CotizacionNoEncontrada } from '../../domain/errores';
+import {
+  EmitirPresupuesto,
+  PrevisualizarPresupuesto,
+  VerBandejaCotizaciones,
+  VerCotizacionAdmin,
+} from '../../application/presupuestos';
+import {
+  CotizacionNoEditable,
+  CotizacionNoEncontrada,
+  FlotaInsuficiente,
+  JuegosNoDisponibles,
+  PdfNoGenerado,
+  VigenciaInvalida,
+} from '../../domain/errores';
+import type { CondicionesPresupuesto } from '../../domain/ports/presupuestos.repository';
+
+export const PROBLEMA_FLOTA_INSUFICIENTE = 'urn:acalud:problema:flota-insuficiente';
+export const PROBLEMA_COTIZACION_NO_EDITABLE = 'urn:acalud:problema:cotizacion-no-editable';
 
 const FECHA_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -19,8 +50,53 @@ const bandejaSchema = z.object({
 });
 type BandejaQuery = z.infer<typeof bandejaSchema>;
 
+/** Cuerpo de emitir / previsualizar (CU-33 pasos 5–8, A6). */
+const presupuestoSchema = z.object({
+  ciclo: z.enum(['monthly', 'annual'], { message: 'Elegí el ciclo de facturación (mensual o anual).' }),
+  jornadas: z.number().int('Las jornadas deben ser un número entero.').min(0, 'Las jornadas no pueden ser negativas.').max(32767),
+  precio: z
+    .number({ message: 'Ingresá el importe acordado.' })
+    .min(0, 'El importe no puede ser negativo.')
+    .max(9_999_999_999.99) // numeric(12,2)
+    // Tolerancia: 0.1 * 100 = 10.000000000000002 en coma flotante.
+    .refine((n) => Math.abs(Math.round(n * 100) - n * 100) < 1e-6, 'El importe admite como máximo dos decimales.'),
+  valida_hasta: z.string().regex(FECHA_RE, 'Ingresá la fecha de validez (AAAA-MM-DD).'),
+  notas: z.string().trim().max(2000).nullish(),
+  items: z
+    .array(
+      z.object({
+        producto_id: z.string().uuid(),
+        cantidad: z.number().int().min(1, 'Cada juego debe tener una cantidad mayor a 0.').max(100000),
+      }),
+    )
+    .min(1, 'Agregá al menos un juego al presupuesto.')
+    .max(200)
+    .refine((l) => new Set(l.map((i) => i.producto_id)).size === l.length, 'Un juego no puede repetirse en el presupuesto.'),
+  confirmar_flota_insuficiente: z.boolean().default(false), // A2
+});
+type PresupuestoBody = z.infer<typeof presupuestoSchema>;
+
+const condiciones = (b: PresupuestoBody): CondicionesPresupuesto => ({
+  ciclo: b.ciclo,
+  jornadas: b.jornadas,
+  precio: b.precio,
+  validaHasta: b.valida_hasta,
+  notas: b.notas ? b.notas : null,
+  items: b.items.map((i) => ({ productoId: i.producto_id, cantidad: i.cantidad })),
+});
+
 function mapearError(error: unknown): never {
   if (error instanceof CotizacionNoEncontrada) throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
+  if (error instanceof CotizacionNoEditable) {
+    throw new HttpException({ type: PROBLEMA_COTIZACION_NO_EDITABLE, title: 'Cotización cerrada', detail: error.message }, 409); // A5
+  }
+  if (error instanceof FlotaInsuficiente) {
+    throw new HttpException({ type: PROBLEMA_FLOTA_INSUFICIENTE, title: 'Flota insuficiente', detail: error.message }, 409); // A2
+  }
+  if (error instanceof VigenciaInvalida || error instanceof JuegosNoDisponibles) {
+    throw new HttpException({ title: 'Dato inválido', detail: error.message }, 422); // A6
+  }
+  if (error instanceof PdfNoGenerado) throw new HttpException({ title: 'Servicio no disponible', detail: error.message }, 503); // A7
   throw error;
 }
 
@@ -31,6 +107,8 @@ export class AdminCotizacionesController {
   constructor(
     private readonly verBandeja: VerBandejaCotizaciones,
     private readonly verCotizacion: VerCotizacionAdmin,
+    private readonly previsualizar: PrevisualizarPresupuesto,
+    private readonly emitir: EmitirPresupuesto,
   ) {}
 
   @Get()
@@ -102,6 +180,43 @@ export class AdminCotizacionesController {
           stock_minorista: i.stockMinorista,
         })),
       };
+    } catch (e) {
+      mapearError(e);
+    }
+  }
+
+  /** Paso 6: "Previsualizar PDF" (BORRADOR; no guarda ni cambia el estado). */
+  @Post(':id/previsualizacion')
+  @HttpCode(200)
+  async vistaPrevia(
+    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string,
+    @Body(new ZodValidationPipe(presupuestoSchema)) body: PresupuestoBody,
+  ): Promise<StreamableFile> {
+    try {
+      const pdf = await this.previsualizar.ejecutar(id, condiciones(body));
+      return new StreamableFile(pdf, { type: 'application/pdf', disposition: 'inline; filename="presupuesto-borrador.pdf"' });
+    } catch (e) {
+      mapearError(e);
+    }
+  }
+
+  /** Pasos 7–12 (A2, A3, A6, A7): emite y envía el Presupuesto Formal. */
+  @Post(':id/emision')
+  @HttpCode(200)
+  async emitirPresupuesto(
+    @Req() req: RequestAutenticada,
+    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string,
+    @Body(new ZodValidationPipe(presupuestoSchema)) body: PresupuestoBody,
+  ) {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    try {
+      const r = await this.emitir.ejecutar({
+        cotizacionId: id,
+        adminId: req.autenticado.id,
+        condiciones: condiciones(body),
+        confirmarFlotaInsuficiente: body.confirmar_flota_insuficiente,
+      });
+      return { numero: r.numero, institucion: r.institucion, valida_hasta: r.validaHasta, revision: r.revision };
     } catch (e) {
       mapearError(e);
     }

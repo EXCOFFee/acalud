@@ -70,7 +70,35 @@ export interface DetalleCotizacion {
   items: LineaPresupuesto[];
 }
 
+/** Lo que el Administrador define al emitir (paso 6). */
+export interface CondicionesPresupuesto {
+  ciclo: CicloFacturacion;
+  jornadas: number;
+  precio: number;
+  /** YYYY-MM-DD. */
+  validaHasta: string;
+  notas: string | null;
+  items: { productoId: string; cantidad: number }[];
+}
+
+/** Disponibilidad de flota de un juego (A2): copias warehouse + intact. */
+export interface DisponibilidadJuego {
+  productoId: string;
+  titulo: string;
+  disponibles: number;
+}
+
 export interface PresupuestosRepository {
   listar(filtro: FiltroBandeja): Promise<{ filas: FilaBandeja[]; total: number }>;
   detalle(cotizacionId: string): Promise<DetalleCotizacion | null>;
+  /** Paso 9 / RNF-03: bloquea la fila (FOR UPDATE) y devuelve su estado; null si no existe. */
+  bloquear(cotizacionId: string): Promise<{ estado: EstadoCotizacion } | null>;
+  /** Fecha de hoy en Argentina (YYYY-MM-DD), para validar la vigencia (A6). */
+  hoy(): Promise<string>;
+  /** A2: copias en depósito e intactas de cada juego pedido, con su título. */
+  disponibilidad(productoIds: string[]): Promise<DisponibilidadJuego[]>;
+  /** Paso 11: sincroniza ítems y actualiza la cabecera a 'sent' con el PDF ya almacenado. */
+  guardarEmision(cotizacionId: string, condiciones: CondicionesPresupuesto, pdfPath: string): Promise<void>;
+  /** Paso 12: usuario del Encargado solicitante (para la alerta interna). */
+  usuarioEncargado(cotizacionId: string): Promise<string | null>;
 }

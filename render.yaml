@@ -56,6 +56,17 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      # Membrete fiscal del Presupuesto Formal B2B (CU-33 paso 10). Opcionales: el PDF muestra
+      # solo las que estén cargadas (decisión del usuario, 2026-12-03). Ej. ACALUD_CONDICION_IVA =
+      # "IVA Responsable Inscripto". Los PDF van al bucket PRIVADO 'presupuestos' de Storage.
+      - key: ACALUD_RAZON_SOCIAL
+        sync: false
+      - key: ACALUD_CUIT
+        sync: false
+      - key: ACALUD_DOMICILIO_FISCAL
+        sync: false
+      - key: ACALUD_CONDICION_IVA
+        sync: false
       # Mercado Pago (CU-12, ADR-006: selección fija, sin fallback). Access token de PRUEBA
       # (sandbox) desde "Tus integraciones" → credenciales de prueba; el webhook secret se
       # genera al configurar la URL de notificaciones en el mismo panel. Sin estas dos, el

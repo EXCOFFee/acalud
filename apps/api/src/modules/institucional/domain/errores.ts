@@ -322,3 +322,40 @@ export class CotizacionNoEncontrada extends ErrorDeDominio {
     super('La cotización no existe.');
   }
 }
+
+/** CU-33 A5 / RN-33.4: aprobada, rechazada o vencida → solo lectura. → 409. */
+export class CotizacionNoEditable extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly estado: string) {
+    const como: Record<string, string> = { approved: 'aprobada', rejected: 'rechazada', expired: 'vencida' };
+    super(`La cotización ya está ${como[estado] ?? estado} y no puede modificarse.`);
+  }
+}
+
+/** CU-33 A6: vigencia anterior a hoy. → 422. */
+export class VigenciaInvalida extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor() {
+    super('La fecha de validez debe ser igual o posterior a hoy.');
+  }
+}
+
+/**
+ * CU-33 A2: la cantidad cotizada supera las copias en depósito. Advertencia NO bloqueante: se
+ * emite igual si el Administrador confirma (Acalud puede abastecerse en CU-31). → 409.
+ */
+export class FlotaInsuficiente extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly faltantes: { titulo: string; faltan: number }[]) {
+    super(faltantes.map((f) => `Faltan ${f.faltan} ejemplares en depósito de ${f.titulo} para cubrir este presupuesto.`).join(' '));
+  }
+}
+
+/** CU-33 A7: falló el motor de PDF o el almacenamiento. Rollback completo. → 503. */
+export class PdfNoGenerado extends ErrorDeDominio {
+  readonly clase = 'INVARIANT' as const;
+  override readonly retryable = true;
+  constructor() {
+    super('No pudimos generar el PDF del presupuesto en este momento. Intentá nuevamente');
+  }
+}

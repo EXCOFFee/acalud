@@ -257,6 +257,29 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         ),
       };
     }
+    // CU-33 paso 12 (y A3): presupuesto formal emitido o actualizado. El enlace lleva al panel de
+    // la institución hasta que exista la pantalla de aprobación (CU-18).
+    case 'presupuesto_emitido': {
+      const numero = escaparHtml(String(payload['numero'] ?? ''));
+      const escuela = escaparHtml(String(payload['institucion'] ?? ''));
+      const vigencia = escaparHtml(String(payload['vigencia'] ?? ''));
+      const revision = payload['revision'] === true;
+      const importe = Number(payload['importe']);
+      const monto = Number.isFinite(importe)
+        ? escaparHtml(new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(importe))
+        : '';
+      const periodo = payload['ciclo'] === 'monthly' ? 'por mes' : 'por año';
+      return {
+        asunto: `${revision ? 'Presupuesto actualizado' : 'Tu presupuesto formal'} #${enLinea(String(payload['numero'] ?? ''))} de Acalud`,
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">Presupuesto Formal #${numero}${revision ? ' (actualizado)' : ''}</h1>
+           <p style="margin:0 0 12px;">${revision ? 'Actualizamos' : 'Preparamos'} el presupuesto de la ludoteca de <strong>${escuela}</strong>.</p>
+           <p style="margin:0 0 20px;">Importe acordado: <strong>${monto} ${periodo}</strong>. Vigente hasta el <strong>${vigencia}</strong>.</p>
+           <p style="margin:0 0 20px;">Ingresá para descargar el PDF, presentarlo ante la Dirección o la Cooperadora y aprobarlo.</p>
+           <p style="margin:0;">${boton(`${WEB}/institucion`, 'Ver el presupuesto')}</p>`,
+        ),
+      };
+    }
     default:
       return null;
   }

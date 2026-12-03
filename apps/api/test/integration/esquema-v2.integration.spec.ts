@@ -409,13 +409,20 @@ describe('0027 · cotizaciones, suscripciones y pagos B2B (CU-17, 18, 33, 34, 37
     ).id;
   }
 
-  it('CU-33 RN-33.1: no se emite (sent) una cotización sin precio ni vigencia', async () => {
+  it('CU-33 RN-33.1: no se emite (sent) una cotización sin precio, vigencia ni PDF (0038)', async () => {
     await enTransaccion(async () => {
       const { cotizacion } = await escenarioB2B();
       expect(await codigoDeError(`UPDATE b2b_quotes SET status = 'sent' WHERE id = $1`, [cotizacion])).toBe(CHECK);
       expect(
         await codigoDeError(
           `UPDATE b2b_quotes SET status = 'sent', custom_price = 50000, valid_until = CURRENT_DATE + 30 WHERE id = $1`,
+          [cotizacion],
+        ),
+      ).toBe(CHECK);
+      expect(
+        await codigoDeError(
+          `UPDATE b2b_quotes SET status = 'sent', custom_price = 50000, valid_until = CURRENT_DATE + 30,
+                  pdf_url = 'inst/cot/presupuesto-1.pdf' WHERE id = $1`,
           [cotizacion],
         ),
       ).toBeUndefined();
