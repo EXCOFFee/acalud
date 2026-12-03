@@ -109,6 +109,9 @@ const TABLAS_V2: string[] = [
   'physical_loans',
   'service_tickets',
   'retrieval_items',
+  'pi_form_templates',
+  'pi_form_fields',
+  'session_field_answers',
 ];
 
 const FK_VIOLADA = '23503';
@@ -612,6 +615,69 @@ describe('0028 · flota en comodato (CU-19, 20, 23, 24, 31, 34; RN-03, RN-04, RN
       const l = await ludoteca();
       await ejemplar(l.juego, l.sus, 'assigned_to_school');
       expect(await codigoDeError(`UPDATE subscriptions SET status = 'cancelled' WHERE id = $1`, [l.sus])).toBe(CHECK);
+    });
+  });
+});
+
+// ── 0029 ─────────────────────────────────────────────────────────────────────
+describe('0029 · cuestionario del PI (CU-25..29; RN-05, RN-25.1)', () => {
+  const CHECK = '23514';
+
+  async function escuelaConEncargado(): Promise<{ esc: string; encargado: string }> {
+    const cuit = `30-${Math.floor(10_000_000 + Math.random() * 89_999_999)}-9`;
+    const esc = primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO institutions (legal_name, tax_id, email) VALUES ('Escuela PI', $1, $2) RETURNING id`,
+        [cuit, `${cuit}@escuela.edu.ar`],
+      ),
+    ).id;
+    const encargado = primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO institutional_teachers (institution_id, invited_email, status, is_admin)
+         VALUES ($1, 'pi@escuela.edu.ar', 'active', true) RETURNING id`,
+        [esc],
+      ),
+    ).id;
+    return { esc, encargado };
+  }
+
+  const plantilla = (esc: string, encargado: string, version: number, activa: boolean): Promise<string | undefined> =>
+    codigoDeError(
+      `INSERT INTO pi_form_templates (institution_id, version_number, title, is_active, created_by_member_id)
+       VALUES ($1, $2, 'Seguimiento', $3, $4)`,
+      [esc, version, activa, encargado],
+    );
+
+  it('RN-05: una sola versión activa por escuela y sin números de versión repetidos', async () => {
+    await enTransaccion(async () => {
+      const { esc, encargado } = await escuelaConEncargado();
+      expect(await plantilla(esc, encargado, 1, true)).toBeUndefined();
+      expect(await plantilla(esc, encargado, 2, true)).toBe(UNIQUE_VIOLADO);
+      expect(await plantilla(esc, encargado, 1, false)).toBe(UNIQUE_VIOLADO);
+      expect(await plantilla(esc, encargado, 2, false)).toBeUndefined();
+    });
+  });
+
+  it('RN-25.1: tipos de campo válidos; las opciones múltiples exigen al menos 2 opciones', async () => {
+    await enTransaccion(async () => {
+      const { esc, encargado } = await escuelaConEncargado();
+      const tpl = primeraFila(
+        await db.query<{ id: string }>(
+          `INSERT INTO pi_form_templates (institution_id, version_number, title, created_by_member_id)
+           VALUES ($1, 1, 'Seguimiento', $2) RETURNING id`,
+          [esc, encargado],
+        ),
+      ).id;
+      const campo = (clave: string, tipo: string, opciones: string | null): Promise<string | undefined> =>
+        codigoDeError(
+          `INSERT INTO pi_form_fields (template_id, field_key, label, field_type, options_json)
+           VALUES ($1, $2, 'Pregunta', $3, $4::jsonb)`,
+          [tpl, clave, tipo, opciones],
+        );
+      expect(await campo('a', 'texto_largo', null)).toBe(CHECK);
+      expect(await campo('b', 'single_choice', '["Sí"]')).toBe(CHECK);
+      expect(await campo('c', 'single_choice', '["Sí","No"]')).toBeUndefined();
+      expect(await campo('c', 'boolean', null)).toBe(UNIQUE_VIOLADO);
     });
   });
 });
