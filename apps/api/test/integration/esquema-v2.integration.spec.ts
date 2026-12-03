@@ -189,3 +189,50 @@ describe('0023 · etiquetas pedagógicas y perfil docente múltiple (CU-05, CU-0
     });
   });
 });
+
+// ── 0024 ─────────────────────────────────────────────────────────────────────
+describe('0024 · columnas v2 de editoriales y juegos (CU-07, CU-08, CU-30)', () => {
+  const CHECK = '23514';
+
+  it('el slug de editorial es único y el margen interno queda entre 0 y 100', async () => {
+    await enTransaccion(async () => {
+      await db.query(`INSERT INTO editorial_partners (name, slug) VALUES ('Ed A', 'ed-a')`);
+      expect(await codigoDeError(`INSERT INTO editorial_partners (name, slug) VALUES ('Ed B', 'ed-a')`)).toBe(
+        UNIQUE_VIOLADO,
+      );
+      expect(
+        await codigoDeError(`INSERT INTO editorial_partners (name, wholesale_margin_pct) VALUES ('Ed C', 120)`),
+      ).toBe(CHECK);
+    });
+  });
+
+  it('editar una editorial actualiza updated_at', async () => {
+    await enTransaccion(async () => {
+      const id = primeraFila(
+        await db.query<{ id: string }>(
+          `INSERT INTO editorial_partners (name, updated_at) VALUES ('Ed D', now() - interval '1 day') RETURNING id`,
+        ),
+      ).id;
+      const r = await db.query<{ reciente: boolean }>(
+        `UPDATE editorial_partners SET description = 'x' WHERE id = $1
+         RETURNING updated_at > now() - interval '1 minute' AS reciente`,
+        [id],
+      );
+      expect(primeraFila(r).reciente).toBe(true);
+    });
+  });
+
+  it('rangos de edad y jugadores coherentes; SKU único', async () => {
+    await enTransaccion(async () => {
+      const a = await crearJuego();
+      const b = await crearJuego();
+      expect(await codigoDeError(`UPDATE products SET min_age = 10, max_age = 8 WHERE id = $1`, [a])).toBe(CHECK);
+      expect(await codigoDeError(`UPDATE products SET min_players = 4, max_players = 2 WHERE id = $1`, [a])).toBe(
+        CHECK,
+      );
+      expect(await codigoDeError(`UPDATE products SET min_age = 2 WHERE id = $1`, [a])).toBe(CHECK);
+      await db.query(`UPDATE products SET sku = 'MAT01' WHERE id = $1`, [a]);
+      expect(await codigoDeError(`UPDATE products SET sku = 'MAT01' WHERE id = $1`, [b])).toBe(UNIQUE_VIOLADO);
+    });
+  });
+});
