@@ -99,6 +99,8 @@ const TABLAS_V2: string[] = [
   'institution_levels',
   'ludoteca_packages',
   'ludoteca_package_items',
+  'supplier_purchases',
+  'supplier_purchase_items',
 ];
 
 const FK_VIOLADA = '23503';
@@ -292,6 +294,62 @@ describe('0025 · institución B2B y paquetes base (CU-16, CU-17, CU-30, RN-08)'
       expect(
         await codigoDeError(`UPDATE institutions SET management_type = 'privada' WHERE id = $1`, [esc]),
       ).toBeUndefined();
+    });
+  });
+});
+
+// ── 0026 ─────────────────────────────────────────────────────────────────────
+describe('0026 · compras mayoristas e inventario segregado (CU-31, RN-10)', () => {
+  const CHECK = '23514';
+
+  async function crearCompra(): Promise<string> {
+    const admin = primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO users (email, password_hash, full_name, role)
+         VALUES (gen_random_uuid() || '@acalud.test', 'h', 'Admin', 'admin') RETURNING id`,
+      ),
+    ).id;
+    const ed = primeraFila(
+      await db.query<{ id: string }>(`INSERT INTO editorial_partners (name) VALUES (gen_random_uuid()::text) RETURNING id`),
+    ).id;
+    return primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO supplier_purchases (editorial_partner_id, recorded_by_user_id, total_cost)
+         VALUES ($1, $2, 0) RETURNING id`,
+        [ed, admin],
+      ),
+    ).id;
+  }
+
+  it('RN-10: lo asignado a B2C + comodato debe sumar exactamente el total del lote', async () => {
+    await enTransaccion(async () => {
+      const compra = await crearCompra();
+      const juego = await crearJuego();
+      const linea = (total: number, b2c: number, comodato: number): Promise<string | undefined> =>
+        codigoDeError(
+          `INSERT INTO supplier_purchase_items
+             (supplier_purchase_id, product_id, qty_total, qty_allocated_retail, qty_allocated_comodato, unit_cost)
+           VALUES ($1, $2, $3, $4, $5, 1500)`,
+          [compra, juego, total, b2c, comodato],
+        );
+      expect(await linea(10, 6, 3)).toBe(CHECK);
+      expect(await linea(10, 6, 4)).toBeUndefined();
+    });
+  });
+
+  it('el costo de línea lo calcula la base (cantidad × costo unitario)', async () => {
+    await enTransaccion(async () => {
+      const compra = await crearCompra();
+      const r = await db.query<{ line_cost: string }>(
+        `INSERT INTO supplier_purchase_items
+           (supplier_purchase_id, product_id, qty_total, qty_allocated_retail, unit_cost)
+         VALUES ($1, $2, 4, 4, 1250.50) RETURNING line_cost`,
+        [compra, await crearJuego()],
+      );
+      expect(primeraFila(r).line_cost).toBe('5002.00');
+      expect(
+        await codigoDeError(`UPDATE supplier_purchase_items SET line_cost = 1 WHERE supplier_purchase_id = $1`, [compra]),
+      ).toBe('428C9');
     });
   });
 });
