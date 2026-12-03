@@ -356,6 +356,96 @@ export interface SolicitudCotizacionInput {
 
 export const PROBLEMA_COTIZACION_EN_CURSO = 'urn:acalud:problema:cotizacion-en-curso';
 
+/** CU-33 (v2) · Cotizaciones y Presupuestos B2B del Backoffice. */
+export type EstadoCotizacion = 'requested' | 'sent' | 'approved' | 'rejected' | 'expired';
+
+export interface CotizacionAdminFila {
+  id: string;
+  numero: number;
+  institucion: string;
+  estado: EstadoCotizacion;
+  solicitada_en: string;
+  ciclo: 'monthly' | 'annual';
+  juegos: number;
+  precio: number | null;
+  /** Fecha de calendario AAAA-MM-DD (sin zona horaria). */
+  valida_hasta: string | null;
+}
+
+export interface PaginaCotizacionesAdmin {
+  datos: CotizacionAdminFila[];
+  paginacion: { pagina: number; tamanio: number; total: number };
+}
+
+export interface FiltroCotizacionesAdmin {
+  estado?: EstadoCotizacion | undefined;
+  institucion?: string | undefined;
+  desde?: string | undefined;
+  hasta?: string | undefined;
+  pagina?: number | undefined;
+  tamanio?: number | undefined;
+}
+
+export interface CotizacionAdminDetalle {
+  id: string;
+  numero: number;
+  estado: EstadoCotizacion;
+  solicitada_en: string;
+  institucion: {
+    id: string;
+    razon_social: string;
+    cuit: string;
+    tipo_gestion: 'estatal' | 'privada' | null;
+    niveles: string[];
+    domicilio: string | null;
+    email: string;
+    entidad_facturacion: string | null;
+  };
+  encargado: { nombre: string | null; email: string | null };
+  paquete_base: {
+    id: string;
+    nombre: string;
+    precio_mensual_orientativo: number;
+    precio_anual_orientativo: number;
+    jornadas_incluidas: number;
+  } | null;
+  ciclo: 'monthly' | 'annual';
+  jornadas: number;
+  precio: number | null;
+  valida_hasta: string | null;
+  notas: string | null;
+  tiene_pdf: boolean;
+  items: {
+    producto_id: string;
+    titulo: string;
+    sku: string | null;
+    cantidad: number;
+    activo: boolean;
+    /** A2: copias en depósito e intactas. */
+    disponibles_deposito: number;
+    stock_minorista: number;
+  }[];
+}
+
+export interface PresupuestoInput {
+  ciclo: 'monthly' | 'annual';
+  jornadas: number;
+  precio: number;
+  valida_hasta: string;
+  notas: string | null;
+  items: { producto_id: string; cantidad: number }[];
+  confirmar_flota_insuficiente?: boolean;
+}
+
+export interface EnlacePresupuestoPdf {
+  url: string;
+  numero: number;
+  expira_en_segundos: number;
+}
+
+export const PROBLEMA_FLOTA_INSUFICIENTE = 'urn:acalud:problema:flota-insuficiente';
+export const PROBLEMA_COTIZACION_NO_EDITABLE = 'urn:acalud:problema:cotizacion-no-editable';
+
 /** POST /instituciones (CU-16 v2). */
 export interface RegistrarInstitucionInput {
   nombre_legal: string;
@@ -1400,6 +1490,45 @@ export const api = {
   listarPaquetesAdmin: () => pedir<{ paquetes: PaqueteBase[] }>('GET', '/admin/paquetes'),
   crearPaqueteAdmin: (d: PaqueteBaseInput) => pedir<{ paquete: PaqueteBase }>('POST', '/admin/paquetes', d),
   actualizarPaqueteAdmin: (id: string, d: PaqueteBaseInput) => pedir<{ paquete: PaqueteBase }>('PUT', `/admin/paquetes/${id}`, d),
+  // CU-33 (v2) · bandeja y editor de presupuestos B2B.
+  listarCotizacionesAdmin: (f: FiltroCotizacionesAdmin = {}) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') qs.set(k, String(v));
+    const cola = qs.toString() ? `?${qs.toString()}` : '';
+    return pedir<PaginaCotizacionesAdmin>('GET', `/admin/cotizaciones${cola}`);
+  },
+  verCotizacionAdmin: (id: string) => pedir<CotizacionAdminDetalle>('GET', `/admin/cotizaciones/${id}`),
+  emitirPresupuesto: (id: string, d: PresupuestoInput) =>
+    pedir<{ numero: number; institucion: string; valida_hasta: string; revision: boolean }>('POST', `/admin/cotizaciones/${id}/emision`, d),
+  rechazarCotizacionAdmin: (id: string, motivo: string) =>
+    pedir<{ numero: number }>('POST', `/admin/cotizaciones/${id}/rechazo`, { motivo }),
+  duplicarCotizacionAdmin: (id: string) =>
+    pedir<{ cotizacion_id: string; numero: number }>('POST', `/admin/cotizaciones/${id}/duplicado`),
+  pdfCotizacionAdmin: (id: string) => pedir<EnlacePresupuestoPdf>('GET', `/admin/cotizaciones/${id}/pdf`),
+  pdfCotizacionEncargado: (institucionId: string, id: string) =>
+    pedir<EnlacePresupuestoPdf>('GET', `/instituciones/${institucionId}/cotizaciones/${id}/pdf`),
+  /** Paso 6: el PDF borrador llega como archivo (no JSON), así que no pasa por `pedir`. */
+  previsualizarPresupuesto: async (id: string, d: PresupuestoInput): Promise<Blob> => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const token = tokenActual();
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const res = await fetch(`${BASE}/api/v1/admin/cotizaciones/${id}/previsualizacion`, {
+      method: 'POST',
+      credentials: 'include',
+      headers,
+      body: JSON.stringify(d),
+    });
+    if (!res.ok) {
+      let problema: ProblemDetails = {};
+      try {
+        problema = (await res.json()) as ProblemDetails;
+      } catch {
+        /* respuesta sin cuerpo */
+      }
+      throw new ApiError(res.status, problema);
+    }
+    return res.blob();
+  },
   // CU-19 A8 (admin): demo por producto — GET para precargar el form, PUT hace upsert.
   verDemoAdmin: (productoId: string) => pedir<DemoAdminDetalle>('GET', `/admin/products/${productoId}/demo`),
   asignarDemoAdmin: (productoId: string, d: DemoAdminInput) =>

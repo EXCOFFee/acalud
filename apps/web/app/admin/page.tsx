@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Alerta, EstadoCarga, IconoCarpeta, IconoDado, IconoLibro, IconoPaquete } from '@/components/ui';
+import { Alerta, EstadoCarga, IconoCarpeta, IconoDado, IconoDocumento, IconoLibro, IconoPaquete } from '@/components/ui';
 import { SiteNav } from '@/components/site-nav';
 import { api, ApiError } from '@/lib/api';
 
@@ -59,6 +59,10 @@ export default function AdminPage() {
             </Link>
             <Link className="boton boton--fantasma" href="/admin/paquetes">
               <IconoPaquete size={18} /> Paquetes base de ludoteca
+            </Link>
+            {/* CU-33 (v2) · Módulo C. */}
+            <Link className="boton boton--fantasma" href="/admin/cotizaciones">
+              <IconoDocumento size={18} /> Cotizaciones y Presupuestos B2B
             </Link>
           </div>
         ) : null}

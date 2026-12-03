@@ -1352,3 +1352,52 @@ a {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: 0 0.9rem;
 }
+
+/* CU-33 · pares etiqueta/valor de solo lectura (datos institucionales del presupuesto). */
+.datos-lista {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: 0.25rem 0.9rem;
+  margin: 0;
+}
+.datos-lista dt {
+  color: var(--tinta-suave);
+}
+.datos-lista dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 30rem) {
+  .datos-lista {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .datos-lista dd {
+    margin-bottom: 0.4rem;
+  }
+}
+
+/* CU-33 · línea editable de la composición: juego | cantidad | flota | quitar; apilada en celular. */
+.linea-presupuesto {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) 7rem minmax(0, 1.6fr) auto;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--borde);
+}
+.linea-presupuesto .campo {
+  margin-bottom: 0;
+}
+.linea-presupuesto__juego,
+.linea-presupuesto__flota {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+@media (max-width: 40rem) {
+  .linea-presupuesto {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+}
