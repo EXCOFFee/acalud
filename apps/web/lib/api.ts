@@ -328,6 +328,34 @@ export const PROBLEMA = {
   invitacionPendiente: 'urn:acalud:problema:invitacion-pendiente',
 } as const;
 
+/** CU-17 (v2) · Opciones para solicitar una cotización de ludoteca. */
+export interface OpcionesCotizacion {
+  paquetes: {
+    id: string;
+    nombre: string;
+    descripcion: string;
+    nivel: string;
+    precio_mensual_orientativo: number;
+    precio_anual_orientativo: number;
+    jornadas_incluidas: number;
+    items: { producto_id: string; titulo: string; cantidad: number }[];
+  }[];
+  /** Sin precios minoristas ni stock (RN-01). */
+  catalogo: { producto_id: string; titulo: string; editorial: string | null; niveles: string[]; imagen_url: string | null }[];
+  datos_administrativos: { razon_social: string; cuit: string; entidad_facturacion: string | null };
+  en_curso: { numero: number | null } | null;
+}
+
+export interface SolicitudCotizacionInput {
+  paquete_id: string | null;
+  ciclo: 'monthly' | 'annual';
+  jornadas: number;
+  items: { producto_id: string; cantidad: number }[];
+  confirmar_aunque_haya_en_curso?: boolean;
+}
+
+export const PROBLEMA_COTIZACION_EN_CURSO = 'urn:acalud:problema:cotizacion-en-curso';
+
 /** POST /instituciones (CU-16 v2). */
 export interface RegistrarInstitucionInput {
   nombre_legal: string;
@@ -1118,6 +1146,11 @@ export const api = {
   miInstitucion: () => pedir<MiInstitucion>('GET', '/instituciones/mine'),
   registrarInstitucion: (d: RegistrarInstitucionInput) =>
     pedir<{ institucion_id: string }>('POST', '/instituciones', d),
+  // CU-17 (v2) · Solicitar cotización B2B.
+  opcionesCotizacion: (institucionId: string) =>
+    pedir<OpcionesCotizacion>('GET', `/instituciones/${institucionId}/cotizaciones/opciones`),
+  solicitarCotizacion: (institucionId: string, d: SolicitudCotizacionInput) =>
+    pedir<{ cotizacion_id: string; numero: number }>('POST', `/instituciones/${institucionId}/cotizaciones`, d),
   // CU-21 (v2) · Plantel docente (lado del Encargado).
   verPlantel: (institucionId: string, filtro: { estado?: EstadoMiembro; q?: string } = {}) => {
     const qs = new URLSearchParams();

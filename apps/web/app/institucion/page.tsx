@@ -101,6 +101,11 @@ export default function InstitucionPage() {
               </Link>
             ) : null}
             {mia?.es_encargado ? (
+              <Link className="boton boton--fantasma" href="/institucion/cotizaciones/nueva" style={{ marginLeft: '0.6rem' }}>
+                <IconoPaquete size={18} /> Solicitar cotización
+              </Link>
+            ) : null}
+            {mia?.es_encargado ? (
               <Link className="boton boton--fantasma" href="/institucion/plantel" style={{ marginLeft: '0.6rem' }}>
                 <IconoUsuarios size={18} /> Plantel docente
               </Link>
