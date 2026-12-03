@@ -529,3 +529,16 @@ describe('CU-21 · el docente acepta o rechaza (A3)', () => {
     expect((await ctx.request.get('/api/v1/docentes/me/invitaciones')).status).toBe(401);
   });
 });
+
+describe('CU-21 · una invitación sin aceptar no da acceso', () => {
+  it('/instituciones/mine no muestra la escuela hasta que el docente acepta', async () => {
+    const { id, encargado } = await escuela();
+    const docente = await cuenta();
+    const miembroId = (await invitar(encargado.token, id, { email: docente.email })).body.miembro.miembro_id as string;
+    const antes = await ctx.request.get('/api/v1/instituciones/mine').set(bearer(docente.token));
+    expect(antes.body.institucion_id).toBeNull();
+    await responder(docente.token, miembroId, 'aceptacion');
+    const despues = await ctx.request.get('/api/v1/instituciones/mine').set(bearer(docente.token));
+    expect(despues.body.institucion_id).toBe(id);
+  });
+});

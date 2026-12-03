@@ -23,7 +23,7 @@ export class InstitucionRepositoryPg implements InstitucionRepository {
 
   async estaVinculado(usuarioId: string): Promise<boolean> {
     const r = await this.client.query(
-      `SELECT 1 FROM institution_members WHERE user_id = $1 AND status <> 'revoked' LIMIT 1`,
+      `SELECT 1 FROM institution_members WHERE user_id = $1 AND status = 'active' LIMIT 1`,
       [usuarioId],
     );
     return r.rowCount !== null && r.rowCount > 0;
@@ -31,9 +31,10 @@ export class InstitucionRepositoryPg implements InstitucionRepository {
 
   async buscarPropia(usuarioId: string): Promise<MembresiaPropia | null> {
     const r = await this.client.query<{ institution_id: string; is_admin: boolean }>(
+      // Solo membresías activas: una invitación sin aceptar (CU-21 A3) no da acceso.
       // RN-16.2: puede haber varias; la más reciente, hasta que exista el selector de contexto.
       `SELECT institution_id, (role = 'encargado') AS is_admin FROM institution_members
-        WHERE user_id = $1 AND status <> 'revoked'
+        WHERE user_id = $1 AND status = 'active'
         ORDER BY joined_at DESC NULLS LAST, invited_at DESC
         LIMIT 1`,
       [usuarioId],
