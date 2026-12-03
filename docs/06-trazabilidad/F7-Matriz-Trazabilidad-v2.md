@@ -207,7 +207,58 @@ Decisión: primero se **ocultan** y al final se **borran**, dejando una etiqueta
 
 ---
 
-## 6. Cómo se mantiene esta matriz
+## 6. Fase 2 — migraciones aditivas (0022 a 0032)
+
+**Decisión del 2026-12-03 (en lugar del "todas las migraciones primero" del plan):** se adoptó la estrategia *expandir ahora, renombrar con cada CU*.
+- **Expandir:** las migraciones de esta fase solo **agregan** tablas y columnas. El código v1 no las conoce y sigue funcionando sin cambios.
+- **Renombrar:** los renombres y retiros viajan con el CU que reescribe ese código.
+
+Rama: `v2/fase2-esquema`. Todavía no está en `main`, así que no se aplicó en producción.
+
+| Migración | Agrega | CU / reglas | Test |
+|---|---|---|---|
+| 0022 | `levels.allowed_in_b2b` y `display_order`, nivel "Superior / Adultos", `soft_skills` | RN-08, CU-05, 07, 30 | `esquema-v2` · 0022 |
+| 0023 | `product_levels`, `product_subjects`, `product_soft_skills`, `teacher_profile_levels`, `teacher_profile_subjects` (con copia del perfil v1) | CU-05, 07, 30 | 0023 |
+| 0024 | Editoriales: `slug`, `is_own_brand`, campos internos, `updated_at`. Juegos: `sku`, ficha pedagógica, edades, jugadores, duración | CU-07, 08, 30 | 0024 |
+| 0025 | `institutions.management_type` y `billing_entity_name`; `institution_levels`; `ludoteca_packages` y sus ítems; trigger RN-08 | CU-16, 17, 30 | 0025 |
+| 0026 | `supplier_purchases` y sus ítems (RN-10) | CU-31, 36 | 0026 |
+| 0027 | `b2b_quotes` y sus ítems; `subscriptions` (con `cancelled`, V3); `subscription_payments` (con `rejection_reason`, N2, y RN-37.2) | CU-17, 18, 33, 34, 37 | 0027 |
+| 0028 | `physical_copies` (V4), `physical_loans`, `service_tickets` (V5), `retrieval_items`; triggers RN-04 y RN-03/RN-11 | CU-19 a 24, 31, 34 | 0028 |
+| 0029 | `pi_form_templates`, `pi_form_fields`, `session_field_answers`; referencias v2 en `game_sessions` | CU-25 a 29 | 0029 |
+| 0030 | `reviews` (RN-06, RN-35.1), `review_reports` (V7) | CU-07, 15, 35 | 0030 |
+| 0031 | `order_status` agrega `preparing`; `orders.payment_method` y `transfer_receipt_url` | CU-12, 13, 32 | 0031 |
+| 0032 | `audit_log.module` | Todos (auditoría) | 0032 |
+
+**Invariantes que el spec `esquema-v2` vuelve a verificar con cada migración:**
+- toda tabla tiene RLS;
+- `acalud_app` tiene permisos sobre toda tabla;
+- toda clave foránea de las tablas v2 tiene índice.
+
+**Diferencias deliberadas con `acalud_schema_v2.sql`:**
+- Los ids son `uuid`, no `BIGINT`.
+- Hay índices en todas las claves foráneas.
+- `updated_at` se mantiene con trigger.
+- Los triggers devuelven `check_violation`, que la API traduce a 422.
+
+**Pendiente (no aditivo), cada uno en la unidad de su CU:**
+
+| Cambio | CU |
+|---|---|
+| `institutional_teachers` → `institution_members` (`is_admin` → `role`; `unlinked` → `revoked`); quitar `uq_single_admin_per_user` | CU-16 / CU-21 |
+| `levels` → `educational_levels` | CU-30 / CU-05 |
+| `users.role` `docente` → `global_role` `buyer` | CU-01 / CU-02 |
+| `user_tokens` → `auth_tokens` | CU-04 / CU-06 |
+| `teacher_profiles.email_notifications` → `notify_offers`; retirar `level_id`, `subject_id`, `school_name` | CU-05 |
+| `products.stock` → `retail_stock`, `price` → `retail_price`, `name` → `title`; umbral mayorista ≥ 2; NOT NULL de la ficha | CU-10 / CU-30 |
+| Retirar `external_url` y `external_website_url` | CU-08 |
+| `game_sessions`: referencias NOT NULL; límites de v2 (1–200 alumnos, 1–480 minutos) | CU-26 |
+| Valor `under_review` de `order_status` | CU-12 |
+| `audit_log` → `audit_logs` | Al adaptar el código de auditoría |
+| Tablas de Fase 2 (encuestas, propuestas, demos, recursos, categorías, licencias) | Al final, con la etiqueta `v1-final` |
+
+---
+
+## 7. Cómo se mantiene esta matriz
 
 1. Al cerrar cada unidad con el gate en verde, se cambia `Pendiente` por `Hecho · <ruta del test de integración>` en la fila del CU.
 2. Si un CU v2 cambia (el equipo edita el `.docx`), se actualiza su fila y se anota la fecha en el encabezado.
