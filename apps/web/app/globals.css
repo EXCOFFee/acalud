@@ -1575,3 +1575,51 @@ a {
   gap: 0 1rem;
   align-items: end;
 }
+
+/* CU-25 · editor del cuestionario del PI. */
+.lista-campos-pi {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+  display: grid;
+  gap: 0.8rem;
+}
+.campo-pi {
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  padding: 0.8rem 1rem;
+  margin: 0;
+  min-width: 0;
+}
+.campo-pi > legend {
+  font-weight: 700;
+  padding: 0 0.3rem;
+}
+/* El error no depende solo del color: además del borde, la lista de mensajes. */
+.campo-pi--error {
+  border: 2px solid var(--error);
+}
+.campo-pi:focus-visible {
+  outline: none;
+  box-shadow: var(--anillo);
+}
+.fila-campo-pi {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0 1rem;
+}
+.acciones-campo-pi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+/* Vista previa docente: ancho de celular (RNF-01). */
+.vista-previa-pi {
+  max-width: 24rem;
+  margin: 0.8rem 0;
+  padding: 1rem;
+  border: 1px dashed var(--borde);
+  border-radius: 16px;
+  background: var(--superficie-2);
+}

@@ -47,6 +47,8 @@ export interface ProblemDetails {
   detail?: string;
   status?: number;
   trace_id?: string;
+  /** Errores por campo de un formulario (CU-25 A4/A5); `campo` null = error general. */
+  errores?: { campo: number | null; mensaje: string }[];
 }
 
 export class ApiError extends Error {
@@ -752,6 +754,34 @@ export interface PrestamoAbierto {
 
 /** CU-24 (v2) · estado de conservación al reingreso. */
 export type CondicionDevolucion = 'intact' | 'incomplete' | 'damaged';
+
+/** CU-25 (v2) · Cuestionario del Proyecto Institucional. */
+export type TipoCampoPi = 'scale_1_5' | 'single_choice' | 'multi_choice' | 'boolean' | 'short_text';
+export interface CampoPi {
+  clave: string;
+  etiqueta: string;
+  tipo: TipoCampoPi;
+  opciones: string[] | null;
+  obligatorio: boolean;
+}
+export interface VersionPi {
+  id: string;
+  version: number;
+  titulo: string;
+  activa: boolean;
+  creada_en: string;
+  autor: string | null;
+  sesiones: number;
+  cantidad_campos: number;
+}
+export interface CuestionarioPi {
+  activa: (VersionPi & { campos: CampoPi[] }) | null;
+  versiones: VersionPi[];
+  sugeridas: { nivel: 'Inicial' | 'Primaria' | 'Secundaria'; titulo: string; campos: CampoPi[] }[];
+}
+export const PROBLEMA_CAMPO_PI_PROHIBIDO = 'urn:acalud:problema:campo-pi-prohibido';
+export const PROBLEMA_PLANTILLA_PI_INVALIDA = 'urn:acalud:problema:plantilla-pi-invalida';
+export const PROBLEMA_VERSION_PI_DESACTUALIZADA = 'urn:acalud:problema:version-pi-desactualizada';
 
 export const PROBLEMA_PRESTAMO_YA_DEVUELTO = 'urn:acalud:problema:prestamo-ya-devuelto';
 export const PROBLEMA_EJEMPLAR_INCOMPLETO = 'urn:acalud:problema:ejemplar-incompleto';
@@ -1805,6 +1835,14 @@ export const api = {
   formularioPrestamo: (institucionId: string) => pedir<FormularioPrestamo>('GET', `/instituciones/${institucionId}/ludoteca/prestamos/formulario`),
   prestamos: (institucionId: string, estado: 'abiertos' | 'cerrados' = 'abiertos') =>
     pedir<{ prestamos: PrestamoAbierto[] }>('GET', `/instituciones/${institucionId}/ludoteca/prestamos?estado=${estado}`),
+  // CU-25 (v2) · cuestionario del PI.
+  cuestionarioPi: (institucionId: string) => pedir<CuestionarioPi>('GET', `/instituciones/${institucionId}/cuestionario-pi`),
+  versionPi: (institucionId: string, plantillaId: string) =>
+    pedir<VersionPi & { campos: CampoPi[] }>('GET', `/instituciones/${institucionId}/cuestionario-pi/versiones/${plantillaId}`),
+  publicarVersionPi: (
+    institucionId: string,
+    d: { version_base: number | null; titulo: string; campos: CampoPi[]; declaracion_privacidad: boolean; solo_nucleo: boolean },
+  ) => pedir<{ plantilla_id: string; version: number }>('POST', `/instituciones/${institucionId}/cuestionario-pi/versiones`, d),
   // CU-24 (v2) · devolución física.
   registrarDevolucion: (institucionId: string, prestamoId: string, d: { condicion: CondicionDevolucion; notas: string | null; recordar_sesion: boolean }) =>
     pedir<{ titulo: string; codigo: string; ejemplar_id: string; condicion: CondicionDevolucion; notas: string | null }>(

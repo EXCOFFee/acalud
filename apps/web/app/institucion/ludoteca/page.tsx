@@ -111,9 +111,13 @@ export default function LudotecaPage() {
         <h1 style={{ fontSize: 'clamp(1.6rem, 5vw, 2.3rem)', margin: '0.3rem 0 1rem' }}>Catálogo de Ludoteca</h1>
 
         {vista?.rol === 'encargado' && escuela ? (
-          <p>
+          <p style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
             <Link className="boton boton--fantasma" href={`/institucion/ludoteca/prestamos?institucion=${escuela}`}>
               Préstamos de Ludoteca
+            </Link>
+            {/* CU-25 paso 1 */}
+            <Link className="boton boton--fantasma" href={`/institucion/ludoteca/cuestionario?institucion=${escuela}`}>
+              Configuración del PI — Cuestionario de Sesiones
             </Link>
           </p>
         ) : null}
