@@ -1748,3 +1748,126 @@ a {
 .respuestas-pi dd {
   margin: 0.15rem 0 0;
 }
+
+/* CU-28 · Colores de serie para gráficos de 2 series (validados con la skill dataviz:
+   croma, banda de luminosidad, separación para daltonismo ≥ 8 ΔE y contraste ≥ 3:1). */
+:root {
+  --serie-1: #008a6e;
+  --serie-2: #c9801d;
+}
+:root[data-theme='dark'] {
+  --serie-1: #26a184;
+  --serie-2: #c88a22;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --serie-1: #26a184;
+    --serie-2: #c88a22;
+  }
+}
+
+/* CU-28 · Dashboard y Reportes del PI. */
+.filtros-dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0 1rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+.filtros-dashboard > .alerta,
+.filtros-dashboard__atajos,
+.filtros-dashboard__acciones {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.filtros-dashboard__atajos {
+  margin: -0.3rem 0 0.8rem;
+}
+.kpis-dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.8rem;
+}
+.kpis-dashboard .dato {
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--r);
+  padding: 0.8rem 1rem;
+}
+.kpis-dashboard .dato__v {
+  font-size: 1.4rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.seccion-dashboard {
+  margin-top: 1.6rem;
+}
+.seccion-dashboard > h2 {
+  font-size: 1.2rem;
+}
+.grilla-dashboard,
+.indicadores-pi {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+.grafico {
+  margin: 0;
+  min-width: 0;
+}
+.grafico__titulo {
+  font-weight: 700;
+  margin-bottom: 0.6rem;
+}
+.grafico__leyenda {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.4rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-size: 0.85rem;
+}
+.grafico__muestra {
+  display: inline-block;
+  inline-size: 0.8rem;
+  block-size: 0.8rem;
+  border-radius: 3px;
+  vertical-align: -1px;
+}
+.grafico__svg {
+  inline-size: 100%;
+  block-size: auto;
+  overflow: visible;
+}
+.grafico__grilla {
+  stroke: var(--borde);
+  stroke-width: 1;
+}
+.grafico__eje {
+  font-size: 10px;
+  fill: var(--tinta-suave);
+  font-variant-numeric: tabular-nums;
+}
+.grafico__etiqueta {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--tinta);
+}
+.grafico__tabla summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  margin-top: 0.4rem;
+}
+.observaciones-pi {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.4rem;
+}
+.orden-tabla {
+  max-inline-size: 22rem;
+}

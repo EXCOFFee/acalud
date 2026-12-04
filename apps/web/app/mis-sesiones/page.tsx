@@ -110,6 +110,7 @@ export default function MisSesionesPage() {
     if (escuela) void cargar(escuela, {}, 1);
   }
 
+  const cargarDetalle = useCallback((id: string) => api.detalleMiSesion(escuela ?? '', id), [escuela]);
   const hayFiltros = Object.values(aplicados).some((v) => v !== undefined && v !== '');
   const nueva = escuela ? `/institucion/ludoteca/sesiones/nueva?institucion=${escuela}` : '/institucion/ludoteca/sesiones/nueva';
 
@@ -275,7 +276,7 @@ export default function MisSesionesPage() {
           <EstadoCarga>Cargando…</EstadoCarga>
         ) : null}
 
-        {escuela ? <DetalleSesion escuela={escuela} sesionId={detalle} onCerrar={() => setDetalle(null)} alExpirar={alExpirar} /> : null}
+        {escuela ? <DetalleSesion sesionId={detalle} cargar={cargarDetalle} onCerrar={() => setDetalle(null)} alExpirar={alExpirar} /> : null}
       </main>
     </>
   );

@@ -962,6 +962,52 @@ export interface MiJuegoAsignado {
   ultima_sesion_en: string | null;
 }
 
+/** CU-28 (v2) · Dashboard y Reportes del PI. */
+export interface FiltroDashboardPi {
+  suscripcion_id?: string | undefined;
+  desde?: string | undefined;
+  hasta?: string | undefined;
+  nivel_id?: string | undefined;
+  producto_id?: string | undefined;
+  docente_miembro_id?: string | undefined;
+  plantilla_id?: string | undefined;
+  orden?: 'fecha' | 'satisfaccion' | 'alumnos' | 'duracion' | undefined;
+  dir?: 'asc' | 'desc' | undefined;
+  pagina?: number | undefined;
+  limite?: number | undefined;
+}
+export interface DashboardPi {
+  filtro: { suscripcion_id: string; desde: string; hasta: string; nivel_id: string | null; producto_id: string | null; docente_miembro_id: string | null; plantilla_id: string | null } | null;
+  periodo_finalizado: boolean;
+  opciones: {
+    suscripciones: { id: string; estado: EstadoSuscripcion; creada: string }[];
+    niveles: { id: string; nombre: string }[];
+    juegos: { id: string; titulo: string }[];
+    docentes: { id: string; nombre: string }[];
+    plantillas: { id: string; version: number; titulo: string }[];
+  };
+  kpis: { sesiones: number; alumnos: number; horas: number; satisfaccion_promedio: number | null; docentes: number; prestamos: number; ejemplares: number; rotacion: number | null };
+  graficos: {
+    evolucion: { mes: string; sesiones: number; prestamos: number }[];
+    juegos: { id: string; titulo: string; sesiones: number; satisfaccion_promedio: number }[];
+    habilidades: { nombre: string; sesiones: number }[];
+    flota: { condicion: { intact: number; incomplete: number; damaged: number; retired: number }; prestamos_abiertos: number; prestamos_devueltos: number };
+  };
+  indicadores: {
+    clave: string;
+    etiqueta: string;
+    tipo: TipoCampoPi;
+    versiones: number[];
+    n: number;
+    promedio: number | null;
+    distribucion: { valor: string; cantidad: number }[];
+    textos: { fecha: string; texto: string }[];
+  }[];
+  sesiones: { id: string; fecha: string; docente: string | null; titulo: string; curso: string; alumnos: number; duracion: number; satisfaccion: number }[];
+  total_paginas: number;
+}
+export const PROBLEMA_DASHBOARD_SOLO_ENCARGADO = 'urn:acalud:problema:dashboard-solo-encargado';
+
 /** CU-27 (v2) · Ver Mis Sesiones. */
 export interface FiltroMisSesiones {
   desde?: string | undefined;
@@ -1659,6 +1705,14 @@ export const api = {
     const cola = qs.toString() ? `?${qs.toString()}` : '';
     return pedir<MisSesiones>('GET', `/instituciones/${institucionId}/ludoteca/sesiones${cola}`);
   },
+  // CU-28 (v2): panel unificado del PI y respuestas de cualquier sesión de la escuela.
+  dashboardPi: (institucionId: string, filtro: FiltroDashboardPi = {}) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(filtro)) if (v !== undefined && v !== '') qs.set(k, String(v));
+    const cola = qs.toString() ? `?${qs.toString()}` : '';
+    return pedir<DashboardPi>('GET', `/instituciones/${institucionId}/ludoteca/dashboard${cola}`);
+  },
+  sesionDashboard: (institucionId: string, sesionId: string) => pedir<DetalleMiSesion>('GET', `/instituciones/${institucionId}/ludoteca/dashboard/sesiones/${sesionId}`),
   detalleMiSesion: (institucionId: string, sesionId: string) => pedir<DetalleMiSesion>('GET', `/instituciones/${institucionId}/ludoteca/sesiones/${sesionId}`),
   // CU-31: reporte agregado por juego o por docente.
   verReporte: (institucionId: string, filtro: FiltroReporte) =>

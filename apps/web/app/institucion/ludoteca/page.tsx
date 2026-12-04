@@ -130,6 +130,10 @@ export default function LudotecaPage() {
             <Link className="boton boton--fantasma" href={`/institucion/ludoteca/cuestionario?institucion=${escuela}`}>
               Configuración del PI — Cuestionario de Sesiones
             </Link>
+            {/* CU-28 paso 1 */}
+            <Link className="boton boton--fantasma" href={`/institucion/dashboard?institucion=${escuela}`}>
+              Dashboard y Reportes del PI
+            </Link>
           </p>
         ) : null}
 

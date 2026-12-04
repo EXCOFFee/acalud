@@ -1,516 +1,395 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  Alerta,
-  Boton,
-  Campo,
-  EstadoCarga,
-  EstadoError,
-  EstadoVacio,
-  IconoGraficoLinea,
-  PipsDado,
-  Selector,
-  useToast,
-} from '@/components/ui';
+import { Alerta, Boton, Campo, Dato, EstadoCarga, EstadoError, EstadoVacio, IconoGraficoLinea, Paginacion, Selector, Tabla, type ColumnaTabla } from '@/components/ui';
 import { SiteNav } from '@/components/site-nav';
-import { BarraHorizontal, GraficoEvolucion, NubeDePalabras } from '@/components/graficos';
-import { ModalExportar } from '@/components/modal-exportar';
-import {
-  api,
-  ApiError,
-  type DashboardPedagogico,
-  type DocenteInstitucion,
-  type FiltroDashboard,
-  type ItemInventarioInstitucional,
-  type KPIDashboard,
-} from '@/lib/api';
+import { BarraHorizontal } from '@/components/graficos';
+import { api, ApiError, type DashboardPi, type FiltroDashboardPi, PROBLEMA_DASHBOARD_SOLO_ENCARGADO } from '@/lib/api';
+import { cicloLectivo, cuatrimestre, ultimosDias } from '@/lib/periodo-escolar';
+import { DetalleSesion, fechaDia, Puntaje } from '../../mis-sesiones/detalle';
+import { Evolucion } from './evolucion';
+import { IndicadoresPi } from './indicadores';
 
-const NOMBRE_DIA: Record<number, string> = {
-  1: 'Lun',
-  2: 'Mar',
-  3: 'Mié',
-  4: 'Jue',
-  5: 'Vie',
-  6: 'Sáb',
-  7: 'Dom',
+const LIMITE = 20;
+const ESTADO_SUS: Record<string, string> = {
+  active: 'activa',
+  past_due: 'en mora',
+  cancellation_requested: 'en baja',
+  retrieving: 'en retiro',
+  closed: 'cerrada',
+  cancelled: 'cancelada',
+  pending_payment: 'pendiente de pago',
 };
+const CONDICION = [
+  { clave: 'intact', etiqueta: 'Íntegros' },
+  { clave: 'incomplete', etiqueta: 'Incompletos' },
+  { clave: 'damaged', etiqueta: 'Dañados' },
+  { clave: 'retired', etiqueta: 'De baja' },
+] as const;
+const num = (n: number) => n.toLocaleString('es-AR');
 
-function Variacion({ kpi }: { kpi: KPIDashboard }) {
-  if (kpi.variacion_porcentual === null) {
-    return <span style={{ fontSize: '0.8rem', color: 'var(--tinta-suave)' }}>Sin datos del período anterior</span>;
-  }
-  const positiva = kpi.variacion_porcentual >= 0;
-  return (
-    <span style={{ fontSize: '0.8rem', color: positiva ? 'var(--ok)' : 'var(--error)', fontWeight: 600 }}>
-      <span aria-hidden="true">{positiva ? '▲' : '▼'}</span> {Math.abs(kpi.variacion_porcentual)}% vs período anterior
-    </span>
-  );
-}
-
-export default function DashboardPedagogicoPage() {
+/** CU-28 (v2) · Dashboard y Reportes del PI: panel unificado del Encargado (solo lectura). */
+export default function DashboardPiPage() {
   const router = useRouter();
-  const { notificar } = useToast();
-  const [institucionId, setInstitucionId] = useState<string | null>(null);
-  const [filtro, setFiltro] = useState<FiltroDashboard>({});
-  const [dashboard, setDashboard] = useState<DashboardPedagogico | null>(null);
-  const [estado, setEstado] = useState<'cargando' | 'ok' | 'sin-permiso' | 'error'>('cargando');
-  const [productos, setProductos] = useState<ItemInventarioInstitucional[]>([]);
-  const [docentes, setDocentes] = useState<DocenteInstitucion[]>([]);
-  // CU-33 A9: modal de exportación (mismo componente compartido de CU-32).
-  const [modalExportar, setModalExportar] = useState(false);
-  const [exportando, setExportando] = useState(false);
-  const [errorExport, setErrorExport] = useState<string | null>(null);
+  const [escuela, setEscuela] = useState<string | null>(null);
+  const [datos, setDatos] = useState<DashboardPi | null>(null);
+  const [estado, setEstado] = useState<'cargando' | 'ok' | 'error' | 'bloqueado'>('cargando');
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [borrador, setBorrador] = useState<FiltroDashboardPi>({});
+  const [aplicados, setAplicados] = useState<FiltroDashboardPi>({});
+  const [tabla, setTabla] = useState<{ orden: NonNullable<FiltroDashboardPi['orden']>; dir: 'asc' | 'desc'; pagina: number }>({ orden: 'fecha', dir: 'desc', pagina: 1 });
+  const [errorFiltro, setErrorFiltro] = useState<string | null>(null);
+  const [detalle, setDetalle] = useState<string | null>(null);
+
+  const alExpirar = useCallback(
+    (err: unknown): boolean => {
+      if (err instanceof ApiError && err.status === 401) {
+        router.replace('/login?volver=/institucion/dashboard'); // A6: a CU-02
+        return true;
+      }
+      return false;
+    },
+    [router],
+  );
+
+  const cargar = useCallback(
+    async (inst: string, f: FiltroDashboardPi, t: typeof tabla): Promise<void> => {
+      setEstado('cargando');
+      try {
+        const d = await api.dashboardPi(inst, { ...f, ...t, limite: LIMITE });
+        setDatos(d);
+        // Paso 3: la barra muestra los filtros que el servidor aplicó (suscripción y rango por defecto).
+        if (d.filtro) setBorrador((b) => ({ ...b, suscripcion_id: d.filtro!.suscripcion_id, desde: d.filtro!.desde, hasta: d.filtro!.hasta }));
+        setEstado('ok');
+      } catch (err) {
+        if (alExpirar(err)) return;
+        if (err instanceof ApiError && (err.problema.type === PROBLEMA_DASHBOARD_SOLO_ENCARGADO || err.status === 403 || err.status === 404)) {
+          setAviso(err.problema.detail ?? 'El Dashboard Institucional está reservado al Encargado de Ludoteca / Equipo Directivo.'); // A1
+          setEstado('bloqueado');
+        } else if (err instanceof ApiError && err.status === 422) {
+          setErrorFiltro(err.problema.detail ?? 'Revisá los filtros.');
+          setEstado('ok');
+        } else setEstado('error'); // A6
+      }
+    },
+    [alExpirar],
+  );
 
   useEffect(() => {
+    const pedida = new URLSearchParams(window.location.search).get('institucion');
     api
-      .miInstitucion()
+      .misMembresias()
       .then((r) => {
-        if (r.institucion_id === null) {
-          router.replace('/institucion');
+        const propia = r.escuelas.find((e) => e.id === pedida && e.rol === 'encargado') ?? r.escuelas.find((e) => e.rol === 'encargado');
+        if (!propia) {
+          setAviso('El Dashboard Institucional está reservado al Encargado de Ludoteca / Equipo Directivo. Podés consultar tu historial personal en Mis Sesiones.'); // A1
+          setEstado('bloqueado');
           return;
         }
-        setInstitucionId(r.institucion_id);
-        api.verInventario(r.institucion_id).then((inv) => setProductos(inv.items)).catch(() => undefined);
-        api
-          .listarDocentesInstitucion(r.institucion_id)
-          .then((d) => setDocentes(d.docentes))
-          .catch(() => undefined);
+        setEscuela(propia.id);
+        void cargar(propia.id, {}, { orden: 'fecha', dir: 'desc', pagina: 1 });
       })
       .catch((err: unknown) => {
-        if (err instanceof ApiError && err.status === 401) router.replace('/login?volver=/institucion/dashboard');
-        else setEstado('error');
+        if (!alExpirar(err)) setEstado('error');
       });
-  }, [router]);
+  }, [cargar, alExpirar]);
 
-  useEffect(() => {
-    if (!institucionId) return;
-    let vivo = true;
-    setEstado('cargando');
-    api
-      .verDashboard(institucionId, filtro)
-      .then((r) => {
-        if (!vivo) return;
-        setDashboard(r);
-        setEstado('ok');
-      })
-      .catch((err: unknown) => {
-        if (!vivo) return;
-        if (err instanceof ApiError && err.status === 401) router.replace('/login?volver=/institucion/dashboard');
-        else if (err instanceof ApiError && err.status === 404) setEstado('sin-permiso');
-        else setEstado('error');
-      });
-    return () => {
-      vivo = false;
-    };
-  }, [institucionId, filtro, router]);
-
-  async function exportar(formato: 'excel' | 'pdf'): Promise<void> {
-    if (!institucionId) return;
-    setErrorExport(null);
-    setExportando(true);
-    try {
-      await api.exportarDashboard(institucionId, filtro, formato);
-      notificar('¡Dashboard exportado exitosamente!', 'ok');
-      setModalExportar(false);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 413) {
-        setErrorExport(err.problema.detail ?? 'El archivo generado es demasiado grande. Acotá los filtros.');
-      } else {
-        setErrorExport('No pudimos exportar el dashboard. Intentá nuevamente más tarde.');
-      }
-    } finally {
-      setExportando(false);
+  function aplicar(e?: FormEvent<HTMLFormElement>, f: FiltroDashboardPi = borrador): void {
+    e?.preventDefault();
+    if (!escuela) return;
+    // A3: rango inválido, sin consultar.
+    if (f.desde && f.hasta && f.desde > f.hasta) {
+      setErrorFiltro('La fecha inicial no puede ser posterior a la fecha final');
+      requestAnimationFrame(() => document.getElementById('dash-desde')?.focus());
+      return;
     }
+    setErrorFiltro(null);
+    const t = { ...tabla, pagina: 1 };
+    setAplicados(f);
+    setTabla(t);
+    void cargar(escuela, f, t);
   }
 
-  // CU-33 A6: clic en una barra de juego/docente aplica (o saca, si ya estaba) ese filtro.
-  function alternarFiltroProducto(productoId: string): void {
-    setFiltro((f) => ({ ...f, producto_id: f.producto_id === productoId ? undefined : productoId }));
-  }
-  function alternarFiltroDocente(docenteId: string): void {
-    setFiltro((f) => ({ ...f, docente_id: f.docente_id === docenteId ? undefined : docenteId }));
+  function restablecer(): void {
+    const f = { suscripcion_id: aplicados.suscripcion_id };
+    setBorrador(f);
+    aplicar(undefined, f);
   }
 
-  const sinDatos = dashboard ? Object.values(dashboard.kpis).every((k) => k.valor === 0) : false;
-  const maxJuegos = dashboard ? Math.max(1, ...dashboard.top_juegos.map((j) => j.total_sesiones)) : 1;
-  const maxDocentes = dashboard ? Math.max(1, ...dashboard.top_docentes.map((d) => d.total_sesiones)) : 1;
-  const maxSemanal = dashboard ? Math.max(1, ...dashboard.serie_semanal.map((s) => s.sesiones)) : 1;
-  const maxDiaSemana = dashboard ? Math.max(1, ...dashboard.distribucion_dia_semana.map((d) => d.sesiones)) : 1;
-  const maxSatisfaccion = dashboard ? Math.max(1, ...dashboard.distribucion_satisfaccion.map((d) => d.cantidad)) : 1;
+  function atajo(r: { desde: string; hasta: string }): void {
+    setBorrador((b) => ({ ...b, ...r }));
+  }
+
+  function cambiarTabla(t: Partial<typeof tabla>): void {
+    if (!escuela) return;
+    const nueva = { ...tabla, ...t };
+    setTabla(nueva);
+    void cargar(escuela, aplicados, nueva);
+  }
+
+  const cargarDetalle = useCallback((id: string) => api.sesionDashboard(escuela ?? '', id), [escuela]);
+  const k = datos?.kpis;
+  const hayFiltros = Object.entries(aplicados).some(([c, v]) => c !== 'suscripcion_id' && c !== 'desde' && c !== 'hasta' && v);
+  const vacio = k !== undefined && k.sesiones === 0 && k.prestamos === 0;
+
+  const columnas: ColumnaTabla<DashboardPi['sesiones'][number]>[] = [
+    { clave: 'fecha', encabezado: 'Fecha', render: (s) => fechaDia(s.fecha) },
+    { clave: 'docente', encabezado: 'Docente', render: (s) => s.docente ?? '—' },
+    { clave: 'juego', encabezado: 'Juego', render: (s) => s.titulo },
+    { clave: 'curso', encabezado: 'Curso', render: (s) => s.curso },
+    { clave: 'alumnos', encabezado: 'Alumnos', render: (s) => s.alumnos, alinear: 'derecha' },
+    { clave: 'duracion', encabezado: 'Minutos', render: (s) => s.duracion, alinear: 'derecha' },
+    { clave: 'satisfaccion', encabezado: 'Satisfacción', render: (s) => <Puntaje n={s.satisfaccion} /> },
+    {
+      clave: 'accion',
+      encabezado: 'Respuestas',
+      render: (s) => (
+        <Boton variante="fantasma" onClick={() => setDetalle(s.id)} aria-label={`Ver respuestas de la sesión del ${fechaDia(s.fecha)} de ${s.docente ?? 'docente'}`}>
+          Ver
+        </Boton>
+      ),
+    },
+  ];
 
   return (
     <>
       <SiteNav />
-      <main className="contenedor" style={{ paddingTop: '2.2rem' }}>
-        <p className="eyebrow">Institución</p>
-        <h1 style={{ fontSize: 'clamp(1.8rem, 5vw, 2.6rem)', margin: '0.3rem 0 1.2rem' }}>Dashboard pedagógico</h1>
+      <main className="contenedor" style={{ paddingTop: '1.6rem', maxWidth: '1100px' }}>
+        <p className="eyebrow">Módulo Ludotecas</p>
+        <h1 style={{ fontSize: 'clamp(1.6rem, 5vw, 2.3rem)', margin: '0.3rem 0 1rem', textWrap: 'balance' }}>Dashboard y Reportes del PI</h1>
 
-        {estado === 'sin-permiso' ? (
+        {estado === 'bloqueado' ? (
           <Alerta tipo="aviso">
-            No tenés permisos para ver el dashboard pedagógico. Contactá a tu encargado institucional.
+            {aviso} <Link href="/mis-sesiones">Ir a Mis Sesiones</Link>
           </Alerta>
         ) : null}
-
         {estado === 'error' ? (
-          <EstadoError titulo="No pudimos cargar el dashboard pedagógico">
-            <Boton variante="primario" onClick={() => setFiltro((f) => ({ ...f }))}>
-              Reintentar
-            </Boton>
-          </EstadoError>
-        ) : null}
-
-        {estado !== 'sin-permiso' && estado !== 'error' ? (
-          <>
-            <div className="filtros">
-              <Campo
-                id="desde"
-                etiqueta="Desde"
-                type="date"
-                value={filtro.desde ?? ''}
-                onChange={(e) => setFiltro((f) => ({ ...f, desde: e.target.value || undefined }))}
-              />
-              <Campo
-                id="hasta"
-                etiqueta="Hasta"
-                type="date"
-                value={filtro.hasta ?? ''}
-                onChange={(e) => setFiltro((f) => ({ ...f, hasta: e.target.value || undefined }))}
-              />
-              <Selector
-                id="filtro-producto-dashboard"
-                etiqueta="Juego"
-                value={filtro.producto_id ?? ''}
-                onChange={(e) => setFiltro((f) => ({ ...f, producto_id: e.target.value || undefined }))}
-              >
-                <option value="">Todos los juegos</option>
-                {productos.map((p) => (
-                  <option key={p.producto_id} value={p.producto_id}>
-                    {p.nombre_producto}
-                  </option>
-                ))}
-              </Selector>
-              <Selector
-                id="filtro-docente-dashboard"
-                etiqueta="Docente"
-                value={filtro.docente_id ?? ''}
-                onChange={(e) => setFiltro((f) => ({ ...f, docente_id: e.target.value || undefined }))}
-              >
-                <option value="">Todos los docentes</option>
-                {docentes.map((d) => (
-                  <option key={d.docente_id} value={d.docente_id}>
-                    {d.nombre}
-                  </option>
-                ))}
-              </Selector>
-              {!filtro.desde && !filtro.hasta ? (
-                <span style={{ alignSelf: 'center', fontSize: '0.85rem', color: 'var(--tinta-suave)' }}>
-                  Mostrando los últimos 30 días
-                </span>
-              ) : null}
-              <Boton
-                variante="fantasma"
-                onClick={() => {
-                  setErrorExport(null);
-                  setModalExportar(true);
-                }}
-                disabled={estado !== 'ok'}
-              >
-                ⬇ Exportar dashboard
+          <EstadoError
+            titulo="No pudimos generar las métricas en este momento. Probá acotando el rango de fechas o reintentá"
+            accion={
+              <Boton variante="primario" onClick={() => escuela && void cargar(escuela, aplicados, tabla)}>
+                Reintentar
               </Boton>
-            </div>
+            }
+          />
+        ) : null}
+        {estado === 'cargando' && !datos ? <EstadoCarga>Cargando…</EstadoCarga> : null}
 
-            {estado === 'cargando' ? <EstadoCarga>Cargando dashboard…</EstadoCarga> : null}
+        {datos && estado !== 'bloqueado' && estado !== 'error' ? (
+          <>
+            {datos.periodo_finalizado ? <Alerta tipo="aviso">Estás viendo los datos de una suscripción finalizada: el período ya cerró, la información se conserva como evidencia institucional.</Alerta> : null}
 
-            {estado === 'ok' && dashboard && sinDatos ? (
+            {/* Sección 1 — Barra de filtros combinados. */}
+            {datos.filtro ? (
+              <form className="tarjeta filtros-dashboard" role="search" aria-label="Filtrar el dashboard" noValidate onSubmit={aplicar}>
+                {errorFiltro ? <Alerta tipo="error">{errorFiltro}</Alerta> : null}
+                {datos.opciones.suscripciones.length > 1 ? (
+                  <Selector id="dash-sus" etiqueta="Suscripción / período" value={borrador.suscripcion_id ?? ''} onChange={(e) => setBorrador((b) => ({ ...b, suscripcion_id: e.target.value }))}>
+                    {datos.opciones.suscripciones.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        Desde {fechaDia(s.creada.slice(0, 10))} ({ESTADO_SUS[s.estado] ?? s.estado})
+                      </option>
+                    ))}
+                  </Selector>
+                ) : null}
+                <Campo id="dash-desde" type="date" etiqueta="Desde" value={borrador.desde ?? ''} onChange={(e) => setBorrador((b) => ({ ...b, desde: e.target.value || undefined }))} />
+                <Campo id="dash-hasta" type="date" etiqueta="Hasta" value={borrador.hasta ?? ''} onChange={(e) => setBorrador((b) => ({ ...b, hasta: e.target.value || undefined }))} />
+                <div className="filtros-dashboard__atajos" role="group" aria-label="Atajos de fechas">
+                  <Boton variante="fantasma" onClick={() => atajo(ultimosDias(30))}>
+                    Últimos 30 días
+                  </Boton>
+                  <Boton variante="fantasma" onClick={() => atajo(cuatrimestre())}>
+                    Cuatrimestre
+                  </Boton>
+                  <Boton variante="fantasma" onClick={() => atajo(cicloLectivo())}>
+                    Ciclo lectivo
+                  </Boton>
+                </div>
+                <Selector id="dash-nivel" etiqueta="Nivel educativo" value={borrador.nivel_id ?? ''} onChange={(e) => setBorrador((b) => ({ ...b, nivel_id: e.target.value || undefined }))}>
+                  <option value="">Todos</option>
+                  {datos.opciones.niveles.map((n) => (
+                    <option key={n.id} value={n.id}>
+                      {n.nombre}
+                    </option>
+                  ))}
+                </Selector>
+                <Selector id="dash-juego" etiqueta="Juego" value={borrador.producto_id ?? ''} onChange={(e) => setBorrador((b) => ({ ...b, producto_id: e.target.value || undefined }))}>
+                  <option value="">Todos</option>
+                  {datos.opciones.juegos.map((j) => (
+                    <option key={j.id} value={j.id}>
+                      {j.titulo}
+                    </option>
+                  ))}
+                </Selector>
+                <Selector id="dash-docente" etiqueta="Docente" value={borrador.docente_miembro_id ?? ''} onChange={(e) => setBorrador((b) => ({ ...b, docente_miembro_id: e.target.value || undefined }))}>
+                  <option value="">Todos</option>
+                  {datos.opciones.docentes.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.nombre}
+                    </option>
+                  ))}
+                </Selector>
+                <Selector id="dash-version" etiqueta="Versión del cuestionario" value={borrador.plantilla_id ?? ''} onChange={(e) => setBorrador((b) => ({ ...b, plantilla_id: e.target.value || undefined }))}>
+                  <option value="">Todas (consolidadas)</option>
+                  {datos.opciones.plantillas.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      v{t.version} — {t.titulo}
+                    </option>
+                  ))}
+                </Selector>
+                <div className="filtros-dashboard__acciones">
+                  <Boton variante="primario" type="submit" cargando={estado === 'cargando'}>
+                    Aplicar Filtros
+                  </Boton>
+                  {hayFiltros ? (
+                    <Boton variante="fantasma" onClick={restablecer}>
+                      Restablecer filtros
+                    </Boton>
+                  ) : null}
+                </div>
+              </form>
+            ) : null}
+
+            {/* Sección 2 — KPIs (RN-02: alumnos = participaciones por curso, no personas). */}
+            {k ? (
+              <section aria-labelledby="t-kpis">
+                <h2 id="t-kpis" className="visually-hidden">
+                  Indicadores principales
+                </h2>
+                <div className="kpis-dashboard">
+                  <Dato etiqueta="Sesiones áulicas">{num(k.sesiones)}</Dato>
+                  <Dato etiqueta="Alumnos alcanzados*">{num(k.alumnos)}</Dato>
+                  <Dato etiqueta="Horas de juego">{num(k.horas)}</Dato>
+                  <Dato etiqueta="Satisfacción promedio">{k.satisfaccion_promedio === null ? '—' : `${num(k.satisfaccion_promedio)} / 5`}</Dato>
+                  <Dato etiqueta="Docentes participantes">{num(k.docentes)}</Dato>
+                  <Dato etiqueta="Rotación de ejemplares">{k.rotacion === null ? '—' : `${num(k.rotacion)} préstamos por ejemplar`}</Dato>
+                </div>
+                <p className="campo__ayuda">* Suma de participaciones por curso en cada sesión: no identifica alumnos individuales.</p>
+              </section>
+            ) : null}
+
+            {vacio && !hayFiltros ? (
+              // A2
               <EstadoVacio
                 icono={<IconoGraficoLinea size={40} />}
-                titulo="Aún no hay datos pedagógicos disponibles"
+                titulo="Todavía no hay sesiones registradas en este período. A medida que los docentes utilicen la ludoteca y carguen sus sesiones, las métricas del PI aparecerán aquí."
                 accion={
-                  <Boton variante="primario" href="/institucion/ludoteca/sesiones/nueva">
-                    Cargar Sesión de Uso
+                  <>
+                    <Boton variante="primario" href={`/institucion/ludoteca/prestamos?institucion=${escuela ?? ''}`}>
+                      Registrar un préstamo
+                    </Boton>
+                    <Boton variante="fantasma" href={`/institucion/ludoteca/cuestionario?institucion=${escuela ?? ''}`}>
+                      Configurar el cuestionario del PI
+                    </Boton>
+                  </>
+                }
+              />
+            ) : vacio ? (
+              // A3
+              <EstadoVacio
+                titulo="No se encontraron registros para los filtros seleccionados"
+                accion={
+                  <Boton variante="fantasma" onClick={restablecer}>
+                    Restablecer filtros
                   </Boton>
                 }
-              >
-                Los docentes deben comenzar a registrar sesiones de juego para generar datos.
-              </EstadoVacio>
-            ) : null}
-
-            {estado === 'ok' && dashboard && !sinDatos ? (
+              />
+            ) : (
               <>
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(11rem, 1fr))',
-                    gap: '0.8rem',
-                    margin: '1rem 0 1.4rem',
-                  }}
-                >
-                  <div className="tarjeta" style={{ padding: '1rem' }}>
-                    <p style={{ margin: '0 0 0.2rem', fontSize: '0.78rem', color: 'var(--tinta-suave)' }}>Sesiones</p>
-                    <p style={{ margin: 0, fontFamily: 'var(--font-utilitaria)', fontWeight: 600, fontSize: '1.5rem' }}>
-                      {dashboard.kpis.sesiones.valor}
-                    </p>
-                    <Variacion kpi={dashboard.kpis.sesiones} />
+                {/* Sección 3 — Gráficos pedagógicos y de uso. */}
+                <section aria-labelledby="t-graficos" className="seccion-dashboard">
+                  <h2 id="t-graficos">Uso de la ludoteca</h2>
+                  <div className="tarjeta">
+                    <Evolucion datos={datos.graficos.evolucion} />
                   </div>
-                  <div className="tarjeta" style={{ padding: '1rem' }}>
-                    <p style={{ margin: '0 0 0.2rem', fontSize: '0.78rem', color: 'var(--tinta-suave)' }}>
-                      Docentes activos
-                    </p>
-                    <p style={{ margin: 0, fontFamily: 'var(--font-utilitaria)', fontWeight: 600, fontSize: '1.5rem' }}>
-                      {dashboard.kpis.docentes_activos.valor}
-                    </p>
-                    <Variacion kpi={dashboard.kpis.docentes_activos} />
+                  <div className="grilla-dashboard">
+                    <figure className="tarjeta grafico">
+                      <figcaption className="grafico__titulo">Juegos más utilizados</figcaption>
+                      {datos.graficos.juegos.length === 0 ? (
+                        <p className="campo__ayuda">Sin sesiones en el período.</p>
+                      ) : (
+                        <ul style={{ padding: 0, margin: 0, display: 'grid', gap: '0.5rem' }}>
+                          {datos.graficos.juegos.map((j) => (
+                            <BarraHorizontal
+                              key={j.id}
+                              etiqueta={j.titulo}
+                              valor={j.sesiones}
+                              maximo={Math.max(...datos.graficos.juegos.map((x) => x.sesiones))}
+                              sufijo={` sesiones · ★ ${num(j.satisfaccion_promedio)}`}
+                            />
+                          ))}
+                        </ul>
+                      )}
+                    </figure>
+                    <figure className="tarjeta grafico">
+                      <figcaption className="grafico__titulo">Habilidades blandas trabajadas</figcaption>
+                      {datos.graficos.habilidades.length === 0 ? (
+                        <p className="campo__ayuda">Los juegos usados todavía no tienen habilidades asociadas.</p>
+                      ) : (
+                        <ul style={{ padding: 0, margin: 0, display: 'grid', gap: '0.5rem' }}>
+                          {datos.graficos.habilidades.map((h) => (
+                            <BarraHorizontal key={h.nombre} etiqueta={h.nombre} valor={h.sesiones} maximo={Math.max(...datos.graficos.habilidades.map((x) => x.sesiones))} sufijo=" sesiones" />
+                          ))}
+                        </ul>
+                      )}
+                    </figure>
+                    <figure className="tarjeta grafico">
+                      <figcaption className="grafico__titulo">Estado de la flota física</figcaption>
+                      <ul style={{ padding: 0, margin: '0 0 0.8rem', display: 'grid', gap: '0.5rem' }}>
+                        {CONDICION.map((c) => (
+                          <BarraHorizontal key={c.clave} etiqueta={c.etiqueta} valor={datos.graficos.flota.condicion[c.clave]} maximo={Math.max(1, ...Object.values(datos.graficos.flota.condicion))} sufijo=" ejemplares" />
+                        ))}
+                      </ul>
+                      <p className="campo__ayuda" style={{ margin: 0 }}>
+                        Préstamos del período: {datos.graficos.flota.prestamos_abiertos} abiertos · {datos.graficos.flota.prestamos_devueltos} devueltos
+                      </p>
+                    </figure>
                   </div>
-                  <div className="tarjeta" style={{ padding: '1rem' }}>
-                    <p style={{ margin: '0 0 0.2rem', fontSize: '0.78rem', color: 'var(--tinta-suave)' }}>
-                      Alumnos alcanzados
-                    </p>
-                    <p style={{ margin: 0, fontFamily: 'var(--font-utilitaria)', fontWeight: 600, fontSize: '1.5rem' }}>
-                      {dashboard.kpis.alumnos_alcanzados.valor}
-                    </p>
-                    <Variacion kpi={dashboard.kpis.alumnos_alcanzados} />
-                  </div>
-                  <div className="tarjeta" style={{ padding: '1rem' }}>
-                    <p style={{ margin: '0 0 0.2rem', fontSize: '0.78rem', color: 'var(--tinta-suave)' }}>
-                      Minutos de juego
-                    </p>
-                    <p style={{ margin: 0, fontFamily: 'var(--font-utilitaria)', fontWeight: 600, fontSize: '1.5rem' }}>
-                      {dashboard.kpis.minutos_de_juego.valor}
-                    </p>
-                    <Variacion kpi={dashboard.kpis.minutos_de_juego} />
-                  </div>
-                  <div className="tarjeta" style={{ padding: '1rem' }}>
-                    <p style={{ margin: '0 0 0.2rem', fontSize: '0.78rem', color: 'var(--tinta-suave)' }}>
-                      Satisfacción promedio
-                    </p>
-                    <p
-                      style={{
-                        margin: 0,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '0.5rem',
-                        fontFamily: 'var(--font-utilitaria)',
-                        fontWeight: 600,
-                        fontSize: '1.5rem',
+                </section>
+
+                {/* Sección 4 — Indicadores personalizados del PI. */}
+                <section aria-labelledby="t-indicadores" className="seccion-dashboard">
+                  <h2 id="t-indicadores">Indicadores del Proyecto Institucional</h2>
+                  <IndicadoresPi indicadores={datos.indicadores} />
+                </section>
+
+                {/* Sección 5 — Tabla detallada (drill-down). */}
+                <section aria-labelledby="t-tabla" className="seccion-dashboard">
+                  <h2 id="t-tabla">Sesiones registradas</h2>
+                  <div className="orden-tabla">
+                    <Selector
+                      id="dash-orden"
+                      etiqueta="Ordenar por"
+                      value={`${tabla.orden}:${tabla.dir}`}
+                      onChange={(e) => {
+                        const [orden, dir] = e.target.value.split(':') as [typeof tabla.orden, 'asc' | 'desc'];
+                        cambiarTabla({ orden, dir, pagina: 1 });
                       }}
                     >
-                      {dashboard.kpis.satisfaccion_promedio.valor}
-                      <PipsDado valor={Math.round(dashboard.kpis.satisfaccion_promedio.valor)} size={20} />
-                    </p>
-                    <Variacion kpi={dashboard.kpis.satisfaccion_promedio} />
+                      <option value="fecha:desc">Fecha (más reciente primero)</option>
+                      <option value="fecha:asc">Fecha (más antigua primero)</option>
+                      <option value="satisfaccion:desc">Satisfacción (mayor primero)</option>
+                      <option value="satisfaccion:asc">Satisfacción (menor primero)</option>
+                      <option value="alumnos:desc">Alumnos (más primero)</option>
+                      <option value="duracion:desc">Duración (más larga primero)</option>
+                    </Selector>
                   </div>
-                  <div className="tarjeta" style={{ padding: '1rem' }}>
-                    <p style={{ margin: '0 0 0.2rem', fontSize: '0.78rem', color: 'var(--tinta-suave)' }}>
-                      Tasa de reutilización
-                    </p>
-                    <p style={{ margin: 0, fontFamily: 'var(--font-utilitaria)', fontWeight: 600, fontSize: '1.5rem' }}>
-                      {dashboard.kpis.tasa_reutilizacion.valor}%
-                    </p>
-                    <Variacion kpi={dashboard.kpis.tasa_reutilizacion} />
-                  </div>
-                </div>
-
-                {dashboard.serie_semanal.length > 0 ? (
-                  <div className="tarjeta" style={{ padding: '1.2rem', marginBottom: '1rem' }}>
-                    <h2 style={{ fontSize: '1rem', margin: '0 0 0.8rem' }}>Sesiones por semana</h2>
-                    <div
-                      style={{ display: 'flex', alignItems: 'flex-end', gap: '0.5rem', height: '8rem' }}
-                      role="img"
-                      aria-label={`Sesiones por semana: ${dashboard.serie_semanal
-                        .map((s) => `${s.semana}: ${s.sesiones}`)
-                        .join(', ')}`}
-                    >
-                      {dashboard.serie_semanal.map((s) => (
-                        <div
-                          key={s.semana}
-                          style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.3rem', height: '100%', justifyContent: 'flex-end' }}
-                        >
-                          <span style={{ fontSize: '0.72rem', fontVariantNumeric: 'tabular-nums' }}>{s.sesiones}</span>
-                          <div
-                            style={{
-                              width: '100%',
-                              maxWidth: '2.2rem',
-                              height: `${Math.max(4, Math.round((s.sesiones / maxSemanal) * 100))}%`,
-                              background: 'var(--marca)',
-                              borderRadius: '0.3rem 0.3rem 0 0',
-                            }}
-                          />
-                          <span style={{ fontSize: '0.68rem', color: 'var(--tinta-suave)' }}>
-                            {s.semana.replace(/^\d{4}-/, '')}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(16rem, 1fr))',
-                    gap: '1rem',
-                    marginBottom: '1rem',
-                  }}
-                >
-                  <div className="tarjeta" style={{ padding: '1.2rem' }}>
-                    <h2 style={{ fontSize: '1rem', margin: '0 0 0.8rem' }}>Juegos más usados</h2>
-                    {dashboard.top_juegos.length === 0 ? (
-                      <p style={{ color: 'var(--tinta-suave)', fontSize: '0.9rem' }}>Sin datos en el período.</p>
-                    ) : (
-                      <>
-                        <p style={{ margin: '0 0 0.6rem', fontSize: '0.8rem', color: 'var(--tinta-suave)' }}>
-                          Tocá un juego para filtrar todo el dashboard por él.
-                        </p>
-                        <ul style={{ margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                          {dashboard.top_juegos.map((j) => (
-                            <BarraHorizontal
-                              key={j.producto_id}
-                              etiqueta={j.nombre_producto}
-                              valor={j.total_sesiones}
-                              maximo={maxJuegos}
-                              onClick={() => alternarFiltroProducto(j.producto_id)}
-                            />
-                          ))}
-                        </ul>
-                      </>
-                    )}
-                  </div>
-                  <div className="tarjeta" style={{ padding: '1.2rem' }}>
-                    <h2 style={{ fontSize: '1rem', margin: '0 0 0.8rem' }}>Docentes más activos</h2>
-                    {dashboard.top_docentes.length === 0 ? (
-                      <p style={{ color: 'var(--tinta-suave)', fontSize: '0.9rem' }}>Sin datos en el período.</p>
-                    ) : (
-                      <>
-                        <p style={{ margin: '0 0 0.6rem', fontSize: '0.8rem', color: 'var(--tinta-suave)' }}>
-                          Tocá un docente para filtrar todo el dashboard por él.
-                        </p>
-                        <ul style={{ margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                          {dashboard.top_docentes.map((d) => (
-                            <BarraHorizontal
-                              key={d.docente_id}
-                              etiqueta={d.nombre_docente}
-                              valor={d.total_sesiones}
-                              maximo={maxDocentes}
-                              onClick={() => alternarFiltroDocente(d.docente_id)}
-                            />
-                          ))}
-                        </ul>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(16rem, 1fr))',
-                    gap: '1rem',
-                    marginBottom: '1rem',
-                  }}
-                >
-                  <div className="tarjeta" style={{ padding: '1.2rem' }}>
-                    <h2 style={{ fontSize: '1rem', margin: '0 0 0.8rem' }}>Distribución de satisfacción</h2>
-                    <ul style={{ margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                      {dashboard.distribucion_satisfaccion.map((d) => (
-                        <BarraHorizontal
-                          key={d.estrellas}
-                          etiqueta={`${d.estrellas}/5`}
-                          valor={d.cantidad}
-                          maximo={maxSatisfaccion}
-                        />
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="tarjeta" style={{ padding: '1.2rem' }}>
-                    <h2 style={{ fontSize: '1rem', margin: '0 0 0.8rem' }}>Sesiones por día de la semana</h2>
-                    <ul style={{ margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-                      {dashboard.distribucion_dia_semana.map((d) => (
-                        <BarraHorizontal
-                          key={d.dia_semana}
-                          etiqueta={NOMBRE_DIA[d.dia_semana]!}
-                          valor={d.sesiones}
-                          maximo={maxDiaSemana}
-                        />
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-
-                {dashboard.serie_mensual.length > 1 ? (
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(18rem, 1fr))',
-                      gap: '1rem',
-                      marginBottom: '1rem',
-                    }}
-                  >
-                    <div className="tarjeta" style={{ padding: '1.2rem' }}>
-                      <h2 style={{ fontSize: '1rem', margin: '0 0 0.8rem' }}>Evolución de sesiones por mes</h2>
-                      <GraficoEvolucion
-                        puntos={dashboard.serie_mensual.map((s) => ({ etiqueta: s.periodo, valor: s.sesiones }))}
-                        descripcion={`Evolución de sesiones por mes: ${dashboard.serie_mensual
-                          .map((s) => `${s.periodo}: ${s.sesiones} sesiones`)
-                          .join(', ')}`}
-                      />
-                    </div>
-                    <div className="tarjeta" style={{ padding: '1.2rem' }}>
-                      <h2 style={{ fontSize: '1rem', margin: '0 0 0.8rem' }}>Evolución de satisfacción por mes</h2>
-                      <GraficoEvolucion
-                        puntos={dashboard.serie_mensual.map((s) => ({
-                          etiqueta: s.periodo,
-                          valor: s.satisfaccion_promedio,
-                        }))}
-                        maximoFijo={5}
-                        descripcion={`Evolución de satisfacción por mes: ${dashboard.serie_mensual
-                          .map((s) => `${s.periodo}: ${s.satisfaccion_promedio} de 5`)
-                          .join(', ')}`}
-                      />
-                    </div>
-                  </div>
-                ) : null}
-
-                {dashboard.nube_palabras.length > 0 || dashboard.dificultades_frecuentes.length > 0 ? (
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fit, minmax(16rem, 1fr))',
-                      gap: '1rem',
-                    }}
-                  >
-                    {dashboard.nube_palabras.length > 0 ? (
-                      <div className="tarjeta" style={{ padding: '1.2rem' }}>
-                        <h2 style={{ fontSize: '1rem', margin: '0 0 0.8rem' }}>Aprendizajes clave más mencionados</h2>
-                        <NubeDePalabras palabras={dashboard.nube_palabras} />
-                      </div>
-                    ) : null}
-                    {dashboard.dificultades_frecuentes.length > 0 ? (
-                      <div className="tarjeta" style={{ padding: '1.2rem' }}>
-                        <h2 style={{ fontSize: '1rem', margin: '0 0 0.8rem' }}>Dificultades más frecuentes</h2>
-                        <NubeDePalabras palabras={dashboard.dificultades_frecuentes} />
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
+                  {datos.sesiones.length === 0 ? (
+                    <p className="campo__ayuda">Hay préstamos en el período, pero todavía no se cargaron sesiones.</p>
+                  ) : (
+                    <Tabla columnas={columnas} filas={datos.sesiones} claveFila={(s) => s.id} titulo="Sesiones registradas" />
+                  )}
+                  <Paginacion pagina={tabla.pagina} tamanio={LIMITE} total={k?.sesiones ?? 0} onCambiar={(p) => cambiarTabla({ pagina: p })} />
+                </section>
               </>
-            ) : null}
+            )}
           </>
         ) : null}
-      </main>
 
-      <ModalExportar
-        abierto={modalExportar}
-        onCerrar={() => setModalExportar(false)}
-        onExportar={exportar}
-        cargando={exportando}
-        error={errorExport}
-        titulo="Exportar dashboard"
-        descripcionExcel="Resumen de KPIs, juegos, docentes, aprendizajes y dificultades"
-        descripcionPdf="Presentación visual con todos los gráficos del dashboard"
-        periodoTexto={`Período: ${filtro.desde ?? 'sin definir'} a ${filtro.hasta ?? 'hoy'}`}
-      />
+        <DetalleSesion sesionId={detalle} cargar={cargarDetalle} onCerrar={() => setDetalle(null)} alExpirar={alExpirar} />
+      </main>
     </>
   );
 }
