@@ -16,7 +16,7 @@ import {
 } from '@/components/ui';
 import { precioARS, SiteNav } from '@/components/site-nav';
 import { api, ApiError, type CotizacionAdminFila, type EstadoCotizacion, type PaginaCotizacionesAdmin } from '@/lib/api';
-import { CICLOS, ESTADOS, fechaCalendario, fechaHora } from './formato';
+import { CICLOS, ESTADOS, fechaCalendario, fechaHora } from '@/lib/cotizaciones';
 import { EditorPresupuesto } from './editor-presupuesto';
 
 const TAMANIO_PAGINA = 20;

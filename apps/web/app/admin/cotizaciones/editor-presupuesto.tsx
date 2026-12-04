@@ -12,7 +12,7 @@ import {
   type ProductoAdminResumen,
   PROBLEMA_FLOTA_INSUFICIENTE,
 } from '@/lib/api';
-import { CICLOS, ESTADOS, fechaCalendario, fechaHora, hoyArgentina } from './formato';
+import { abrirPdf, CICLOS, ESTADOS, fechaCalendario, fechaHora, hoyArgentina } from '@/lib/cotizaciones';
 
 interface Linea {
   producto_id: string;
@@ -20,26 +20,6 @@ interface Linea {
 }
 
 const MAX_NOTAS = 2000;
-
-/**
- * Abre un PDF en otra pestaña. La pestaña se abre en el mismo clic (antes del `await`): si se
- * abriera después, el navegador la bloquearía como ventana emergente. Si igual la bloquea, se
- * navega en la pestaña actual.
- */
-async function abrirPdf(obtener: () => Promise<string | Blob>): Promise<void> {
-  const ventana = window.open('', '_blank');
-  if (ventana) ventana.opener = null;
-  try {
-    const r = await obtener();
-    const url = typeof r === 'string' ? r : URL.createObjectURL(r);
-    if (typeof r !== 'string') setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    if (ventana) ventana.location.href = url;
-    else window.location.assign(url);
-  } catch (e) {
-    ventana?.close();
-    throw e;
-  }
-}
 
 /** CU-33 (v2) · Editor del Presupuesto Formal (pasos 4–12, A2–A7). */
 export function EditorPresupuesto({

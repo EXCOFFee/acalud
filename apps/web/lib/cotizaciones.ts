@@ -1,5 +1,7 @@
 import type { EstadoCotizacion } from '@/lib/api';
 
+// Piezas compartidas por el Backoffice (CU-33) y la pantalla del Encargado (CU-18).
+
 /** Estados de b2b_quotes con el nombre que usa el CU-33 (paso 3). */
 export const ESTADOS: Record<EstadoCotizacion, { etiqueta: string; variante: 'marca' | 'neutra' | 'ok' | 'off' }> = {
   requested: { etiqueta: 'Solicitada', variante: 'marca' },
@@ -35,4 +37,24 @@ export function fechaHora(instante: string): string {
 export function hoyArgentina(): string {
   // en-CA formatea justo como AAAA-MM-DD.
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
+}
+
+/**
+ * Abre un PDF en otra pestaña. La pestaña se abre en el mismo clic (antes del `await`): si se
+ * abriera después, el navegador la bloquearía como ventana emergente. Si igual la bloquea, se
+ * navega en la pestaña actual.
+ */
+export async function abrirPdf(obtener: () => Promise<string | Blob>): Promise<void> {
+  const ventana = window.open('', '_blank');
+  if (ventana) ventana.opener = null;
+  try {
+    const r = await obtener();
+    const url = typeof r === 'string' ? r : URL.createObjectURL(r);
+    if (typeof r !== 'string') setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    if (ventana) ventana.location.href = url;
+    else window.location.assign(url);
+  } catch (e) {
+    ventana?.close();
+    throw e;
+  }
 }

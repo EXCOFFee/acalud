@@ -13,6 +13,7 @@ import {
   IconoEscuela,
   IconoGraficoBarras,
   IconoGraficoLinea,
+  IconoDocumento,
   IconoPaquete,
   IconoUsuarios,
 } from '@/components/ui';
@@ -103,6 +104,11 @@ export default function InstitucionPage() {
             {mia?.es_encargado ? (
               <Link className="boton boton--fantasma" href="/institucion/cotizaciones/nueva" style={{ marginLeft: '0.6rem' }}>
                 <IconoPaquete size={18} /> Solicitar cotización
+              </Link>
+            ) : null}
+            {mia?.es_encargado ? (
+              <Link className="boton boton--fantasma" href="/institucion/presupuestos" style={{ marginLeft: '0.6rem' }}>
+                <IconoDocumento size={18} /> Presupuestos por aprobar
               </Link>
             ) : null}
             {mia?.es_encargado ? (

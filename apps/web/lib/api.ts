@@ -446,6 +446,37 @@ export interface EnlacePresupuestoPdf {
 export const PROBLEMA_FLOTA_INSUFICIENTE = 'urn:acalud:problema:flota-insuficiente';
 export const PROBLEMA_COTIZACION_NO_EDITABLE = 'urn:acalud:problema:cotizacion-no-editable';
 
+/** CU-18 (v2) · Presupuesto que ve el Encargado (sin datos internos de flota ni stock). */
+export interface PresupuestoEncargado {
+  id: string;
+  numero: number;
+  estado: EstadoCotizacion;
+  emitido_en: string;
+  /** Fecha de calendario AAAA-MM-DD. */
+  valida_hasta: string | null;
+  institucion: { razon_social: string; cuit: string; entidad_facturacion: string | null };
+  items: { titulo: string; cantidad: number }[];
+  jornadas: number;
+  ciclo: 'monthly' | 'annual';
+  precio: number | null;
+  notas: string | null;
+  tiene_pdf: boolean;
+  /** Solo mientras se puede aprobar; los valores pueden faltar si Acalud no los configuró. */
+  transferencia: { cbu: string | null; alias: string | null; cuit: string | null; referencia: string } | null;
+}
+
+export interface PresupuestoPorAprobar {
+  id: string;
+  numero: number;
+  emitido_en: string;
+  valida_hasta: string;
+  precio: number;
+  ciclo: 'monthly' | 'annual';
+}
+
+export const PROBLEMA_PRESUPUESTO_VENCIDO = 'urn:acalud:problema:presupuesto-vencido';
+export const PROBLEMA_PRESUPUESTO_YA_PROCESADO = 'urn:acalud:problema:presupuesto-ya-procesado';
+
 /** POST /instituciones (CU-16 v2). */
 export interface RegistrarInstitucionInput {
   nombre_legal: string;
@@ -1490,6 +1521,45 @@ export const api = {
   listarPaquetesAdmin: () => pedir<{ paquetes: PaqueteBase[] }>('GET', '/admin/paquetes'),
   crearPaqueteAdmin: (d: PaqueteBaseInput) => pedir<{ paquete: PaqueteBase }>('POST', '/admin/paquetes', d),
   actualizarPaqueteAdmin: (id: string, d: PaqueteBaseInput) => pedir<{ paquete: PaqueteBase }>('PUT', `/admin/paquetes/${id}`, d),
+  // CU-18 (v2) · aprobar presupuesto y registrar pago (Encargado).
+  presupuestosPorAprobar: (institucionId: string) =>
+    pedir<{ presupuestos: PresupuestoPorAprobar[] }>('GET', `/instituciones/${institucionId}/cotizaciones/por-aprobar`),
+  verPresupuestoEncargado: (institucionId: string, id: string) =>
+    pedir<PresupuestoEncargado>('GET', `/instituciones/${institucionId}/cotizaciones/${id}`),
+  rechazarPresupuestoEncargado: (institucionId: string, id: string, motivo: string | null) =>
+    pedir<{ numero: number }>('POST', `/instituciones/${institucionId}/cotizaciones/${id}/rechazo`, { motivo }),
+  iniciarPagoMercadoPagoB2B: (institucionId: string, id: string) =>
+    pedir<{ url_pago: string }>('POST', `/instituciones/${institucionId}/cotizaciones/${id}/pago-mercado-pago`, { acepta_comodato: true }),
+  /** Pasos 7–10: campos y comprobante en UN envío (atómico). Sin Content-Type a mano: lo arma el navegador. */
+  aprobarPresupuesto: async (
+    institucionId: string,
+    id: string,
+    d: { metodo: 'transfer' | 'purchase_order'; acepta_comodato: boolean; comprobante: File },
+  ): Promise<{ suscripcion_id: string; numero: number }> => {
+    const headers: Record<string, string> = {};
+    const token = tokenActual();
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const cuerpo = new FormData();
+    cuerpo.append('metodo', d.metodo);
+    cuerpo.append('acepta_comodato', String(d.acepta_comodato));
+    cuerpo.append('comprobante', d.comprobante);
+    const res = await fetch(`${BASE}/api/v1/instituciones/${institucionId}/cotizaciones/${id}/aprobacion`, {
+      method: 'POST',
+      credentials: 'include',
+      headers,
+      body: cuerpo,
+    });
+    if (!res.ok) {
+      let problema: ProblemDetails = {};
+      try {
+        problema = (await res.json()) as ProblemDetails;
+      } catch {
+        /* respuesta sin cuerpo */
+      }
+      throw new ApiError(res.status, problema);
+    }
+    return (await res.json()) as { suscripcion_id: string; numero: number };
+  },
   // CU-33 (v2) · bandeja y editor de presupuestos B2B.
   listarCotizacionesAdmin: (f: FiltroCotizacionesAdmin = {}) => {
     const qs = new URLSearchParams();
