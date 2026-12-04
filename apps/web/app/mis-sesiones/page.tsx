@@ -147,8 +147,8 @@ export default function MisSesionesPage() {
             icono={<IconoNotas size={40} />}
             titulo="Aún no has registrado sesiones de juego"
             accion={
-              <Boton variante="primario" href="/mis-juegos">
-                Ir a mis juegos asignados
+              <Boton variante="primario" href="/institucion/ludoteca/sesiones/nueva">
+                Cargar Sesión de Uso
               </Boton>
             }
           >

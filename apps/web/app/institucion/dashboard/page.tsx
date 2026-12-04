@@ -228,8 +228,8 @@ export default function DashboardPedagogicoPage() {
                 icono={<IconoGraficoLinea size={40} />}
                 titulo="Aún no hay datos pedagógicos disponibles"
                 accion={
-                  <Boton variante="primario" href="/mis-juegos">
-                    Ir a mis juegos asignados
+                  <Boton variante="primario" href="/institucion/ludoteca/sesiones/nueva">
+                    Cargar Sesión de Uso
                   </Boton>
                 }
               >

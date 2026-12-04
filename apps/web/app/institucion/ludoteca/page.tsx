@@ -110,6 +110,14 @@ export default function LudotecaPage() {
         <p className="eyebrow">Módulo Ludotecas</p>
         <h1 style={{ fontSize: 'clamp(1.6rem, 5vw, 2.3rem)', margin: '0.3rem 0 1rem' }}>Catálogo de Ludoteca</h1>
 
+        {vista && escuela ? (
+          // CU-26 paso 1: docentes y encargados en rol áulico.
+          <p>
+            <Link className="boton boton--primario" href={`/institucion/ludoteca/sesiones/nueva?institucion=${escuela}`}>
+              Cargar Sesión de Uso
+            </Link>
+          </p>
+        ) : null}
         {vista?.rol === 'encargado' && escuela ? (
           <p style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem' }}>
             <Link className="boton boton--fantasma" href={`/institucion/ludoteca/prestamos?institucion=${escuela}`}>

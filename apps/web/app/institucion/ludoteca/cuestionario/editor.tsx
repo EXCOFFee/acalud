@@ -98,7 +98,7 @@ export function EditorCuestionario({ escuela, versionBase, inicial, onPublicado,
         const errs: Record<string, string[]> = {};
         const gens: string[] = [];
         for (const x of err.problema.errores ?? []) {
-          const c = x.campo === null ? undefined : b.campos[x.campo];
+          const c = typeof x.campo === 'number' ? b.campos[x.campo] : undefined;
           if (c) (errs[c.uid] ??= []).push(x.mensaje);
           else gens.push(x.mensaje);
         }

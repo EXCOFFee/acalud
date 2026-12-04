@@ -48,7 +48,7 @@ export interface ProblemDetails {
   status?: number;
   trace_id?: string;
   /** Errores por campo de un formulario (CU-25 A4/A5); `campo` null = error general. */
-  errores?: { campo: number | null; mensaje: string }[];
+  errores?: { campo: number | string | null; mensaje: string }[];
 }
 
 export class ApiError extends Error {
@@ -61,8 +61,8 @@ export class ApiError extends Error {
   }
 }
 
-async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
-  const headers: Record<string, string> = {};
+async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, extra?: Record<string, string>): Promise<T> {
+  const headers: Record<string, string> = { ...extra };
   if (cuerpo !== undefined) headers['Content-Type'] = 'application/json';
   const token = tokenActual(); // solo en APK; en web es null → viaja la cookie
   if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -783,6 +783,25 @@ export const PROBLEMA_CAMPO_PI_PROHIBIDO = 'urn:acalud:problema:campo-pi-prohibi
 export const PROBLEMA_PLANTILLA_PI_INVALIDA = 'urn:acalud:problema:plantilla-pi-invalida';
 export const PROBLEMA_VERSION_PI_DESACTUALIZADA = 'urn:acalud:problema:version-pi-desactualizada';
 
+/** CU-26 (v2) · carga de sesión áulica. */
+export interface FormularioSesion {
+  prestamos: { id: string; titulo: string; codigo: string; curso: string; desde: string; devuelto_en: string | null; sesiones: number; habilitado: boolean }[];
+  plantilla: { id: string; version: number; titulo: string; campos: (Omit<CampoPi, 'clave'> & { id: string })[] };
+}
+export type ValorRespuestaPi = number | string | boolean | string[] | null;
+export interface GuardarSesionInput {
+  prestamo_id: string;
+  plantilla_id: string;
+  fecha: string;
+  curso: string;
+  alumnos: number;
+  duracion: number;
+  satisfaccion: number;
+  respuestas: { campo_id: string; valor: ValorRespuestaPi }[];
+}
+export const PROBLEMA_SIN_PRESTAMOS = 'urn:acalud:problema:sin-prestamos';
+export const PROBLEMA_SESIONES_CERRADAS = 'urn:acalud:problema:sesiones-cerradas';
+
 export const PROBLEMA_PRESTAMO_YA_DEVUELTO = 'urn:acalud:problema:prestamo-ya-devuelto';
 export const PROBLEMA_EJEMPLAR_INCOMPLETO = 'urn:acalud:problema:ejemplar-incompleto';
 export const PROBLEMA_EJEMPLAR_NO_DISPONIBLE = 'urn:acalud:problema:ejemplar-no-disponible';
@@ -941,18 +960,6 @@ export interface MiJuegoAsignado {
   asignada_en: string;
   total_sesiones: number;
   ultima_sesion_en: string | null;
-}
-
-export interface CargarSesionInput {
-  producto_id: string;
-  fecha_uso: string;
-  grupo: string;
-  cantidad_estudiantes: number;
-  duracion_minutos: number;
-  satisfaccion_docente: number;
-  aprendizajes_clave: string;
-  dificultades?: string | null;
-  reutilizaria: boolean;
 }
 
 // El controlador de docentes/me devuelve estos objetos tal cual los arma la capa de aplicación,
@@ -1649,7 +1656,6 @@ export const api = {
   // vinculado a ninguna institución — no es un error, RN de CU-29 A1).
   misJuegosAsignados: () => pedir<{ juegos: MiJuegoAsignado[] }>('GET', '/docentes/me/asignaciones'),
   // CU-29: registra una sesión de uso pedagógico de un juego asignado.
-  cargarSesion: (d: CargarSesionInput) => pedir<{ sessionId: string }>('POST', '/docentes/me/sesiones-juego', d),
   // CU-30: historial paginado de sesiones propias, opcionalmente filtrado por juego.
   misSesiones: (filtro?: FiltroMisSesiones) => {
     const qs = new URLSearchParams();
@@ -1835,6 +1841,10 @@ export const api = {
   formularioPrestamo: (institucionId: string) => pedir<FormularioPrestamo>('GET', `/instituciones/${institucionId}/ludoteca/prestamos/formulario`),
   prestamos: (institucionId: string, estado: 'abiertos' | 'cerrados' = 'abiertos') =>
     pedir<{ prestamos: PrestamoAbierto[] }>('GET', `/instituciones/${institucionId}/ludoteca/prestamos?estado=${estado}`),
+  // CU-26 (v2) · sesión áulica (Idempotency-Key: la misma clave en un reintento devuelve la misma sesión).
+  formularioSesion: (institucionId: string) => pedir<FormularioSesion>('GET', `/instituciones/${institucionId}/ludoteca/sesiones/formulario`),
+  guardarSesion: (institucionId: string, d: GuardarSesionInput, clave: string) =>
+    pedir<{ sesion_id: string; version_actualizada: boolean; repetida: boolean }>('POST', `/instituciones/${institucionId}/ludoteca/sesiones`, d, { 'Idempotency-Key': clave }),
   // CU-25 (v2) · cuestionario del PI.
   cuestionarioPi: (institucionId: string) => pedir<CuestionarioPi>('GET', `/instituciones/${institucionId}/cuestionario-pi`),
   versionPi: (institucionId: string, plantillaId: string) =>

@@ -1623,3 +1623,53 @@ a {
   border-radius: 16px;
   background: var(--superficie-2);
 }
+
+/* CU-26 · carga de sesión (mobile-first, RNF-01). */
+.seccion-sesion {
+  margin: 0 0 1rem;
+  min-width: 0;
+}
+.seccion-sesion > legend {
+  font-weight: 700;
+  font-size: 1.1rem;
+  padding: 0 0.3rem;
+}
+.fila-sesion {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0 1rem;
+}
+.estrellas {
+  border: 0;
+  padding: 0;
+  margin: 0 0 1rem;
+  min-width: 0;
+}
+.estrellas__fila {
+  display: flex;
+  gap: 0.25rem;
+}
+/* Objetivo táctil de 48px (RNF-01, WCAG 2.5.8). */
+.estrellas__opcion label {
+  display: grid;
+  place-items: center;
+  inline-size: 3rem;
+  block-size: 3rem;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--marca);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.estrellas__opcion label:hover {
+  background: var(--superficie-2);
+}
+.estrellas__opcion input:focus-visible + label {
+  box-shadow: var(--anillo);
+}
+.estrellas--error .estrellas__fila {
+  outline: 2px solid var(--error);
+  outline-offset: 4px;
+  border-radius: var(--r-sm);
+}

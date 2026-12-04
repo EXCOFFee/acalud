@@ -201,7 +201,7 @@ export class RegistrarDevolucion {
           await repos.outbox.encolar({
             tipo: 'recordatorio_sesion',
             destinatario: docente.email,
-            payload: { institucion: nombreInstitucion, titulo: p.titulo, codigo: p.codigo, prestamo: p.id },
+            payload: { institucion: nombreInstitucion, institucion_id: input.institucionId, titulo: p.titulo, codigo: p.codigo, prestamo: p.id },
           });
         }
       }
