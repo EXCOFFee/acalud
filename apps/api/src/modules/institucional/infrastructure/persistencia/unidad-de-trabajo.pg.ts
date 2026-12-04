@@ -22,6 +22,7 @@ import { AdminTicketsRepositoryPg } from './admin-tickets.repository.pg';
 import { AdminRecuperosRepositoryPg } from './admin-recuperos.repository.pg';
 import { LudotecaRepositoryPg } from './ludoteca.repository.pg';
 import { CuestionarioPiRepositoryPg } from './cuestionario-pi.repository.pg';
+import { SesionesAulicasRepositoryPg } from './sesiones-aulicas.repository.pg';
 import { PrestamosRepositoryPg } from './prestamos.repository.pg';
 
 /**
@@ -55,6 +56,7 @@ export class UnidadDeTrabajoInstitucionalPg implements UnidadDeTrabajoInstitucio
         ludoteca: new LudotecaRepositoryPg(client),
         prestamos: new PrestamosRepositoryPg(client),
         cuestionarioPi: new CuestionarioPiRepositoryPg(client),
+        sesionesAulicas: new SesionesAulicasRepositoryPg(client),
       });
       await client.query('COMMIT');
       return resultado;

@@ -192,58 +192,83 @@ describe('Stock y concurrencia (2.3 §5)', () => {
 });
 
 // ── Rangos de sesión de uso ─────────────────────────────────────────────────
-describe('Sesiones de uso en el aula (CU-029)', () => {
-  async function docenteConInstitucion(): Promise<string> {
+describe('Sesiones áulicas (CU-26 v2, 0041)', () => {
+  /** Docente con un préstamo físico en una suscripción activa y la plantilla del PI de su escuela. */
+  async function docenteConPrestamo() {
     const inst = await crearInstitucion();
-    return primeraFila(
+    const miembro = primeraFila(
       await db.query<{ id: string }>(
         `INSERT INTO institution_members (institution_id, invited_email, role, status, user_id)
          VALUES ($1, $2, 'docente', 'active', $3) RETURNING id`,
         [inst, `${randomUUID()}@profe.com`, await crearCuenta()],
       ),
     ).id;
+    const juego = await crearJuego();
+    const cot = primeraFila(
+      await db.query<{ id: string }>(`INSERT INTO b2b_quotes (institution_id, requested_by_member_id, billing_cycle) VALUES ($1, $2, 'monthly') RETURNING id`, [inst, miembro]),
+    ).id;
+    const sus = primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO subscriptions (institution_id, quote_id, billing_cycle, agreed_price, status) VALUES ($1, $2, 'monthly', 0, 'active') RETURNING id`,
+        [inst, cot],
+      ),
+    ).id;
+    const tpl = primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO pi_form_templates (institution_id, version_number, title, created_by_member_id) VALUES ($1, 1, 'Base', $2) RETURNING id`,
+        [inst, miembro],
+      ),
+    ).id;
+    const copia = primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO physical_copies (product_id, asset_code, location_status, current_subscription_id) VALUES ($1, $2, 'assigned_to_school', $3) RETURNING id`,
+        [juego, `C-${randomUUID().slice(0, 10)}`, sus],
+      ),
+    ).id;
+    const prestamo = primeraFila(
+      await db.query<{ id: string }>(
+        `INSERT INTO physical_loans (subscription_id, physical_copy_id, teacher_member_id, handled_by_member_id, course_group)
+         VALUES ($1, $2, $3, $3, '4B') RETURNING id`,
+        [sus, copia, miembro],
+      ),
+    ).id;
+    return { miembro, juego, sus, tpl, prestamo };
   }
 
-  const APRENDIZAJES = 'los chicos entendieron fracciones con el tablero';
+  type Ctx = Awaited<ReturnType<typeof docenteConPrestamo>>;
+  const cargar = (c: Ctx, o: { alumnos?: number; duracion?: number; satisfaccion?: number; fecha?: string; prestamo?: string | null; clave?: string | null } = {}) =>
+    db.query(
+      `INSERT INTO game_sessions (subscription_id, physical_loan_id, product_id, teacher_member_id, template_id, session_date,
+                                  course_group, student_count, duration_minutes, general_satisfaction, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, ${o.fecha ?? 'current_date'}, '4B', $6, $7, $8, $9)`,
+      [c.sus, o.prestamo === undefined ? c.prestamo : o.prestamo, c.juego, c.miembro, c.tpl, o.alumnos ?? 28, o.duracion ?? 45, o.satisfaccion ?? 5, o.clave ?? null],
+    );
 
-  it('CHECK de alumnos 1..100 y duración 5..240 minutos', async () => {
-    const docente = await docenteConInstitucion();
-    const juego = await crearJuego();
-
-    const cargar = (alumnos: number, duracion: number): Promise<unknown> =>
-      db.query(
-        `INSERT INTO game_sessions
-           (institutional_teacher_id, product_id, session_date, group_name,
-            student_count, duration_minutes, teacher_satisfaction, key_learnings)
-         VALUES ($1, $2, current_date, '4B', $3, $4, 5, $5)`,
-        [docente, juego, alumnos, duracion, APRENDIZAJES],
-      );
-
-    await cargar(28, 45); // válido
-    await expect(cargar(0, 45)).rejects.toThrow(/check|student_count/i);
-    await expect(cargar(101, 45)).rejects.toThrow(/check|student_count/i);
-    await expect(cargar(28, 4)).rejects.toThrow(/check|duration_minutes/i);
-    await expect(cargar(28, 241)).rejects.toThrow(/check|duration_minutes/i);
+  it('CHECK de alumnos 1..200 y duración 1..480 minutos', async () => {
+    const c = await docenteConPrestamo();
+    await cargar(c, { alumnos: 200, duracion: 480 }); // válido
+    await cargar(c, { alumnos: 1, duracion: 1 }); // válido
+    await expect(cargar(c, { alumnos: 0 })).rejects.toThrow(/student_count/i);
+    await expect(cargar(c, { alumnos: 201 })).rejects.toThrow(/student_count/i);
+    await expect(cargar(c, { duracion: 0 })).rejects.toThrow(/duration_minutes/i);
+    await expect(cargar(c, { duracion: 481 })).rejects.toThrow(/duration_minutes/i);
   });
 
-  it('RN-002/004/005: fecha no futura, aprendizajes ≥ 20 caracteres y satisfacción 1..5', async () => {
-    const docente = await docenteConInstitucion();
-    const juego = await crearJuego();
+  it('fecha no futura, satisfacción 1..5 y préstamo obligatorio (RN-26.1)', async () => {
+    const c = await docenteConPrestamo();
+    await expect(cargar(c, { fecha: 'current_date + 1' })).rejects.toThrow(/session_date/i);
+    await expect(cargar(c, { satisfaccion: 6 })).rejects.toThrow(/general_satisfaction/i);
+    await expect(cargar(c, { satisfaccion: 0 })).rejects.toThrow(/general_satisfaction/i);
+    await expect(cargar(c, { prestamo: null })).rejects.toThrow(/physical_loan_id/i);
+  });
 
-    const cargar = (fecha: string, satisfaccion: number, aprendizajes: string): Promise<unknown> =>
-      db.query(
-        `INSERT INTO game_sessions
-           (institutional_teacher_id, product_id, session_date, group_name,
-            student_count, duration_minutes, teacher_satisfaction, key_learnings)
-         VALUES ($1, $2, ${fecha}, '4B', 28, 45, $3, $4)`,
-        [docente, juego, satisfaccion, aprendizajes],
-      );
-
-    await cargar('current_date', 5, APRENDIZAJES); // válido
-    await expect(cargar("current_date + 1", 5, APRENDIZAJES)).rejects.toThrow(/session_date/i);
-    await expect(cargar('current_date', 5, 'corto')).rejects.toThrow(/key_learnings/i);
-    await expect(cargar('current_date', 6, APRENDIZAJES)).rejects.toThrow(/teacher_satisfaction/i);
-    await expect(cargar('current_date', 0, APRENDIZAJES)).rejects.toThrow(/teacher_satisfaction/i);
+  it('idempotency_key única por docente', async () => {
+    const c = await docenteConPrestamo();
+    const clave = randomUUID();
+    await cargar(c, { clave });
+    await expect(cargar(c, { clave })).rejects.toThrow(/uq_game_sessions_idempotency/i);
+    await cargar(c); // sin clave: sin restricción
+    await cargar(c);
   });
 });
 

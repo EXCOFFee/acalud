@@ -99,6 +99,7 @@ import type { AdminRecuperosRepository } from './admin-recuperos.repository';
 import type { LudotecaRepository } from './ludoteca.repository';
 import type { PrestamosRepository } from './prestamos.repository';
 import type { CuestionarioPiRepository } from './cuestionario-pi.repository';
+import type { SesionesAulicasRepository } from './sesiones-aulicas.repository';
 
 export interface ReposInstitucional {
   instituciones: InstitucionRepository;
@@ -120,6 +121,7 @@ export interface ReposInstitucional {
   ludoteca: LudotecaRepository;
   prestamos: PrestamosRepository;
   cuestionarioPi: CuestionarioPiRepository;
+  sesionesAulicas: SesionesAulicasRepository;
 }
 
 /** Unit of Work de este bounded context: commit total o rollback total (ADR-002). */

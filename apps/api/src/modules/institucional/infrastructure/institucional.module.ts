@@ -50,6 +50,8 @@ import { SuscripcionController } from './http/suscripcion.controller';
 import { LudotecaController } from './http/ludoteca.controller';
 import { PrestamosController } from './http/prestamos.controller';
 import { CuestionarioPiController } from './http/cuestionario-pi.controller';
+import { SesionesAulicasController } from './http/sesiones-aulicas.controller';
+import { RegistrarSesionAulica, VerFormularioSesion } from '../application/sesiones-aulicas';
 import { PublicarVersionPi, VerCuestionarioPi, VerVersionPi } from '../application/cuestionario-pi';
 import { RegistrarDevolucion, RegistrarPrestamo, VerFormularioPrestamo, VerPrestamos } from '../application/prestamos';
 import { VerCatalogoLudoteca, VerFichaLudoteca, VerMisEscuelas } from '../application/ludoteca';
@@ -90,7 +92,6 @@ import {
   RevocarMiembro,
   VerPlantel,
 } from '../application/plantel';
-import { CargarSesionJuego } from '../application/cargar-sesion-juego';
 import { VerHistorialSesiones } from '../application/ver-historial-sesiones';
 import { VerMisJuegosAsignados } from '../application/ver-mis-juegos-asignados';
 
@@ -121,7 +122,7 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
 }
 
 @Module({
-  controllers: [SuscripcionController, LudotecaController, PrestamosController, CuestionarioPiController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController, AdminTicketsController, AdminRecuperosController],
+  controllers: [SuscripcionController, LudotecaController, PrestamosController, CuestionarioPiController, SesionesAulicasController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController, AdminTicketsController, AdminRecuperosController],
   providers: [
     {
       provide: UOW_INSTITUCIONAL,
@@ -315,6 +316,16 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       inject: [UOW_INSTITUCIONAL],
     },
     {
+      provide: VerFormularioSesion,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerFormularioSesion => new VerFormularioSesion(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: RegistrarSesionAulica,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): RegistrarSesionAulica => new RegistrarSesionAulica(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
       provide: VerMisEscuelas,
       useFactory: (uow: UnidadDeTrabajoInstitucional): VerMisEscuelas => new VerMisEscuelas(uow),
       inject: [UOW_INSTITUCIONAL],
@@ -470,12 +481,6 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       provide: VerDocentesAsignados,
       useFactory: (uow: UnidadDeTrabajoInstitucional): VerDocentesAsignados =>
         new VerDocentesAsignados(uow),
-      inject: [UOW_INSTITUCIONAL],
-    },
-    {
-      provide: CargarSesionJuego,
-      useFactory: (uow: UnidadDeTrabajoInstitucional): CargarSesionJuego =>
-        new CargarSesionJuego(uow),
       inject: [UOW_INSTITUCIONAL],
     },
     {

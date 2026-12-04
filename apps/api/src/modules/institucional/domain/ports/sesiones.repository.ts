@@ -1,4 +1,3 @@
-import type { ComandoGuardarSesion } from '../sesion-juego';
 
 /** CU-30 A12: Filtro para obtener historial de sesiones. */
 export interface FiltroSesiones {
@@ -204,12 +203,6 @@ export interface MetricasDashboard {
 
 /** CU-29, CU-30, CU-31, CU-32, CU-33: Puerto de escritura, lectura y agregación de sesiones. */
 export interface SesionesRepository {
-  /**
-   * CU-29: Aplica un comando de transición de estado e inserta la sesión.
-   * Retorna el UUID de la sesión creada.
-   */
-  ejecutarComando(comando: ComandoGuardarSesion): Promise<string>;
-  
   /**
    * CU-30: Lista las sesiones de un docente, opcionalmente filtradas por juego.
    */

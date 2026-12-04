@@ -2285,6 +2285,144 @@ paths:
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
+  /instituciones/{institucion_id}/ludoteca/sesiones/formulario:
+    get:
+      tags: [institucional]
+      summary: Préstamos propios y versión vigente del cuestionario para cargar una sesión (CU-26 v2 pasos 1–4, A1, A2, A6)
+      description: >
+        Miembro activo (docente o encargado). Préstamos propios abiertos o devueltos en los últimos
+        60 días, con habilitado=false si su suscripción cerró (A6). Si la escuela no tiene ninguna
+        plantilla, crea la base 'Seguimiento Estándar Acalud' (A2).
+      operationId: verFormularioSesion
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Formulario de carga
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [prestamos, plantilla]
+                properties:
+                  prestamos:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, titulo, codigo, curso, desde, devuelto_en, sesiones, habilitado]
+                      properties:
+                        id: { type: string, format: uuid }
+                        titulo: { type: string }
+                        codigo: { type: string }
+                        curso: { type: string }
+                        desde: { type: string, format: date-time }
+                        devuelto_en: { type: [string, 'null'], format: date-time }
+                        sesiones: { type: integer, minimum: 0 }
+                        habilitado: { type: boolean }
+                  plantilla:
+                    type: object
+                    required: [id, version, titulo, campos]
+                    properties:
+                      id: { type: string, format: uuid }
+                      version: { type: integer, minimum: 1 }
+                      titulo: { type: string }
+                      campos:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, etiqueta, tipo, opciones, obligatorio]
+                          properties:
+                            id: { type: string, format: uuid }
+                            etiqueta: { type: string }
+                            tipo: { type: string, enum: [scale_1_5, single_choice, multi_choice, boolean, short_text] }
+                            opciones: { type: [array, 'null'], items: { type: string } }
+                            obligatorio: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: A1 sin préstamos (type urn:acalud:problema:sin-prestamos).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /instituciones/{institucion_id}/ludoteca/sesiones:
+    post:
+      tags: [institucional]
+      summary: Guardar una sesión áulica de uso (CU-26 v2 pasos 5–9, A3, A4, A5, A6, A7)
+      description: >
+        Reemplaza la carga v1 (POST /docentes/me/sesiones-juego). Préstamo propio y de la escuela
+        (RN-26.1); núcleo con rangos v2 y respuestas tipadas por campo (RN-09, RN-25.1). Si la
+        versión enviada ya no es la vigente, se guarda igual con ella (A5, version_actualizada).
+        Idempotency-Key: un reintento con la misma clave devuelve la misma sesión (repetida).
+        Audita game_session_recorded.
+      operationId: guardarSesionAulica
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [prestamo_id, plantilla_id, fecha, curso, alumnos, duracion, satisfaccion]
+              properties:
+                prestamo_id: { type: string, format: uuid }
+                plantilla_id: { type: string, format: uuid }
+                fecha: { type: string, format: date }
+                curso: { type: string, maxLength: 80 }
+                alumnos: { type: integer, minimum: 1, maximum: 200 }
+                duracion: { type: integer, minimum: 1, maximum: 480 }
+                satisfaccion: { type: integer, minimum: 1, maximum: 5 }
+                respuestas:
+                  type: array
+                  items:
+                    type: object
+                    required: [campo_id, valor]
+                    properties:
+                      campo_id: { type: string, format: uuid }
+                      valor:
+                        oneOf:
+                          - type: number
+                          - type: string
+                          - type: boolean
+                          - type: array
+                            items: { type: string }
+                          - type: 'null'
+      responses:
+        '201':
+          description: Sesión registrada (o la misma, si la clave se repitió)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sesion_id, version_actualizada, repetida]
+                properties:
+                  sesion_id: { type: string, format: uuid }
+                  version_actualizada: { type: boolean, description: 'A5' }
+                  repetida: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: A6 suscripción cerrada (type urn:acalud:problema:sesiones-cerradas).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: A3 sesión inválida (type urn:acalud:problema:sesion-invalida) con `errores` por campo.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /instituciones/{institucion_id}/inventario:
     get:
       tags: [institucional]
@@ -2655,39 +2793,6 @@ paths:
         '401': { $ref: '#/components/responses/Problem401' }
 
   /docentes/me/sesiones-juego:
-    post:
-      tags: [institucional]
-      summary: Cargar una sesión de uso de un juego (CU-29)
-      operationId: cargarSesionJuego
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/SesionJuegoInput' }
-      responses:
-        '201':
-          description: Sesión registrada (respuesta en camelCase)
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [sessionId]
-                properties:
-                  sessionId: { type: string, format: uuid }
-        '401': { $ref: '#/components/responses/Problem401' }
-        '403':
-          description: >
-            El docente no tiene asignado ese juego (CU-29 A7.3: 403, no 404 — el juego existe,
-            falta la asignación). `title: "No tenés asignado este producto"`; `detail` con el
-            mensaje para el usuario de A7.4.
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
-        '422':
-          description: Entrada inválida (fecha futura, aprendizajes < 20 caracteres, etc.) o docente no vinculado
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
     get:
       tags: [institucional]
       summary: Historial de mis sesiones (CU-30)
@@ -5453,7 +5558,7 @@ components:
             type: object
             required: [campo, mensaje]
             properties:
-              campo: { type: [integer, 'null'], description: 'Índice del campo; null = error general' }
+              campo: { type: [integer, string, 'null'], description: 'Índice del campo (CU-25) o clave (CU-26: fecha, curso, alumnos, duracion, satisfaccion o el id del campo del PI); null = error general' }
               mensaje: { type: string }
 
     CampoPi:
@@ -6701,20 +6806,6 @@ components:
         dificultades_frecuentes:
           type: array
           items: { $ref: '#/components/schemas/PalabraFrecuente' }
-
-    SesionJuegoInput:
-      type: object
-      required: [producto_id, fecha_uso, grupo, cantidad_estudiantes, duracion_minutos, satisfaccion_docente, aprendizajes_clave, reutilizaria]
-      properties:
-        producto_id: { type: string, format: uuid }
-        fecha_uso: { type: string, format: date, description: No puede ser futura (RN-002) }
-        grupo: { type: string, minLength: 1 }
-        cantidad_estudiantes: { type: integer, minimum: 1 }
-        duracion_minutos: { type: integer, minimum: 1 }
-        satisfaccion_docente: { type: integer, minimum: 1, maximum: 5 }
-        aprendizajes_clave: { type: string, minLength: 20 }
-        dificultades: { type: [string, 'null'] }
-        reutilizaria: { type: boolean }
 
     SesionJuegoResumen:
       type: object

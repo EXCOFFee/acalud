@@ -738,3 +738,45 @@ export class VersionPiNoEncontrada extends ErrorDeDominio {
     super('No encontramos esa versión del cuestionario.');
   }
 }
+
+// ── CU-26 (v2) · Cargar Sesión Áulica ───────────────────────────────────────────────────────
+
+/** CU-26 A1: el docente todavía no retiró ningún juego. */
+export class SinPrestamosParaSesion extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Todavía no tenés juegos retirados de la ludoteca para registrar una sesión. Consultá los títulos disponibles y pedí tu primer préstamo al Encargado.');
+  }
+}
+
+/** CU-26 A6: suscripción cerrada, solo lectura. */
+export class CargaSesionesCerrada extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('La suscripción de este préstamo ya está cerrada: no se pueden cargar sesiones nuevas. Podés consultar tus sesiones registradas.');
+  }
+}
+
+/** CU-26 RN-26.1: el préstamo no existe, es de otra escuela o de otro docente. */
+export class PrestamoNoPropio extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Solo podés cargar sesiones sobre préstamos de juegos que retiraste vos.');
+  }
+}
+
+/** CU-26 A3: núcleo o respuestas inválidos, con el error de cada campo. */
+export class SesionInvalida extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(readonly errores: { campo: string | null; mensaje: string }[]) {
+    super(errores.map((e) => e.mensaje).join(' '));
+  }
+}
+
+/** CU-26 paso 7: la versión del cuestionario no es de esta escuela. */
+export class CuestionarioSesionInvalido extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor() {
+    super('El cuestionario de la sesión no corresponde a tu escuela. Refrescá el formulario.');
+  }
+}

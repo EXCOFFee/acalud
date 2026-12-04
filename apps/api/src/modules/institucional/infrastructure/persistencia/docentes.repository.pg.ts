@@ -227,7 +227,7 @@ export class DocentesRepositoryPg implements DocentesRepository {
          JOIN institution_members it ON it.id = a.institutional_teacher_id
          JOIN products p ON p.id = a.product_id
          LEFT JOIN game_sessions gs
-           ON gs.institutional_teacher_id = it.id AND gs.product_id = a.product_id
+           ON gs.teacher_member_id = it.id AND gs.product_id = a.product_id
         WHERE it.user_id = $1 AND it.status = 'active' AND a.status = 'active'
         GROUP BY p.id, p.name
         ORDER BY p.name ASC`,

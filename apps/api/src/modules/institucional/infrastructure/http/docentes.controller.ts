@@ -1,12 +1,9 @@
-import { Controller, Get, Post, Body, Req, UseGuards, Query, Param, HttpCode, UnauthorizedException, HttpException } from '@nestjs/common';
+import { Controller, Get, Req, UseGuards, Query, Param, UnauthorizedException, HttpException } from '@nestjs/common';
 import { AuthGuard } from '../../../../platform/auth/auth.guard';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
-import { CargarSesionJuego } from '../../application/cargar-sesion-juego';
 import { VerHistorialSesiones } from '../../application/ver-historial-sesiones';
 import { VerMisJuegosAsignados } from '../../application/ver-mis-juegos-asignados';
 import {
-  CargarSesionBody,
-  cargarSesionSchema,
   type ListadoSesionesQuery,
   listadoSesionesQuerySchema,
 } from './docentes.esquemas';
@@ -33,7 +30,6 @@ function mapearErrorLocal(error: unknown): never {
 @Controller('docentes/me')
 export class DocentesController {
   constructor(
-    private readonly cargarSesion: CargarSesionJuego,
     private readonly verHistorialSesiones: VerHistorialSesiones,
     private readonly verMisJuegosAsignados: VerMisJuegosAsignados
   ) {}
@@ -46,30 +42,7 @@ export class DocentesController {
     return await this.verMisJuegosAsignados.ejecutar(req.autenticado.id);
   }
 
-  @Post('sesiones-juego')
-  @UseGuards(AuthGuard)
-  @HttpCode(201)
-  async registrarSesion(
-    @Req() req: RequestAutenticada,
-    @Body(new ZodValidationPipe(cargarSesionSchema)) body: CargarSesionBody
-  ) {
-    if (!req.autenticado) throw new UnauthorizedException();
-    try {
-      return await this.cargarSesion.ejecutar(req.autenticado.id, {
-        productoId: body.producto_id,
-        fechaUso: body.fecha_uso,
-        grupo: body.grupo,
-        estudiantes: body.cantidad_estudiantes,
-        duracionMinutos: body.duracion_minutos,
-        satisfaccionDocente: body.satisfaccion_docente,
-        aprendizajesClave: body.aprendizajes_clave,
-        dificultades: body.dificultades ?? null,
-        reutilizaria: body.reutilizaria
-      });
-    } catch (error) {
-      mapearErrorLocal(error);
-    }
-  }
+  // CU-29 v1 (carga de sesión) retirado: lo reemplaza CU-26 v2 (POST /instituciones/{id}/ludoteca/sesiones).
 
   // CU-30: Ver Historial de Sesiones Cargadas
   @Get('sesiones-juego')

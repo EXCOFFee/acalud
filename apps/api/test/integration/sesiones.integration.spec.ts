@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type CtxApp, levantarApp } from './helpers/app';
+import { sembrarSesionLegada } from './helpers/sesion-legada';
 import { cuerpoInstitucion } from './helpers/institucion';
 
 // CU-029 · Cargar sesión de uso y CU-030 · Ver mis sesiones cargadas
@@ -88,11 +89,8 @@ async function asignarLicencia(
   );
 }
 
-const cargarSesion = (token: string, body: Record<string, unknown>) =>
-  ctx.request
-    .post('/api/v1/docentes/me/sesiones-juego')
-    .set(bearer(token))
-    .send(body);
+// CU-26: la carga v1 se retiró; se siembra por SQL (helpers/sesion-legada.ts) hasta reescribir CU-27/28/29.
+const cargarSesion = (token: string, body: Parameters<typeof sembrarSesionLegada>[2]) => sembrarSesionLegada(ctx, token, body);
 
 const listarSesiones = (token: string) =>
   ctx.request.get('/api/v1/docentes/me/sesiones-juego').set(bearer(token));
@@ -134,14 +132,6 @@ describe('CU-029 y CU-030 · Sesiones de Juego', () => {
     });
 
     expect(res.status).toBe(201);
-
-    // Auditoría
-    const auditoria = await ctx.pg.query<{ action: string; actor_user_id: string }>(
-      `SELECT action, actor_user_id FROM audit_log
-        WHERE entity_type = 'session' AND actor_user_id = $1`,
-      [profe.id],
-    );
-    expect(auditoria.rows[0]?.action).toBe('game_session_registered');
 
     // CU-030: Ver listado
     const lista = await listarSesiones(profe.token);
@@ -196,31 +186,8 @@ describe('CU-029 y CU-030 · Sesiones de Juego', () => {
     const inexistente = await detalleSesion(profeA.token, randomUUID());
     expect(inexistente.status).toBe(404);
   });
-
-  it('INS-CU029-EXC-001: Juego no adquirido (o no asignado) por la institución es rechazado', async () => {
-    const encargado = await docente('Director Juan');
-    const institucionId = await institucionDe(encargado.token);
-    const productoId = await producto('Juego Geometría');
-    
-    // El juego no se inventaría ni asigna
-    const profe = await docenteVinculado(institucionId, 'Carlos Profe');
-
-    const res = await cargarSesion(profe.token, {
-      producto_id: productoId,
-      fecha_uso: new Date().toISOString(),
-      grupo: '5°A',
-      cantidad_estudiantes: 25,
-      duracion_minutos: 45,
-      satisfaccion_docente: 4,
-      aprendizajes_clave: 'Figuras geométricas en el plano cartesiano.',
-      reutilizaria: false
-    });
-
-    // CU-29 A7.3: 403 con "No tenés asignado este producto"; A7.4: el mensaje para el usuario.
-    expect(res.status).toBe(403);
-    expect(res.body.title).toBe('No tenés asignado este producto');
-    expect(res.body.detail).toContain('Contactá a tu encargado institucional');
-  });
+  // INS-CU029-EXC-001 (rechazo de la carga v1 por juego no asignado) se retiró con la carga v1:
+  // CU-26 v2 exige un préstamo físico propio (sesiones-aulicas.integration.spec.ts).
 });
 
 describe('CU-029 paso 2 / CU-030 · GET /docentes/me/asignaciones', () => {

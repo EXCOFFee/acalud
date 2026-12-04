@@ -3,6 +3,7 @@ import ExcelJS from 'exceljs';
 import pdfParse from 'pdf-parse';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type CtxApp, levantarApp } from './helpers/app';
+import { sembrarSesionLegada } from './helpers/sesion-legada';
 import { cuerpoInstitucion } from './helpers/institucion';
 
 // CU-31 · Ver reporte de uso institucional (KPIs, serie temporal, nube de palabras).
@@ -83,8 +84,8 @@ async function asignarLicencia(
   );
 }
 
-const cargarSesion = (token: string, body: Record<string, unknown>) =>
-  ctx.request.post('/api/v1/docentes/me/sesiones-juego').set(bearer(token)).send(body);
+// CU-26: la carga v1 se retiró; se siembra por SQL (helpers/sesion-legada.ts) hasta reescribir CU-27/28/29.
+const cargarSesion = (token: string, body: Parameters<typeof sembrarSesionLegada>[2]) => sembrarSesionLegada(ctx, token, body);
 
 const verReporte = (token: string, institucionId: string, qs = '') =>
   ctx.request.get(`/api/v1/instituciones/${institucionId}/reportes/uso${qs}`).set(bearer(token));
