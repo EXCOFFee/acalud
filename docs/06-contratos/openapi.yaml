@@ -53,6 +53,10 @@ tags:
     description: >
       CU-31 (v2) · Inventario y Compras a Editoriales: lotes mayoristas y de producción propia,
       stock B2C vs. flota en comodato y ejemplares serializados. Solo `role = admin`.
+  - name: admin-suscripciones
+    description: >
+      CU-34 (v2) · Suscripciones, Tickets y Acta de Recupero: validación de pagos, asignación de
+      flota serializada, renovaciones y mora, tickets y cierre. Solo `role = admin`.
   - name: admin-catalogo
     description: >
       ABM de productos (+ descuento mayorista CU-22), categorías, demos y recursos (CU-19).
@@ -3897,6 +3901,99 @@ paths:
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '422': { $ref: '#/components/responses/Problem422' }
+  /admin/suscripciones:
+    get:
+      tags: [admin-suscripciones]
+      summary: Bandeja de suscripciones (CU-34 v2, pasos 1–3)
+      description: Altas pendientes de activación primero, después pagos por revisar y vencimientos próximos (RNF-01).
+      operationId: listarSuscripcionesAdmin
+      parameters:
+        - { name: estado, in: query, schema: { type: string, enum: [pending_payment, active, past_due, cancellation_requested, retrieving, closed, cancelled] } }
+        - { name: institucion, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: tamanio, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Página de suscripciones
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, numero_presupuesto, institucion, estado, ciclo, precio, inicio, proximo_vencimiento, pagos_por_revisar, alerta]
+                      properties:
+                        id: { type: string, format: uuid }
+                        numero_presupuesto: { type: integer }
+                        institucion: { type: string }
+                        estado: { type: string, enum: [pending_payment, active, past_due, cancellation_requested, retrieving, closed, cancelled] }
+                        ciclo: { type: string, enum: [monthly, annual] }
+                        precio: { type: number }
+                        inicio: { type: [string, 'null'], format: date }
+                        proximo_vencimiento: { type: [string, 'null'], format: date }
+                        pagos_por_revisar: { type: integer }
+                        alerta: { type: [string, 'null'], enum: [activar, pago_por_revisar, vence_pronto, null] }
+                  paginacion:
+                    type: object
+                    required: [pagina, tamanio, total]
+                    properties:
+                      pagina: { type: integer }
+                      tamanio: { type: integer }
+                      total: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /admin/suscripciones/{suscripcion_id}:
+    get:
+      tags: [admin-suscripciones]
+      summary: Ficha de la suscripción y checklist de activación (CU-34 v2, pasos 4–5)
+      operationId: verFichaSuscripcion
+      parameters:
+        - name: suscripcion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FichaSuscripcion' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+  /admin/suscripciones/{suscripcion_id}/pagos/{pago_id}/comprobante:
+    get:
+      tags: [admin-suscripciones]
+      summary: Visor seguro del comprobante de un pago (CU-34 v2, RNF-02)
+      operationId: verComprobantePagoAdmin
+      parameters:
+        - name: suscripcion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: pago_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Enlace firmado de vida corta
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expira_en_segundos]
+                properties:
+                  url: { type: string, format: uri }
+                  expira_en_segundos: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
   /admin/categories:
     get:
       tags: [admin-catalogo]
@@ -5015,6 +5112,72 @@ components:
         unidades_b2c: { type: integer }
         ejemplares: { type: integer }
         codigos: { type: array, items: { type: string }, description: 'asset_code generados (etiquetas)' }
+    FichaSuscripcion:
+      type: object
+      required: [id, numero_presupuesto, estado, ciclo, precio, inicio, proximo_vencimiento, jornadas_incluidas, institucion, pagos, items, asignados]
+      properties:
+        id: { type: string, format: uuid }
+        numero_presupuesto: { type: integer }
+        estado: { type: string, enum: [pending_payment, active, past_due, cancellation_requested, retrieving, closed, cancelled] }
+        ciclo: { type: string, enum: [monthly, annual] }
+        precio: { type: number }
+        inicio: { type: [string, 'null'], format: date }
+        proximo_vencimiento: { type: [string, 'null'], format: date }
+        jornadas_incluidas: { type: integer }
+        institucion:
+          type: object
+          required: [id, razon_social, cuit, entidad_facturacion]
+          properties:
+            id: { type: string, format: uuid }
+            razon_social: { type: string }
+            cuit: { type: string }
+            entidad_facturacion: { type: [string, 'null'] }
+        pagos:
+          type: array
+          items:
+            type: object
+            required: [id, periodo_inicio, periodo_fin, importe, metodo, estado, motivo_rechazo, acreditado_en, tiene_comprobante]
+            properties:
+              id: { type: string, format: uuid }
+              periodo_inicio: { type: string, format: date }
+              periodo_fin: { type: string, format: date }
+              importe: { type: number }
+              metodo: { type: string, enum: [transfer, purchase_order, mercado_pago] }
+              estado: { type: string, enum: [pending_review, approved, rejected] }
+              motivo_rechazo: { type: [string, 'null'] }
+              acreditado_en: { type: [string, 'null'], format: date-time }
+              tiene_comprobante: { type: boolean }
+        items:
+          type: array
+          description: Checklist de flota (b2b_quote_items) con los ejemplares disponibles en orden FIFO
+          items:
+            type: object
+            required: [producto_id, titulo, sku, cantidad, disponibles]
+            properties:
+              producto_id: { type: string, format: uuid }
+              titulo: { type: string }
+              sku: { type: [string, 'null'] }
+              cantidad: { type: integer }
+              disponibles:
+                type: array
+                items:
+                  type: object
+                  required: [id, codigo, adquirida_en]
+                  properties:
+                    id: { type: string, format: uuid }
+                    codigo: { type: string }
+                    adquirida_en: { type: string, format: date }
+        asignados:
+          type: array
+          items:
+            type: object
+            required: [id, codigo, titulo, ubicacion, condicion]
+            properties:
+              id: { type: string, format: uuid }
+              codigo: { type: string }
+              titulo: { type: string }
+              ubicacion: { type: string }
+              condicion: { type: string }
     PaqueteBase:
       type: object
       required: [id, nombre, descripcion, nivel_id, nivel_nombre, precio_mensual, precio_anual, jornadas_incluidas, activo, items]

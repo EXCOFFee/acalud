@@ -93,6 +93,7 @@ import type { CotizacionesRepository } from './cotizaciones.repository';
 import type { PresupuestosRepository } from './presupuestos.repository';
 import type { AprobacionRepository } from './aprobacion.repository';
 import type { SuscripcionRepository } from './suscripcion.repository';
+import type { AdminSuscripcionesRepository } from './admin-suscripciones.repository';
 
 export interface ReposInstitucional {
   instituciones: InstitucionRepository;
@@ -108,6 +109,7 @@ export interface ReposInstitucional {
   presupuestos: PresupuestosRepository;
   aprobacion: AprobacionRepository;
   suscripcion: SuscripcionRepository;
+  adminSuscripciones: AdminSuscripcionesRepository;
 }
 
 /** Unit of Work de este bounded context: commit total o rollback total (ADR-002). */

@@ -17,6 +17,7 @@ import { CotizacionesRepositoryPg } from './cotizaciones.repository.pg';
 import { PresupuestosRepositoryPg } from './presupuestos.repository.pg';
 import { AprobacionRepositoryPg } from './aprobacion.repository.pg';
 import { SuscripcionRepositoryPg } from './suscripcion.repository.pg';
+import { AdminSuscripcionesRepositoryPg } from './admin-suscripciones.repository.pg';
 
 /**
  * Unit of Work del BC Institucional. Propia del módulo por la regla de fronteras (ADR-002):
@@ -43,6 +44,7 @@ export class UnidadDeTrabajoInstitucionalPg implements UnidadDeTrabajoInstitucio
         presupuestos: new PresupuestosRepositoryPg(client),
         aprobacion: new AprobacionRepositoryPg(client),
         suscripcion: new SuscripcionRepositoryPg(client),
+        adminSuscripciones: new AdminSuscripcionesRepositoryPg(client),
       });
       await client.query('COMMIT');
       return resultado;

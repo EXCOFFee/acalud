@@ -47,6 +47,8 @@ import { IniciarPagoMercadoPagoB2B, ProcesarPagoMercadoPagoB2B } from '../applic
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../../../platform/pagos/payment-provider.port';
 import { WebhookMercadoPagoB2BController } from './http/webhook-mp-b2b.controller';
 import { SuscripcionController } from './http/suscripcion.controller';
+import { AdminSuscripcionesController } from './http/admin-suscripciones.controller';
+import { VerComprobanteAdmin, VerFichaSuscripcion, VerSuscripcionesAdmin } from '../application/admin-suscripciones';
 import { InformarPagoSuscripcion, VerComprobantePago, VerEscuelasEncargadas, VerLudoteca } from '../application/suscripcion';
 import { STORAGE_PROVIDER, type StorageProvider } from '../../../platform/storage/storage-provider.port';
 import { AdminCotizacionesController } from './http/admin-cotizaciones.controller';
@@ -92,7 +94,7 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
 }
 
 @Module({
-  controllers: [SuscripcionController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController],
+  controllers: [SuscripcionController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController],
   providers: [
     {
       provide: UOW_INSTITUCIONAL,
@@ -148,6 +150,21 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       provide: InformarPagoSuscripcion,
       useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): InformarPagoSuscripcion =>
         new InformarPagoSuscripcion(uow, storage),
+      inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
+    },
+    {
+      provide: VerSuscripcionesAdmin,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerSuscripcionesAdmin => new VerSuscripcionesAdmin(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerFichaSuscripcion,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerFichaSuscripcion => new VerFichaSuscripcion(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerComprobanteAdmin,
+      useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): VerComprobanteAdmin => new VerComprobanteAdmin(uow, storage),
       inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
     },
     {

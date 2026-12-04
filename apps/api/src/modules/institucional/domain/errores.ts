@@ -497,3 +497,11 @@ export class PagoNoReemplazable extends ErrorDeDominio {
     super('Solo se puede reemplazar un comprobante rechazado.');
   }
 }
+
+/** CU-34: la suscripción no existe (Backoffice). → 404. */
+export class SuscripcionNoEncontrada extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('La suscripción no existe.');
+  }
+}
