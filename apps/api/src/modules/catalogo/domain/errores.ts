@@ -234,3 +234,11 @@ export class PaqueteNoEncontrado extends ErrorDeDominio {
     super('No encontramos ese paquete base.');
   }
 }
+
+/** CU-31: la compra no existe. → 404. */
+export class CompraNoEncontrada extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('La compra no existe.');
+  }
+}

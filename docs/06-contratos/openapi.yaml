@@ -49,6 +49,10 @@ tags:
     description: >
       CU-33 (v2) · Cotizaciones y Presupuestos B2B del Backoffice: bandeja, editor del
       presupuesto formal y emisión en PDF. Solo `role = admin` (AuthGuard + AdminGuard → 403).
+  - name: admin-inventario
+    description: >
+      CU-31 (v2) · Inventario y Compras a Editoriales: lotes mayoristas y de producción propia,
+      stock B2C vs. flota en comodato y ejemplares serializados. Solo `role = admin`.
   - name: admin-catalogo
     description: >
       ABM de productos (+ descuento mayorista CU-22), categorías, demos y recursos (CU-19).
@@ -3523,6 +3527,140 @@ paths:
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
+  /admin/inventario/compras:
+    get:
+      tags: [admin-inventario]
+      summary: Compras a editoriales / lotes (CU-31 v2, paso 3)
+      description: Filtrable por editorial, estado y fecha de compra; las pendientes primero.
+      operationId: listarComprasAdmin
+      parameters:
+        - { name: editorial_id, in: query, schema: { type: string, format: uuid } }
+        - { name: estado, in: query, schema: { type: string, enum: [ordered, received, cancelled] } }
+        - { name: desde, in: query, schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: tamanio, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Página de compras
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items: { $ref: '#/components/schemas/CompraAdminFila' }
+                  paginacion:
+                    type: object
+                    required: [pagina, tamanio, total]
+                    properties:
+                      pagina: { type: integer }
+                      tamanio: { type: integer }
+                      total: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /admin/inventario/compras/{compra_id}:
+    get:
+      tags: [admin-inventario]
+      summary: Detalle de una compra con sus ítems y códigos generados (CU-31 v2)
+      operationId: verCompraAdmin
+      parameters:
+        - name: compra_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Compra
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompraAdminDetalle' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+  /admin/inventario/stock:
+    get:
+      tags: [admin-inventario]
+      summary: Resumen de stock segregado por juego (CU-31 v2, paso 3)
+      operationId: verStockSegregado
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: editorial_id, in: query, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Stock B2C y flota por ubicación (las bajas no cuentan)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [productos]
+                properties:
+                  productos:
+                    type: array
+                    items:
+                      type: object
+                      required: [producto_id, titulo, sku, editorial, stock_b2c, en_deposito, en_escuelas, en_mantenimiento, retiro_pendiente]
+                      properties:
+                        producto_id: { type: string, format: uuid }
+                        titulo: { type: string }
+                        sku: { type: [string, 'null'] }
+                        editorial: { type: [string, 'null'] }
+                        stock_b2c: { type: integer }
+                        en_deposito: { type: integer }
+                        en_escuelas: { type: integer }
+                        en_mantenimiento: { type: integer }
+                        retiro_pendiente: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /admin/inventario/flota:
+    get:
+      tags: [admin-inventario]
+      summary: Flota serializada (physical_copies) con búsqueda (CU-31 v2, paso 3)
+      operationId: verFlotaSerializada
+      parameters:
+        - { name: q, in: query, description: 'Código patrimonial o título', schema: { type: string, maxLength: 100 } }
+        - { name: condicion, in: query, schema: { type: string, enum: [intact, incomplete, damaged, retired] } }
+        - { name: ubicacion, in: query, schema: { type: string, enum: [warehouse, assigned_to_school, on_loan, in_maintenance, pending_retrieval, lost, transferred_to_retail] } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: tamanio, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Página de ejemplares
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, codigo, producto_id, titulo, condicion, ubicacion, adquirida_en, escuela, sin_prestamos]
+                      properties:
+                        id: { type: string, format: uuid }
+                        codigo: { type: string }
+                        producto_id: { type: string, format: uuid }
+                        titulo: { type: string }
+                        condicion: { type: string, enum: [intact, incomplete, damaged, retired] }
+                        ubicacion: { type: string, enum: [warehouse, assigned_to_school, on_loan, in_maintenance, pending_retrieval, lost, transferred_to_retail] }
+                        adquirida_en: { type: string, format: date }
+                        escuela: { type: [string, 'null'] }
+                        sin_prestamos: { type: boolean }
+                  paginacion:
+                    type: object
+                    required: [pagina, tamanio, total]
+                    properties:
+                      pagina: { type: integer }
+                      tamanio: { type: integer }
+                      total: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '422': { $ref: '#/components/responses/Problem422' }
   /admin/categories:
     get:
       tags: [admin-catalogo]
@@ -4588,6 +4726,51 @@ components:
               acreditado_en: { type: [string, 'null'], format: date-time }
               tiene_comprobante: { type: boolean }
               reemplazable: { type: boolean, description: 'A5: rechazado y sin otro comprobante vigente para el período' }
+    CompraAdminFila:
+      type: object
+      required: [id, numero, editorial, fecha, factura, estado, total, unidades]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: integer }
+        editorial: { type: string }
+        fecha: { type: string, format: date }
+        factura: { type: [string, 'null'] }
+        estado: { type: string, enum: [ordered, received, cancelled] }
+        total: { type: number }
+        unidades: { type: integer }
+    CompraAdminDetalle:
+      allOf:
+        - { $ref: '#/components/schemas/CompraAdminFila' }
+        - type: object
+          required: [editorial_id, marca_propia, notas, registrada_por, items, codigos]
+          properties:
+            editorial_id: { type: string, format: uuid }
+            marca_propia: { type: boolean }
+            notas: { type: [string, 'null'] }
+            registrada_por: { type: [string, 'null'] }
+            items:
+              type: array
+              items:
+                type: object
+                required: [producto_id, titulo, sku, cantidad, retail, comodato, costo_unitario, subtotal]
+                properties:
+                  producto_id: { type: string, format: uuid }
+                  titulo: { type: string }
+                  sku: { type: [string, 'null'] }
+                  cantidad: { type: integer }
+                  retail: { type: integer }
+                  comodato: { type: integer }
+                  costo_unitario: { type: number }
+                  subtotal: { type: number }
+            codigos:
+              type: array
+              description: Códigos patrimoniales generados al recibir (etiquetas)
+              items:
+                type: object
+                required: [producto_id, codigo]
+                properties:
+                  producto_id: { type: string, format: uuid }
+                  codigo: { type: string }
     PaqueteBase:
       type: object
       required: [id, nombre, descripcion, nivel_id, nivel_nombre, precio_mensual, precio_anual, jornadas_incluidas, activo, items]

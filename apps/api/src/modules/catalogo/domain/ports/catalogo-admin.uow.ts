@@ -5,6 +5,7 @@ import type { RecursosAdminRepository } from './recursos-admin.repository';
 import type { EditorialesAdminRepository } from './editoriales-admin.repository';
 import type { TaxonomiaAdminRepository } from './taxonomia-admin.repository';
 import type { PaquetesAdminRepository } from './paquetes-admin.repository';
+import type { InventarioAdminRepository } from './inventario-admin.repository';
 
 /** Acciones v2 de CU-30 (patrón `<entidad>_<verbo>`, como product_created del CU). */
 export type AccionAuditoriaV2 =
@@ -20,10 +21,17 @@ export type AccionAuditoriaV2 =
   | 'subject_deleted'
   | 'soft_skill_deleted'
   | 'package_created'
-  | 'package_updated';
+  | 'package_updated'
+  // CU-31 (v2).
+  | 'supplier_purchase_ordered'
+  | 'supplier_purchase_received'
+  | 'supplier_purchase_cancelled'
+  | 'inventory_reallocated_to_comodato'
+  | 'inventory_reallocated_to_retail'
+  | 'physical_copy_retired';
 
 /** Nombres de tabla v2 (entity_name de los CU). */
-export type EntidadAuditoriaV2 = 'products' | 'editorial_partners' | 'subjects' | 'soft_skills' | 'ludoteca_packages';
+export type EntidadAuditoriaV2 = 'products' | 'editorial_partners' | 'subjects' | 'soft_skills' | 'ludoteca_packages' | 'supplier_purchases' | 'physical_copies';
 
 /** Auditoría propia del BC (RN-002/RNF-002, CU-19). Cada contexto declara la suya: ADR-002. */
 export interface AuditoriaCatalogo {
@@ -50,6 +58,7 @@ export interface ReposCatalogoAdmin {
   editoriales: EditorialesAdminRepository;
   taxonomia: TaxonomiaAdminRepository;
   paquetes: PaquetesAdminRepository;
+  inventario: InventarioAdminRepository;
   auditoria: AuditoriaCatalogo;
 }
 

@@ -1,4 +1,5 @@
 import { PaquetesAdminRepositoryPg } from './paquetes-admin.repository.pg';
+import { InventarioAdminRepositoryPg } from './inventario-admin.repository.pg';
 import { TaxonomiaAdminRepositoryPg } from './taxonomia-admin.repository.pg';
 import { EditorialesAdminRepositoryPg } from './editoriales-admin.repository.pg';
 import type { Pool } from 'pg';
@@ -28,6 +29,7 @@ export class UnidadDeTrabajoCatalogoAdminPg implements UnidadDeTrabajoCatalogoAd
         editoriales: new EditorialesAdminRepositoryPg(client),
         taxonomia: new TaxonomiaAdminRepositoryPg(client),
         paquetes: new PaquetesAdminRepositoryPg(client),
+        inventario: new InventarioAdminRepositoryPg(client),
         auditoria: new AuditoriaCatalogoPg(client),
       });
       await client.query('COMMIT');

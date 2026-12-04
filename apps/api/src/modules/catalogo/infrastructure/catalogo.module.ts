@@ -1,4 +1,6 @@
 import { AdminPaquetesController } from './http/admin-paquetes.controller';
+import { AdminInventarioController } from './http/admin-inventario.controller';
+import { VerCompraAdmin, VerComprasAdmin, VerFlota, VerStockSegregado } from '../application/inventario-admin';
 import { GuardarPaquete, ListarPaquetesAdmin } from '../application/paquetes-admin';
 import { AdminTaxonomiaController } from './http/admin-taxonomia.controller';
 import { EliminarTerminoTaxonomia, GuardarTerminoTaxonomia, VerTaxonomia } from '../application/taxonomia-admin';
@@ -78,6 +80,7 @@ import { FavoritosController } from './http/favoritos.controller';
     AdminEditorialesController,
     AdminTaxonomiaController,
     AdminPaquetesController,
+    AdminInventarioController,
     AdminDemosController,
     AdminRecursosController,
     EditorialesController,
@@ -177,6 +180,26 @@ import { FavoritosController } from './http/favoritos.controller';
       inject: [UOW_CATALOGO_ADMIN],
     },
     // CU-30 (v2) A4 · Paquetes base B2B.
+    {
+      provide: VerComprasAdmin,
+      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): VerComprasAdmin => new VerComprasAdmin(uow),
+      inject: [UOW_CATALOGO_ADMIN],
+    },
+    {
+      provide: VerCompraAdmin,
+      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): VerCompraAdmin => new VerCompraAdmin(uow),
+      inject: [UOW_CATALOGO_ADMIN],
+    },
+    {
+      provide: VerStockSegregado,
+      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): VerStockSegregado => new VerStockSegregado(uow),
+      inject: [UOW_CATALOGO_ADMIN],
+    },
+    {
+      provide: VerFlota,
+      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): VerFlota => new VerFlota(uow),
+      inject: [UOW_CATALOGO_ADMIN],
+    },
     {
       provide: ListarPaquetesAdmin,
       useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): ListarPaquetesAdmin => new ListarPaquetesAdmin(uow),
