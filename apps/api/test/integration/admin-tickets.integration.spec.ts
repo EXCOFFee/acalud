@@ -99,3 +99,59 @@ describe('CU-34 · bandeja y ciclo del ticket (A3, A4)', () => {
     expect((await api('get', `/tickets/${randomUUID()}`)).status).toBe(404);
   });
 });
+
+describe('CU-34 · A3 movimientos de ejemplares por mantenimiento o reposición', () => {
+  const copia = async (id: string) =>
+    (await ctx.pg.query<{ location_status: string; condition_status: string; current_subscription_id: string | null }>(
+      `SELECT location_status, condition_status, current_subscription_id FROM physical_copies WHERE id = $1`,
+      [id],
+    )).rows[0]!;
+
+  it('retirar el averiado → mantenimiento; asignar reemplazo del mismo juego; reingresar el reparado', async () => {
+    const s = await activa(1);
+    const original = s.asignados[0]!;
+    await ctx.pg.query(`UPDATE physical_copies SET condition_status = 'damaged' WHERE id = $1`, [original]);
+    const t = await ticket(s.suscripcionId, 'replacement', original);
+
+    const ret = await api('post', `/tickets/${t}/retiro-ejemplar`);
+    expect(ret.status).toBe(200);
+    expect(await copia(original)).toEqual({ location_status: 'in_maintenance', condition_status: 'damaged', current_subscription_id: null });
+    expect((await api('post', `/tickets/${t}/retiro-ejemplar`)).body.detail).toBe('El ejemplar ya no está en la escuela.');
+
+    const det = (await api('get', `/tickets/${t}`)).body as { reemplazos_disponibles: { id: string; codigo: string }[] };
+    const reemplazo = det.reemplazos_disponibles[0]!;
+    const asig = await api('post', `/tickets/${t}/reemplazo`, { ejemplar_id: reemplazo.id });
+    expect(asig.status).toBe(200);
+    expect(asig.body).toEqual({ codigo: reemplazo.codigo });
+    expect(await copia(reemplazo.id)).toMatchObject({ location_status: 'assigned_to_school', current_subscription_id: s.suscripcionId });
+    expect((await api('post', `/tickets/${t}/reemplazo`, { ejemplar_id: reemplazo.id })).body.detail).toBe(`${reemplazo.codigo} ya no está disponible en depósito: elegí otro.`);
+
+    const rein = await api('post', `/tickets/${t}/reingreso`);
+    expect(rein.status).toBe(200);
+    expect(await copia(original)).toEqual({ location_status: 'assigned_to_school', condition_status: 'intact', current_subscription_id: s.suscripcionId });
+    const acciones = await ctx.pg.query<{ action: string }>(
+      `SELECT action FROM audit_log WHERE action IN ('physical_copy_withdrawn_to_maintenance', 'physical_copy_replacement_assigned', 'physical_copy_returned_repaired')
+          AND new_values->>'ticket' = $1 ORDER BY created_at`,
+      [t],
+    );
+    expect(acciones.rows.map((r) => r.action)).toEqual(['physical_copy_withdrawn_to_maintenance', 'physical_copy_replacement_assigned', 'physical_copy_returned_repaired']);
+  });
+
+  it('un ejemplar prestado a un docente no se retira; el reemplazo tiene que ser del mismo juego', async () => {
+    const s = await activa(1);
+    const original = s.asignados[0]!;
+    await ctx.pg.query(`UPDATE physical_copies SET location_status = 'on_loan' WHERE id = $1`, [original]);
+    const t = await ticket(s.suscripcionId, 'maintenance', original);
+    expect((await api('post', `/tickets/${t}/retiro-ejemplar`)).body.detail).toBe('El ejemplar está prestado a un docente: hay que esperar su devolución.');
+
+    const otroJuego = await b2b.juego('Otro juego', 1);
+    const ajeno = (await ctx.pg.query<{ id: string }>(`SELECT id FROM physical_copies WHERE product_id = $1`, [otroJuego])).rows[0]!.id;
+    expect((await api('post', `/tickets/${t}/reemplazo`, { ejemplar_id: ajeno })).body.detail).toMatch(/^El reemplazo tiene que ser del mismo juego/);
+  });
+
+  it('una jornada no mueve ejemplares', async () => {
+    const s = await activa(1);
+    const t = await ticket(s.suscripcionId, 'special_workshop');
+    expect((await api('post', `/tickets/${t}/reingreso`)).body.detail).toBe('Solo los tickets de mantenimiento o reposición mueven ejemplares.');
+  });
+});

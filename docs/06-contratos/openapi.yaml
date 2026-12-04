@@ -4298,6 +4298,101 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '422': { $ref: '#/components/responses/Problem422' }
+  /admin/tickets/{ticket_id}/retiro-ejemplar:
+    post:
+      tags: [admin-suscripciones]
+      summary: Retirar de la escuela el ejemplar averiado (CU-34 v2, A3)
+      description: Sin suscripción y en mantenimiento (RN-34.1). Un ejemplar prestado a un docente no se retira.
+      operationId: retirarEjemplarAMantenimiento
+      parameters:
+        - name: ticket_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Ejemplar movido
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [codigo]
+                properties:
+                  codigo: { type: string }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: El ticket o el ejemplar no admiten el movimiento
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /admin/tickets/{ticket_id}/reemplazo:
+    post:
+      tags: [admin-suscripciones]
+      summary: Asignar un ejemplar de reemplazo del mismo juego (CU-34 v2, A3)
+      operationId: asignarEjemplarDeReemplazo
+      parameters:
+        - name: ticket_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ejemplar_id]
+              properties:
+                ejemplar_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Ejemplar movido
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [codigo]
+                properties:
+                  codigo: { type: string }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: El ticket o el ejemplar no admiten el movimiento
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /admin/tickets/{ticket_id}/reingreso:
+    post:
+      tags: [admin-suscripciones]
+      summary: Reingresar a la escuela el ejemplar reparado (CU-34 v2, A3)
+      operationId: reingresarEjemplarReparado
+      parameters:
+        - name: ticket_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Ejemplar movido
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [codigo]
+                properties:
+                  codigo: { type: string }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: El ticket o el ejemplar no admiten el movimiento
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /admin/categories:
     get:
       tags: [admin-catalogo]

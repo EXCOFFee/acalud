@@ -4,7 +4,16 @@ import { AdminGuard } from '../../../../platform/auth/admin.guard';
 import { AuthGuard } from '../../../../platform/auth/auth.guard';
 import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
-import { AgendarTicket, IniciarTicket, ResolverTicket, VerTicketAdmin, VerTicketsAdmin } from '../../application/admin-tickets';
+import {
+  AgendarTicket,
+  AsignarEjemplarDeReemplazo,
+  IniciarTicket,
+  ReingresarEjemplarReparado,
+  ResolverTicket,
+  RetirarEjemplarAMantenimiento,
+  VerTicketAdmin,
+  VerTicketsAdmin,
+} from '../../application/admin-tickets';
 import { OperacionDeTicketInvalida, TicketNoEncontrado } from '../../domain/errores';
 import type { FilaTicket } from '../../domain/ports/admin-tickets.repository';
 
@@ -19,6 +28,7 @@ const listaSchema = z.object({
   tamanio: z.coerce.number().int().min(1).max(100).default(20),
 });
 const agendaSchema = z.object({ fecha: z.string({ message: 'Ingresá la fecha.' }).regex(FECHA_RE, 'Fecha inválida (AAAA-MM-DD).') });
+const reemplazoSchema = z.object({ ejemplar_id: z.string({ message: 'Elegí el ejemplar de reemplazo.' }).uuid('Elegí el ejemplar de reemplazo.') });
 const resolucionSchema = z.object({
   estado: z.enum(['resolved', 'closed']),
   notas: z.string({ message: 'Ingresá las notas de resolución.' }).trim().min(1, 'Ingresá las notas de resolución.').max(4000),
@@ -54,6 +64,9 @@ export class AdminTicketsController {
     private readonly agendar: AgendarTicket,
     private readonly iniciar: IniciarTicket,
     private readonly resolver: ResolverTicket,
+    private readonly retirar: RetirarEjemplarAMantenimiento,
+    private readonly reemplazar: AsignarEjemplarDeReemplazo,
+    private readonly reingresar: ReingresarEjemplarReparado,
   ) {}
 
   @Get()
@@ -130,6 +143,46 @@ export class AdminTicketsController {
     if (req.autenticado === undefined) throw new UnauthorizedException();
     try {
       await this.resolver.ejecutar({ ticketId: id, adminId: req.autenticado.id, estado: b.estado, notas: b.notas });
+    } catch (e) {
+      mapearErrorTickets(e);
+    }
+  }
+
+  /** A3: retirar de la escuela el ejemplar averiado (pasa a mantenimiento). */
+  @Post(':id/retiro-ejemplar')
+  @HttpCode(200)
+  async retiroEjemplar(@Req() req: RequestAutenticada, @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string) {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    try {
+      return await this.retirar.ejecutar({ ticketId: id, adminId: req.autenticado.id });
+    } catch (e) {
+      mapearErrorTickets(e);
+    }
+  }
+
+  /** A3: asignar un ejemplar de reemplazo del mismo juego desde el depósito. */
+  @Post(':id/reemplazo')
+  @HttpCode(200)
+  async reemplazo(
+    @Req() req: RequestAutenticada,
+    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string,
+    @Body(new ZodValidationPipe(reemplazoSchema)) b: z.infer<typeof reemplazoSchema>,
+  ) {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    try {
+      return await this.reemplazar.ejecutar({ ticketId: id, adminId: req.autenticado.id, ejemplarId: b.ejemplar_id });
+    } catch (e) {
+      mapearErrorTickets(e);
+    }
+  }
+
+  /** A3: reingresar a la escuela el ejemplar original reparado. */
+  @Post(':id/reingreso')
+  @HttpCode(200)
+  async reingreso(@Req() req: RequestAutenticada, @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string) {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    try {
+      return await this.reingresar.ejecutar({ ticketId: id, adminId: req.autenticado.id });
     } catch (e) {
       mapearErrorTickets(e);
     }

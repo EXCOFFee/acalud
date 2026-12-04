@@ -48,4 +48,8 @@ export interface AdminTicketsRepository {
   agendar(id: string, fecha: string): Promise<void>;
   cambiarEstado(id: string, estado: EstadoTicket): Promise<void>;
   resolver(id: string, estado: 'resolved' | 'closed', notas: string): Promise<void>;
+  /** A3: el ejemplar sale de la escuela a mantenimiento (sin suscripción, RN-34.1). */
+  retirarAMantenimiento(ejemplarId: string): Promise<void>;
+  /** A3: el ejemplar reparado vuelve a la escuela, intacto. */
+  reingresarReparado(ejemplarId: string, suscripcionId: string): Promise<void>;
 }

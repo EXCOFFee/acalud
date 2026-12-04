@@ -121,3 +121,99 @@ export class ResolverTicket {
     });
   }
 }
+
+/** A3: solo los tickets de mantenimiento o reposición mueven ejemplares (siempre tienen uno, RN-19.1). */
+async function ticketDeEjemplar(repos: ReposInstitucional, id: string): Promise<TicketBloqueado & { ejemplarId: string }> {
+  const t = await ticketOperable(repos, id);
+  if ((t.tipo !== 'maintenance' && t.tipo !== 'replacement') || t.ejemplarId === null) {
+    throw new OperacionDeTicketInvalida('Solo los tickets de mantenimiento o reposición mueven ejemplares.');
+  }
+  return t as TicketBloqueado & { ejemplarId: string };
+}
+
+async function bloquearUno(repos: ReposInstitucional, id: string) {
+  const [e] = await repos.adminSuscripciones.bloquearEjemplares([id]);
+  if (e === undefined) throw new OperacionDeTicketInvalida('El ejemplar no existe.');
+  return e;
+}
+
+/** CU-34 A3 · Retirar de la escuela el ejemplar averiado: current_subscription_id = NULL, in_maintenance. */
+export class RetirarEjemplarAMantenimiento {
+  constructor(private readonly uow: UnidadDeTrabajoInstitucional) {}
+
+  async ejecutar(input: { ticketId: string; adminId: string }): Promise<{ codigo: string }> {
+    return this.uow.transaccion(async (repos) => {
+      const t = await ticketDeEjemplar(repos, input.ticketId);
+      const e = await bloquearUno(repos, t.ejemplarId);
+      if (e.ubicacion === 'on_loan') throw new OperacionDeTicketInvalida('El ejemplar está prestado a un docente: hay que esperar su devolución.');
+      if (e.suscripcionId !== t.suscripcionId || e.ubicacion !== 'assigned_to_school') {
+        throw new OperacionDeTicketInvalida('El ejemplar ya no está en la escuela.');
+      }
+      await repos.adminTickets.retirarAMantenimiento(e.id);
+      await repos.auditoria.registrar({
+        tipo: 'physical_copy_withdrawn_to_maintenance',
+        modulo: 'backoffice',
+        sujetoTipo: 'physical_copies',
+        sujetoId: e.id,
+        actorId: input.adminId,
+        datos: { ticket: t.id, codigo: e.codigo, suscripcion: t.suscripcionId },
+      });
+      return { codigo: e.codigo };
+    });
+  }
+}
+
+/** CU-34 A3 · Asignar a la suscripción un ejemplar de reemplazo del mismo juego, en depósito e intacto. */
+export class AsignarEjemplarDeReemplazo {
+  constructor(private readonly uow: UnidadDeTrabajoInstitucional) {}
+
+  async ejecutar(input: { ticketId: string; adminId: string; ejemplarId: string }): Promise<{ codigo: string }> {
+    return this.uow.transaccion(async (repos) => {
+      const t = await ticketDeEjemplar(repos, input.ticketId);
+      const original = await bloquearUno(repos, t.ejemplarId);
+      const reemplazo = await bloquearUno(repos, input.ejemplarId);
+      if (reemplazo.productoId !== original.productoId) {
+        throw new OperacionDeTicketInvalida(`El reemplazo tiene que ser del mismo juego (${original.titulo}).`);
+      }
+      if (reemplazo.ubicacion !== 'warehouse' || reemplazo.condicion !== 'intact' || reemplazo.suscripcionId !== null) {
+        throw new OperacionDeTicketInvalida(`${reemplazo.codigo} ya no está disponible en depósito: elegí otro.`); // A7
+      }
+      await repos.adminSuscripciones.asignarEjemplares(t.suscripcionId, [reemplazo.id]);
+      await repos.auditoria.registrar({
+        tipo: 'physical_copy_replacement_assigned',
+        modulo: 'backoffice',
+        sujetoTipo: 'physical_copies',
+        sujetoId: reemplazo.id,
+        actorId: input.adminId,
+        datos: { ticket: t.id, codigo: reemplazo.codigo, reemplaza_a: original.codigo, suscripcion: t.suscripcionId },
+      });
+      return { codigo: reemplazo.codigo };
+    });
+  }
+}
+
+/** CU-34 A3 · Reingresar a la escuela la copia original reparada (condition_status = intact). */
+export class ReingresarEjemplarReparado {
+  constructor(private readonly uow: UnidadDeTrabajoInstitucional) {}
+
+  async ejecutar(input: { ticketId: string; adminId: string }): Promise<{ codigo: string }> {
+    return this.uow.transaccion(async (repos) => {
+      const t = await ticketDeEjemplar(repos, input.ticketId);
+      const e = await bloquearUno(repos, t.ejemplarId);
+      if (e.ubicacion !== 'in_maintenance' || e.suscripcionId !== null) {
+        throw new OperacionDeTicketInvalida('Solo se reingresa un ejemplar que está en mantenimiento.');
+      }
+      if (e.condicion === 'retired') throw new OperacionDeTicketInvalida('El ejemplar está dado de baja.');
+      await repos.adminTickets.reingresarReparado(e.id, t.suscripcionId);
+      await repos.auditoria.registrar({
+        tipo: 'physical_copy_returned_repaired',
+        modulo: 'backoffice',
+        sujetoTipo: 'physical_copies',
+        sujetoId: e.id,
+        actorId: input.adminId,
+        datos: { ticket: t.id, codigo: e.codigo, suscripcion: t.suscripcionId },
+      });
+      return { codigo: e.codigo };
+    });
+  }
+}

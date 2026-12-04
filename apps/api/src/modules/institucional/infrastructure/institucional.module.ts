@@ -49,7 +49,16 @@ import { WebhookMercadoPagoB2BController } from './http/webhook-mp-b2b.controlle
 import { SuscripcionController } from './http/suscripcion.controller';
 import { AdminSuscripcionesController } from './http/admin-suscripciones.controller';
 import { AdminTicketsController } from './http/admin-tickets.controller';
-import { AgendarTicket, IniciarTicket, ResolverTicket, VerTicketAdmin, VerTicketsAdmin } from '../application/admin-tickets';
+import {
+  AgendarTicket,
+  AsignarEjemplarDeReemplazo,
+  IniciarTicket,
+  ReingresarEjemplarReparado,
+  ResolverTicket,
+  RetirarEjemplarAMantenimiento,
+  VerTicketAdmin,
+  VerTicketsAdmin,
+} from '../application/admin-tickets';
 import {
   ActivarSuscripcion,
   AprobarPagoRenovacion,
@@ -161,6 +170,21 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): InformarPagoSuscripcion =>
         new InformarPagoSuscripcion(uow, storage),
       inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
+    },
+    {
+      provide: RetirarEjemplarAMantenimiento,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): RetirarEjemplarAMantenimiento => new RetirarEjemplarAMantenimiento(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: AsignarEjemplarDeReemplazo,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): AsignarEjemplarDeReemplazo => new AsignarEjemplarDeReemplazo(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: ReingresarEjemplarReparado,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): ReingresarEjemplarReparado => new ReingresarEjemplarReparado(uow),
+      inject: [UOW_INSTITUCIONAL],
     },
     {
       provide: VerTicketsAdmin,

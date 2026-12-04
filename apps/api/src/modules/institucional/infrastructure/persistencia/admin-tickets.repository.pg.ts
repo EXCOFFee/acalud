@@ -146,4 +146,18 @@ export class AdminTicketsRepositoryPg implements AdminTicketsRepository {
   async resolver(id: string, estado: 'resolved' | 'closed', notas: string): Promise<void> {
     await this.client.query(`UPDATE service_tickets SET status = $2, resolution_notes = $3 WHERE id = $1`, [id, estado, notas]);
   }
+
+  async retirarAMantenimiento(ejemplarId: string): Promise<void> {
+    await this.client.query(
+      `UPDATE physical_copies SET current_subscription_id = NULL, location_status = 'in_maintenance' WHERE id = $1`,
+      [ejemplarId],
+    );
+  }
+
+  async reingresarReparado(ejemplarId: string, suscripcionId: string): Promise<void> {
+    await this.client.query(
+      `UPDATE physical_copies SET current_subscription_id = $2, location_status = 'assigned_to_school', condition_status = 'intact' WHERE id = $1`,
+      [ejemplarId, suscripcionId],
+    );
+  }
 }
