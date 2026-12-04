@@ -3,7 +3,7 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Alerta, Boton, Dialogo, EstadoCarga, EstadoError, GrupoOpciones, Insignia, Tabla, type ColumnaTabla } from '@/components/ui';
+import { Alerta, Boton, Dialogo, EstadoCarga, EstadoError, GrupoOpciones, Insignia, Tabla, useToast, type ColumnaTabla } from '@/components/ui';
 import { precioARS, SiteNav } from '@/components/site-nav';
 import {
   api,
@@ -14,10 +14,9 @@ import {
   PROBLEMA_PRESUPUESTO_YA_PROCESADO,
 } from '@/lib/api';
 import { abrirPdf, CICLOS, ESTADOS, fechaCalendario, fechaHora } from '@/lib/cotizaciones';
+import { CampoComprobante, DatosTransferencia, validarComprobante } from '@/components/pago-b2b';
 
 const VOLVER = '/institucion/presupuestos';
-const TAMANIO_MAXIMO_MB = 5;
-const TIPOS_COMPROBANTE = 'application/pdf,image/jpeg,image/png';
 type Metodo = 'transfer' | 'purchase_order' | 'mercado_pago';
 
 const MEDIOS: { valor: Metodo; etiqueta: string }[] = [
@@ -145,6 +144,7 @@ function DetallePresupuesto({
   onVolver: () => void;
 }) {
   const router = useRouter();
+  const { notificar } = useToast();
   const [p, setP] = useState<PresupuestoEncargado | null>(null);
   const [estado, setEstado] = useState<'cargando' | 'ok' | 'error' | 'no-existe' | 'sin-permiso'>('cargando');
   const [aviso, setAviso] = useState<string | null>(null);
@@ -189,10 +189,7 @@ function DetallePresupuesto({
     if (acepta.length === 0) return 'Para aprobar el presupuesto tenés que aceptar las condiciones del comodato.';
     if (metodo.length === 0) return 'Elegí el medio de pago.';
     if (metodo[0] === 'mercado_pago') return null;
-    if (archivo === null) return metodo[0] === 'purchase_order' ? 'Adjuntá la orden de compra.' : 'Adjuntá el comprobante de la transferencia.';
-    if (!TIPOS_COMPROBANTE.split(',').includes(archivo.type)) return 'El comprobante debe ser un PDF, JPG o PNG.';
-    if (archivo.size > TAMANIO_MAXIMO_MB * 1024 * 1024) return `El comprobante no puede superar los ${TAMANIO_MAXIMO_MB} MB.`;
-    return null;
+    return validarComprobante(archivo, metodo[0] as 'transfer' | 'purchase_order');
   }
 
   async function manejarErrorAccion(err: unknown, porDefecto: string): Promise<void> {
@@ -229,11 +226,9 @@ function DetallePresupuesto({
         acepta_comodato: true,
         comprobante: archivo!,
       });
-      // Paso 11, texto literal del CU.
-      setExito('¡Presupuesto aprobado y comprobante recibido! Te avisaremos en cuanto Acalud valide el pago y coordine la entrega de tu ludoteca');
-      setAprobando(false);
-      await cargar();
-      window.scrollTo({ top: 0 });
+      // Paso 11, texto literal del CU; después, a la vista de estado de la suscripción (CU-37).
+      notificar('¡Presupuesto aprobado y comprobante recibido! Te avisaremos en cuanto Acalud valide el pago y coordine la entrega de tu ludoteca', 'ok');
+      router.push('/institucion/suscripcion');
     } catch (err) {
       await manejarErrorAccion(err, 'No pudimos registrar la aprobación. Intentá nuevamente.');
     } finally {
@@ -280,7 +275,6 @@ function DetallePresupuesto({
   const st = ESTADOS[p.estado];
   const aprobable = p.estado === 'sent';
   const tr = p.transferencia;
-  const faltanDatosBanco = tr !== null && (tr.cbu === null || tr.alias === null);
 
   return (
     <section aria-labelledby="titulo-presupuesto">
@@ -404,50 +398,10 @@ function DetallePresupuesto({
 
           <GrupoOpciones id="metodo" leyenda="Medio de pago" tipo="radio" requerido opciones={MEDIOS} valores={metodo} onChange={setMetodo} />
 
-          {metodo[0] === 'transfer' && tr ? (
-            <div className="tarjeta" style={{ marginBottom: '1rem' }}>
-              <h4 style={{ fontSize: '1rem', margin: '0 0 0.4rem' }}>Datos para transferir</h4>
-              {faltanDatosBanco ? (
-                <p style={{ margin: 0 }}>
-                  Acalud todavía no publicó sus datos bancarios. Podés pagar con orden de compra o con Mercado Pago.
-                </p>
-              ) : (
-                <dl className="datos-lista">
-                  <dt>CBU</dt>
-                  <dd translate="no">{tr.cbu}</dd>
-                  <dt>Alias</dt>
-                  <dd translate="no">{tr.alias}</dd>
-                  {tr.cuit ? (
-                    <>
-                      <dt>CUIT</dt>
-                      <dd>{tr.cuit}</dd>
-                    </>
-                  ) : null}
-                  <dt>Referencia</dt>
-                  <dd>{tr.referencia}</dd>
-                </dl>
-              )}
-            </div>
-          ) : null}
+          {metodo[0] === 'transfer' && tr ? <DatosTransferencia datos={tr} /> : null}
 
           {metodo[0] === 'transfer' || metodo[0] === 'purchase_order' ? (
-            <div className="campo">
-              <label className="campo__label" htmlFor="comprobante">
-                {metodo[0] === 'purchase_order' ? 'Orden de compra *' : 'Comprobante de la transferencia *'}
-              </label>
-              <input
-                id="comprobante"
-                name="comprobante"
-                type="file"
-                className="campo__input"
-                accept={TIPOS_COMPROBANTE}
-                aria-describedby="comprobante_ayuda"
-                onChange={(e) => setArchivo(e.target.files?.[0] ?? null)}
-              />
-              <span id="comprobante_ayuda" className="campo__ayuda">
-                PDF, JPG o PNG, hasta {TAMANIO_MAXIMO_MB}&nbsp;MB.
-              </span>
-            </div>
+            <CampoComprobante id="comprobante" metodo={metodo[0]} onCambiar={setArchivo} />
           ) : null}
 
           {metodo[0] === 'mercado_pago' ? (

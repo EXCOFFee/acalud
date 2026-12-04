@@ -477,6 +477,48 @@ export interface PresupuestoPorAprobar {
 export const PROBLEMA_PRESUPUESTO_VENCIDO = 'urn:acalud:problema:presupuesto-vencido';
 export const PROBLEMA_PRESUPUESTO_YA_PROCESADO = 'urn:acalud:problema:presupuesto-ya-procesado';
 
+/** CU-37 (v2) · Suscripción, cotizaciones y pagos de la ludoteca (Encargado). */
+export type EstadoSuscripcion = 'pending_payment' | 'active' | 'past_due' | 'cancellation_requested' | 'retrieving' | 'closed' | 'cancelled';
+export type EstadoPagoSuscripcion = 'pending_review' | 'approved' | 'rejected';
+
+export interface LudotecaInstitucional {
+  suscripcion: {
+    id: string;
+    estado: EstadoSuscripcion;
+    ciclo: 'monthly' | 'annual';
+    precio: number;
+    inicio: string | null;
+    proximo_vencimiento: string | null;
+    numero_presupuesto: number;
+  } | null;
+  puede_informar_renovacion: boolean;
+  cotizaciones: {
+    id: string;
+    numero: number;
+    solicitada_en: string;
+    ciclo: 'monthly' | 'annual';
+    estado: EstadoCotizacion;
+    valida_hasta: string | null;
+    precio: number | null;
+    tiene_pdf: boolean;
+  }[];
+  pagos: {
+    id: string;
+    periodo_inicio: string;
+    periodo_fin: string;
+    importe: number;
+    metodo: 'transfer' | 'purchase_order' | 'mercado_pago';
+    estado: EstadoPagoSuscripcion;
+    motivo_rechazo: string | null;
+    acreditado_en: string | null;
+    tiene_comprobante: boolean;
+    reemplazable: boolean;
+  }[];
+  transferencia: { cbu: string | null; alias: string | null; cuit: string | null; referencia: string } | null;
+}
+
+export const PROBLEMA_COMPROBANTE_YA_INFORMADO = 'urn:acalud:problema:comprobante-ya-informado';
+
 /** POST /instituciones (CU-16 v2). */
 export interface RegistrarInstitucionInput {
   nombre_legal: string;
@@ -1521,6 +1563,40 @@ export const api = {
   listarPaquetesAdmin: () => pedir<{ paquetes: PaqueteBase[] }>('GET', '/admin/paquetes'),
   crearPaqueteAdmin: (d: PaqueteBaseInput) => pedir<{ paquete: PaqueteBase }>('POST', '/admin/paquetes', d),
   actualizarPaqueteAdmin: (id: string, d: PaqueteBaseInput) => pedir<{ paquete: PaqueteBase }>('PUT', `/admin/paquetes/${id}`, d),
+  // CU-37 (v2) · suscripción, cotizaciones y pagos.
+  misEscuelasEncargadas: () => pedir<{ escuelas: { id: string; nombre: string }[] }>('GET', '/instituciones/mine/encargado'),
+  verLudoteca: (institucionId: string) => pedir<LudotecaInstitucional>('GET', `/instituciones/${institucionId}/ludoteca`),
+  comprobantePagoSuscripcion: (institucionId: string, pagoId: string) =>
+    pedir<{ url: string; expira_en_segundos: number }>('GET', `/instituciones/${institucionId}/suscripcion/pagos/${pagoId}/comprobante`),
+  /** Pasos 6–9 / A5: campos y comprobante en UN envío. */
+  informarPagoSuscripcion: async (
+    institucionId: string,
+    d: { metodo: 'transfer' | 'purchase_order'; comprobante: File; reemplaza_pago_id?: string | undefined },
+  ): Promise<{ pago_id: string; periodo_inicio: string; periodo_fin: string }> => {
+    const headers: Record<string, string> = {};
+    const token = tokenActual();
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const cuerpo = new FormData();
+    cuerpo.append('metodo', d.metodo);
+    if (d.reemplaza_pago_id) cuerpo.append('reemplaza_pago_id', d.reemplaza_pago_id);
+    cuerpo.append('comprobante', d.comprobante);
+    const res = await fetch(`${BASE}/api/v1/instituciones/${institucionId}/suscripcion/pagos`, {
+      method: 'POST',
+      credentials: 'include',
+      headers,
+      body: cuerpo,
+    });
+    if (!res.ok) {
+      let problema: ProblemDetails = {};
+      try {
+        problema = (await res.json()) as ProblemDetails;
+      } catch {
+        /* respuesta sin cuerpo */
+      }
+      throw new ApiError(res.status, problema);
+    }
+    return (await res.json()) as { pago_id: string; periodo_inicio: string; periodo_fin: string };
+  },
   // CU-18 (v2) · aprobar presupuesto y registrar pago (Encargado).
   presupuestosPorAprobar: (institucionId: string) =>
     pedir<{ presupuestos: PresupuestoPorAprobar[] }>('GET', `/instituciones/${institucionId}/cotizaciones/por-aprobar`),

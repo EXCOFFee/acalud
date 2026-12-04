@@ -99,7 +99,7 @@ export default function NuevaCotizacionPage() {
       });
       // Paso 11, texto literal del CU.
       notificar(`¡Solicitud de cotización #${r.numero} enviada! El equipo de Acalud preparará tu presupuesto formal personalizado en PDF`, 'ok');
-      router.push('/institucion');
+      router.push('/institucion/suscripcion'); // CU-37: listado de cotizaciones con su estado
     } catch (err) {
       if (err instanceof ApiError && err.problema.type === PROBLEMA_COTIZACION_EN_CURSO) {
         setConfirmarEnCurso(err.problema.detail ?? 'Tu institución ya tiene una solicitud en curso.'); // A5
