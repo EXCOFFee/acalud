@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Alerta, Boton, EstadoCarga, EstadoError, Insignia, Tabla, type ColumnaTabla } from '@/components/ui';
 import { api, type FichaLudotecaVista } from '@/lib/api';
 import { fechaHora } from '@/lib/cotizaciones';
@@ -63,6 +64,17 @@ export function FichaJuegoLudoteca({ institucionId, productoId, onVolver }: { in
       render: (e) => (e.prestamo ? `${e.prestamo.docente ?? 'Docente'} · ${e.prestamo.curso} · desde ${fechaHora(e.prestamo.desde)}` : '—'),
     },
     { clave: 'tickets', encabezado: 'Tickets abiertos', render: (e) => (e.tickets_abiertos.length ? `${e.tickets_abiertos.length}` : '—') },
+    {
+      clave: 'acciones',
+      encabezado: 'Acciones',
+      render: (e) =>
+        // Acceso directo a CU-23 con el ejemplar preseleccionado (solo en estantería y con préstamos habilitados).
+        v.prestamos_habilitados && e.ubicacion === 'assigned_to_school' && !['damaged', 'retired'].includes(e.condicion) ? (
+          <Link className="boton boton--fantasma" href={`/institucion/ludoteca/prestamos?institucion=${institucionId}&ejemplar=${e.id}`} aria-label={`Registrar préstamo de ${e.codigo}`}>
+            Registrar préstamo
+          </Link>
+        ) : null,
+    },
   ];
 
   return (

@@ -110,6 +110,14 @@ export default function LudotecaPage() {
         <p className="eyebrow">Módulo Ludotecas</p>
         <h1 style={{ fontSize: 'clamp(1.6rem, 5vw, 2.3rem)', margin: '0.3rem 0 1rem' }}>Catálogo de Ludoteca</h1>
 
+        {vista?.rol === 'encargado' && escuela ? (
+          <p>
+            <Link className="boton boton--fantasma" href={`/institucion/ludoteca/prestamos?institucion=${escuela}`}>
+              Préstamos de Ludoteca
+            </Link>
+          </p>
+        ) : null}
+
         {escuelas && escuelas.length > 1 && escuela ? (
           // A5: selector de establecimiento.
           <div style={{ maxWidth: '24rem' }}>

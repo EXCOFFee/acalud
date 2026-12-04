@@ -725,6 +725,28 @@ export interface FichaLudotecaVista {
   tiene_prestamo_activo: boolean;
 }
 
+/** CU-23 (v2) · Préstamos físicos de la ludoteca. */
+export interface FormularioPrestamo {
+  estado_suscripcion: EstadoSuscripcion | null;
+  prestamos_habilitados: boolean;
+  ejemplares: { id: string; codigo: string; producto_id: string; titulo: string; condicion: 'intact' | 'incomplete'; ultima_nota: string | null }[];
+  docentes: { miembro_id: string; nombre: string | null; email: string; rol: 'encargado' | 'docente' }[];
+}
+
+export interface PrestamoAbierto {
+  id: string;
+  ejemplar_id: string;
+  codigo: string;
+  titulo: string;
+  docente: string | null;
+  docente_miembro_id: string;
+  curso: string;
+  desde: string;
+}
+
+export const PROBLEMA_EJEMPLAR_INCOMPLETO = 'urn:acalud:problema:ejemplar-incompleto';
+export const PROBLEMA_EJEMPLAR_NO_DISPONIBLE = 'urn:acalud:problema:ejemplar-no-disponible';
+
 /** POST /instituciones (CU-16 v2). */
 export interface RegistrarInstitucionInput {
   nombre_legal: string;
@@ -1769,6 +1791,11 @@ export const api = {
   listarPaquetesAdmin: () => pedir<{ paquetes: PaqueteBase[] }>('GET', '/admin/paquetes'),
   crearPaqueteAdmin: (d: PaqueteBaseInput) => pedir<{ paquete: PaqueteBase }>('POST', '/admin/paquetes', d),
   actualizarPaqueteAdmin: (id: string, d: PaqueteBaseInput) => pedir<{ paquete: PaqueteBase }>('PUT', `/admin/paquetes/${id}`, d),
+  // CU-23 (v2) · préstamos físicos.
+  formularioPrestamo: (institucionId: string) => pedir<FormularioPrestamo>('GET', `/instituciones/${institucionId}/ludoteca/prestamos/formulario`),
+  prestamosAbiertos: (institucionId: string) => pedir<{ prestamos: PrestamoAbierto[] }>('GET', `/instituciones/${institucionId}/ludoteca/prestamos`),
+  registrarPrestamo: (institucionId: string, d: { ejemplar_id: string; docente_miembro_id: string; curso: string; confirmar_incompleto?: boolean }) =>
+    pedir<{ prestamo_id: string; titulo: string; codigo: string; docente: string; curso: string }>('POST', `/instituciones/${institucionId}/ludoteca/prestamos`, d),
   // CU-22 (v2) · catálogo de la ludoteca escolar.
   misMembresias: () => pedir<{ escuelas: { id: string; nombre: string; rol: 'encargado' | 'docente' }[] }>('GET', '/instituciones/mine/membresias'),
   catalogoLudoteca: (
