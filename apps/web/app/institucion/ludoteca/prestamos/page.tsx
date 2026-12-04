@@ -3,19 +3,21 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Alerta, Boton, Campo, Dialogo, EstadoCarga, EstadoError, Selector, Tabla, type ColumnaTabla } from '@/components/ui';
+import { Alerta, Boton, Campo, Dialogo, EstadoCarga, EstadoError, Selector } from '@/components/ui';
 import { SiteNav } from '@/components/site-nav';
 import { api, ApiError, type FormularioPrestamo, type PrestamoAbierto, PROBLEMA_EJEMPLAR_INCOMPLETO, PROBLEMA_EJEMPLAR_NO_DISPONIBLE } from '@/lib/api';
-import { fechaHora } from '@/lib/cotizaciones';
+import { GestionPrestamos } from './devoluciones';
 
 const VOLVER = '/institucion/ludoteca/prestamos';
 
-/** CU-23 (v2) · Préstamos de Ludoteca: registrar la salida física y ver los préstamos abiertos (Encargado). */
+/** CU-23 / CU-24 (v2) · Préstamos de Ludoteca: salida física, préstamos activos, devoluciones e historial (Encargado). */
 export default function PrestamosPage() {
   const router = useRouter();
   const [escuela, setEscuela] = useState<string | null>(null);
   const [form, setForm] = useState<FormularioPrestamo | null>(null);
   const [abiertos, setAbiertos] = useState<PrestamoAbierto[]>([]);
+  const [cerrados, setCerrados] = useState<PrestamoAbierto[]>([]);
+  const [devolver, setDevolver] = useState<string | null>(null);
   const [estado, setEstado] = useState<'cargando' | 'ok' | 'error' | 'sin-permiso'>('cargando');
   const [aviso, setAviso] = useState<string | null>(null);
 
@@ -41,9 +43,10 @@ export default function PrestamosPage() {
 
   const cargar = useCallback(async (inst: string): Promise<void> => {
     try {
-      const [f, a] = await Promise.all([api.formularioPrestamo(inst), api.prestamosAbiertos(inst)]);
+      const [f, a, c] = await Promise.all([api.formularioPrestamo(inst), api.prestamos(inst, 'abiertos'), api.prestamos(inst, 'cerrados')]);
       setForm(f);
       setAbiertos(a.prestamos);
+      setCerrados(c.prestamos);
       setEstado('ok');
     } catch (err) {
       if (alExpirar(err)) return;
@@ -57,6 +60,7 @@ export default function PrestamosPage() {
   useEffect(() => {
     const qs = new URLSearchParams(window.location.search);
     setEjemplar(qs.get('ejemplar') ?? ''); // acceso con el ejemplar preseleccionado desde la ficha (CU-22)
+    setDevolver(qs.get('devolver')); // CU-24 paso 1: "Registrar Devolución" desde la ficha
     api
       .misMembresias()
       .then((r) => {
@@ -115,14 +119,6 @@ export default function PrestamosPage() {
       setEnviando(false);
     }
   }
-
-  const columnas: ColumnaTabla<PrestamoAbierto>[] = [
-    { clave: 'juego', encabezado: 'Juego', render: (p) => p.titulo },
-    { clave: 'codigo', encabezado: 'Código', render: (p) => <span translate="no">{p.codigo}</span> },
-    { clave: 'docente', encabezado: 'Docente', render: (p) => p.docente ?? '—' },
-    { clave: 'curso', encabezado: 'Curso', render: (p) => p.curso },
-    { clave: 'desde', encabezado: 'Desde', render: (p) => fechaHora(p.desde) },
-  ];
 
   return (
     <>
@@ -196,13 +192,19 @@ export default function PrestamosPage() {
           )
         ) : null}
 
-        {estado === 'ok' ? (
-          <section aria-labelledby="t-abiertos" style={{ marginTop: '1.6rem' }}>
-            <h2 id="t-abiertos" style={{ fontSize: '1.2rem' }}>
-              Préstamos activos
-            </h2>
-            {abiertos.length === 0 ? <p>No hay préstamos abiertos.</p> : <Tabla columnas={columnas} filas={abiertos} claveFila={(p) => p.id} />}
-          </section>
+        {estado === 'ok' && escuela ? (
+          <GestionPrestamos
+            escuela={escuela}
+            abiertos={abiertos}
+            cerrados={cerrados}
+            ejemplarADevolver={devolver}
+            recargar={() => cargar(escuela)}
+            alExpirar={alExpirar}
+            onExito={(m) => {
+              setExito(m);
+              window.scrollTo({ top: 0 });
+            }}
+          />
         ) : null}
 
         {/* A2: confirmación del faltante menor. */}

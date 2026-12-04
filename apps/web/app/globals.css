@@ -1567,3 +1567,11 @@ a {
 .semaforo--gris::before {
   background: #8a8f98;
 }
+
+/* CU-24 · barra de filtros de préstamos: se acomoda sola al ancho disponible (sin media queries). */
+.filtros-prestamos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0 1rem;
+  align-items: end;
+}

@@ -742,8 +742,18 @@ export interface PrestamoAbierto {
   docente_miembro_id: string;
   curso: string;
   desde: string;
+  /** CU-24 paso 3: sesiones del PI cargadas para el préstamo. */
+  sesiones: number;
+  /** Historial (CU-24): cuándo y cómo volvió. */
+  devuelto_en: string | null;
+  condicion_devolucion: CondicionDevolucion | null;
+  notas_devolucion: string | null;
 }
 
+/** CU-24 (v2) · estado de conservación al reingreso. */
+export type CondicionDevolucion = 'intact' | 'incomplete' | 'damaged';
+
+export const PROBLEMA_PRESTAMO_YA_DEVUELTO = 'urn:acalud:problema:prestamo-ya-devuelto';
 export const PROBLEMA_EJEMPLAR_INCOMPLETO = 'urn:acalud:problema:ejemplar-incompleto';
 export const PROBLEMA_EJEMPLAR_NO_DISPONIBLE = 'urn:acalud:problema:ejemplar-no-disponible';
 
@@ -1793,7 +1803,15 @@ export const api = {
   actualizarPaqueteAdmin: (id: string, d: PaqueteBaseInput) => pedir<{ paquete: PaqueteBase }>('PUT', `/admin/paquetes/${id}`, d),
   // CU-23 (v2) · préstamos físicos.
   formularioPrestamo: (institucionId: string) => pedir<FormularioPrestamo>('GET', `/instituciones/${institucionId}/ludoteca/prestamos/formulario`),
-  prestamosAbiertos: (institucionId: string) => pedir<{ prestamos: PrestamoAbierto[] }>('GET', `/instituciones/${institucionId}/ludoteca/prestamos`),
+  prestamos: (institucionId: string, estado: 'abiertos' | 'cerrados' = 'abiertos') =>
+    pedir<{ prestamos: PrestamoAbierto[] }>('GET', `/instituciones/${institucionId}/ludoteca/prestamos?estado=${estado}`),
+  // CU-24 (v2) · devolución física.
+  registrarDevolucion: (institucionId: string, prestamoId: string, d: { condicion: CondicionDevolucion; notas: string | null; recordar_sesion: boolean }) =>
+    pedir<{ titulo: string; codigo: string; ejemplar_id: string; condicion: CondicionDevolucion; notas: string | null }>(
+      'POST',
+      `/instituciones/${institucionId}/ludoteca/prestamos/${prestamoId}/devolucion`,
+      d,
+    ),
   registrarPrestamo: (institucionId: string, d: { ejemplar_id: string; docente_miembro_id: string; curso: string; confirmar_incompleto?: boolean }) =>
     pedir<{ prestamo_id: string; titulo: string; codigo: string; docente: string; curso: string }>('POST', `/instituciones/${institucionId}/ludoteca/prestamos`, d),
   // CU-22 (v2) · catálogo de la ludoteca escolar.

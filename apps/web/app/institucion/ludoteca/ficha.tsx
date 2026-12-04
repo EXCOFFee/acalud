@@ -73,6 +73,11 @@ export function FichaJuegoLudoteca({ institucionId, productoId, onVolver }: { in
           <Link className="boton boton--fantasma" href={`/institucion/ludoteca/prestamos?institucion=${institucionId}&ejemplar=${e.id}`} aria-label={`Registrar préstamo de ${e.codigo}`}>
             Registrar préstamo
           </Link>
+        ) : e.ubicacion === 'on_loan' && v.rol === 'encargado' ? (
+          // CU-24 paso 1: devolución desde el ejemplar (habilitada en cualquier estado de la suscripción, RN-24.3).
+          <Link className="boton boton--fantasma" href={`/institucion/ludoteca/prestamos?institucion=${institucionId}&devolver=${e.id}`} aria-label={`Registrar devolución de ${e.codigo}`}>
+            Registrar devolución
+          </Link>
         ) : null,
     },
   ];
