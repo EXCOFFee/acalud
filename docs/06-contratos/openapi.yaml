@@ -2560,6 +2560,172 @@ paths:
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
+  /instituciones/{institucion_id}/ludoteca/dashboard:
+    get:
+      tags: [institucional]
+      summary: Dashboard y Reportes del PI (CU-28 v2 pasos 1–7, A1–A5)
+      description: >
+        Solo el Encargado activo (A1). Unifica el dashboard y los reportes de v1. Suscripción por
+        defecto: la activa o la más reciente; rango por defecto: ciclo lectivo en curso. KPIs,
+        evolución mensual, ranking de juegos, habilidades blandas, estado de la flota, indicadores
+        del PI consolidados por field_key + field_type (A4, con n y versiones) y tabla paginada.
+        `filtro` devuelve los filtros aplicados que hereda CU-29 (RN-28.2). `filtro` null = la
+        escuela no tiene suscripciones (A2). periodo_finalizado con la suscripción cerrada (A5).
+      operationId: verDashboardPi
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - { name: suscripcion_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: desde, in: query, required: false, schema: { type: string, format: date } }
+        - { name: hasta, in: query, required: false, schema: { type: string, format: date } }
+        - { name: nivel_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: producto_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: docente_miembro_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: plantilla_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: orden, in: query, required: false, schema: { type: string, enum: [fecha, satisfaccion, alumnos, duracion], default: fecha } }
+        - { name: dir, in: query, required: false, schema: { type: string, enum: [asc, desc], default: desc } }
+        - { $ref: '#/components/parameters/pagina' }
+        - { name: limite, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Panel unificado del PI
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [filtro, periodo_finalizado, opciones, kpis, graficos, indicadores, sesiones, total_paginas]
+                properties:
+                  filtro:
+                    oneOf:
+                      - type: 'null'
+                      - type: object
+                        required: [suscripcion_id, desde, hasta, nivel_id, producto_id, docente_miembro_id, plantilla_id]
+                        properties:
+                          suscripcion_id: { type: string, format: uuid }
+                          desde: { type: string, format: date }
+                          hasta: { type: string, format: date }
+                          nivel_id: { type: [string, 'null'], format: uuid }
+                          producto_id: { type: [string, 'null'], format: uuid }
+                          docente_miembro_id: { type: [string, 'null'], format: uuid }
+                          plantilla_id: { type: [string, 'null'], format: uuid }
+                  periodo_finalizado: { type: boolean }
+                  opciones:
+                    type: object
+                    required: [suscripciones, niveles, juegos, docentes, plantillas]
+                    properties:
+                      suscripciones:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, estado, creada]
+                          properties:
+                            id: { type: string, format: uuid }
+                            estado: { type: string }
+                            creada: { type: string, format: date-time }
+                      niveles: { type: array, items: { type: object, required: [id, nombre], properties: { id: { type: string, format: uuid }, nombre: { type: string } } } }
+                      juegos: { type: array, items: { type: object, required: [id, titulo], properties: { id: { type: string, format: uuid }, titulo: { type: string } } } }
+                      docentes: { type: array, items: { type: object, required: [id, nombre], properties: { id: { type: string, format: uuid }, nombre: { type: string } } } }
+                      plantillas: { type: array, items: { type: object, required: [id, version, titulo], properties: { id: { type: string, format: uuid }, version: { type: integer }, titulo: { type: string } } } }
+                  kpis:
+                    type: object
+                    required: [sesiones, alumnos, horas, satisfaccion_promedio, docentes, prestamos, ejemplares, rotacion]
+                    properties:
+                      sesiones: { type: integer }
+                      alumnos: { type: integer, description: 'Participaciones agregadas por curso, no individuos (RN-02)' }
+                      horas: { type: number }
+                      satisfaccion_promedio: { type: [number, 'null'] }
+                      docentes: { type: integer }
+                      prestamos: { type: integer }
+                      ejemplares: { type: integer }
+                      rotacion: { type: [number, 'null'], description: 'Préstamos por ejemplar en el período' }
+                  graficos:
+                    type: object
+                    required: [evolucion, juegos, habilidades, flota]
+                    properties:
+                      evolucion: { type: array, items: { type: object, required: [mes, sesiones, prestamos], properties: { mes: { type: string }, sesiones: { type: integer }, prestamos: { type: integer } } } }
+                      juegos: { type: array, items: { type: object, required: [id, titulo, sesiones, satisfaccion_promedio], properties: { id: { type: string, format: uuid }, titulo: { type: string }, sesiones: { type: integer }, satisfaccion_promedio: { type: number } } } }
+                      habilidades: { type: array, items: { type: object, required: [nombre, sesiones], properties: { nombre: { type: string }, sesiones: { type: integer } } } }
+                      flota:
+                        type: object
+                        required: [condicion, prestamos_abiertos, prestamos_devueltos]
+                        properties:
+                          condicion:
+                            type: object
+                            required: [intact, incomplete, damaged, retired]
+                            properties:
+                              intact: { type: integer }
+                              incomplete: { type: integer }
+                              damaged: { type: integer }
+                              retired: { type: integer }
+                          prestamos_abiertos: { type: integer }
+                          prestamos_devueltos: { type: integer }
+                  indicadores:
+                    type: array
+                    items:
+                      type: object
+                      required: [clave, etiqueta, tipo, versiones, n, promedio, distribucion, textos]
+                      properties:
+                        clave: { type: string }
+                        etiqueta: { type: string }
+                        tipo: { type: string, enum: [scale_1_5, single_choice, multi_choice, boolean, short_text] }
+                        versiones: { type: array, items: { type: integer } }
+                        n: { type: integer }
+                        promedio: { type: [number, 'null'] }
+                        distribucion: { type: array, items: { type: object, required: [valor, cantidad], properties: { valor: { type: string }, cantidad: { type: integer } } } }
+                        textos: { type: array, items: { type: object, required: [fecha, texto], properties: { fecha: { type: string, format: date }, texto: { type: string } } } }
+                  sesiones:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, fecha, docente, titulo, curso, alumnos, duracion, satisfaccion]
+                      properties:
+                        id: { type: string, format: uuid }
+                        fecha: { type: string, format: date }
+                        docente: { type: [string, 'null'] }
+                        titulo: { type: string }
+                        curso: { type: string }
+                        alumnos: { type: integer }
+                        duracion: { type: integer }
+                        satisfaccion: { type: integer }
+                  total_paginas: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403':
+          description: A1 (type urn:acalud:problema:dashboard-solo-encargado).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '422':
+          description: A3 fechas invertidas.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /instituciones/{institucion_id}/ludoteca/dashboard/sesiones/{sesion_id}:
+    get:
+      tags: [institucional]
+      summary: Respuestas completas de una sesión de la escuela (CU-28 v2 sección 5)
+      description: Misma forma que el detalle de CU-27; cualquier docente de la escuela, solo para el Encargado (RN-28.1).
+      operationId: verSesionDashboard
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: sesion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Detalle de la sesión
+          content:
+            application/json:
+              schema: { type: object }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
   /instituciones/{institucion_id}/inventario:
     get:
       tags: [institucional]
@@ -6884,21 +7050,6 @@ components:
         dificultades_frecuentes:
           type: array
           items: { $ref: '#/components/schemas/PalabraFrecuente' }
-
-    SesionJuegoResumen:
-      type: object
-      description: camelCase (inconsistente con el resto de la API; ver Fase 2)
-      required: [id, fecha, productoId, nombreProducto, grupo, estudiantes, duracionMinutos, satisfaccion, aprendizajes]
-      properties:
-        id: { type: string, format: uuid }
-        fecha: { type: string, format: date-time }
-        productoId: { type: string, format: uuid }
-        nombreProducto: { type: string }
-        grupo: { type: string }
-        estudiantes: { type: integer }
-        duracionMinutos: { type: integer }
-        satisfaccion: { type: integer }
-        aprendizajes: { type: string }
 
     ProductoAdminInput:
       type: object

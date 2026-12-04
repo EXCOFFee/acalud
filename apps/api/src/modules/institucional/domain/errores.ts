@@ -790,3 +790,13 @@ export class SesionInexistente extends ErrorDeDominio {
     super('No encontramos esa sesión.');
   }
 }
+
+// ── CU-28 (v2) · Dashboard y Reportes del PI ──────────────────────────────────────────────────
+
+/** CU-28 A1. */
+export class DashboardSoloEncargado extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('El Dashboard Institucional está reservado al Encargado de Ludoteca / Equipo Directivo. Podés consultar tu historial personal en Mis Sesiones.');
+  }
+}

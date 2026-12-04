@@ -51,6 +51,8 @@ import { LudotecaController } from './http/ludoteca.controller';
 import { PrestamosController } from './http/prestamos.controller';
 import { CuestionarioPiController } from './http/cuestionario-pi.controller';
 import { SesionesAulicasController } from './http/sesiones-aulicas.controller';
+import { DashboardPiController } from './http/dashboard-pi.controller';
+import { VerDashboardPi, VerSesionDashboard } from '../application/dashboard-pi';
 import { RegistrarSesionAulica, VerDetalleMiSesion, VerFormularioSesion, VerMisSesiones } from '../application/sesiones-aulicas';
 import { PublicarVersionPi, VerCuestionarioPi, VerVersionPi } from '../application/cuestionario-pi';
 import { RegistrarDevolucion, RegistrarPrestamo, VerFormularioPrestamo, VerPrestamos } from '../application/prestamos';
@@ -121,7 +123,7 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
 }
 
 @Module({
-  controllers: [SuscripcionController, LudotecaController, PrestamosController, CuestionarioPiController, SesionesAulicasController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController, AdminTicketsController, AdminRecuperosController],
+  controllers: [SuscripcionController, LudotecaController, PrestamosController, CuestionarioPiController, SesionesAulicasController, DashboardPiController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController, AdminTicketsController, AdminRecuperosController],
   providers: [
     {
       provide: UOW_INSTITUCIONAL,
@@ -322,6 +324,16 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
     {
       provide: RegistrarSesionAulica,
       useFactory: (uow: UnidadDeTrabajoInstitucional): RegistrarSesionAulica => new RegistrarSesionAulica(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerDashboardPi,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerDashboardPi => new VerDashboardPi(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerSesionDashboard,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerSesionDashboard => new VerSesionDashboard(uow),
       inject: [UOW_INSTITUCIONAL],
     },
     {
