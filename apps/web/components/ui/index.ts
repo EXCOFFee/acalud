@@ -45,3 +45,4 @@ export { Tabs } from './tabs';
 export type { ColumnaTabla } from './table';
 export { Tabla } from './table';
 export { ToastProvider, useToast } from './toast';
+export { Interruptor } from './switch';

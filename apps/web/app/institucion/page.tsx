@@ -93,8 +93,9 @@ export default function InstitucionPage() {
                 ? 'Sos el encargado principal de tu institución.'
                 : 'Formás parte de tu institución.'}
             </p>
-            <Link className="boton boton--fantasma" href="/institucion/inventario">
-              <IconoPaquete size={18} /> Ver inventario institucional
+            {/* CU-22 (v2): el catálogo de la ludoteca reemplaza al inventario de licencias de v1 (CU-025). */}
+            <Link className="boton boton--fantasma" href="/institucion/ludoteca">
+              <IconoPaquete size={18} /> Catálogo de Ludoteca
             </Link>
             {mia?.es_encargado ? (
               <Link className="boton boton--fantasma" href="/institucion/carrito" style={{ marginLeft: '0.6rem' }}>

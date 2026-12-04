@@ -1462,3 +1462,108 @@ a {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
   gap: 0.2rem 1rem;
 }
+
+/* Interruptor (MWG: switch) — accent-color de marca y foco visible con contraste ≥ 3:1. */
+.interruptor {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+}
+.interruptor input[type='checkbox'][switch] {
+  accent-color: var(--marca);
+  margin: 0;
+  cursor: pointer;
+}
+.interruptor input[type='checkbox'][switch]:focus-visible {
+  outline: 3px solid var(--marca);
+  outline-offset: 4px;
+}
+
+/* CU-22 · catálogo de la ludoteca (mobile-first). */
+.filtros-ludoteca {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0 0.8rem;
+  align-items: end;
+}
+.filtros-ludoteca > :first-child {
+  grid-column: 1 / -1;
+}
+.filtros-ludoteca__acciones {
+  margin-bottom: 1rem;
+}
+.grilla-ludoteca {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.9rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+}
+.tarjeta-juego {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.tarjeta-juego__imagen {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 0.5rem;
+}
+.tarjeta-juego__titulo {
+  font-size: 1.05rem;
+  margin: 0;
+}
+/* El botón cubre toda la tarjeta para que el toque sea fácil (RNF-01: ficha en 2 toques). */
+.tarjeta-juego {
+  position: relative;
+}
+.tarjeta-juego__enlace {
+  all: unset;
+  cursor: pointer;
+  font: inherit;
+}
+.tarjeta-juego__enlace::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.tarjeta-juego__enlace:focus-visible {
+  outline: none;
+}
+.tarjeta-juego:has(.tarjeta-juego__enlace:focus-visible) {
+  outline: 3px solid var(--marca);
+  outline-offset: 2px;
+}
+.tarjeta-juego__etiquetas {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--tinta-suave);
+}
+/* Semáforo: color + texto (nunca solo color, WCAG 1.4.1). */
+.semaforo {
+  margin: 0.2rem 0 0;
+  font-weight: 600;
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+.semaforo::before {
+  content: '';
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  flex: none;
+}
+.semaforo--verde::before {
+  background: #1f8a4c;
+}
+.semaforo--ambar::before {
+  background: #c27c0e;
+}
+.semaforo--gris::before {
+  background: #8a8f98;
+}

@@ -677,6 +677,54 @@ export const PROBLEMA_FLOTA_INSUFICIENTE_ACTIVACION = 'urn:acalud:problema:flota
 export const PROBLEMA_EJEMPLARES_NO_DISPONIBLES = 'urn:acalud:problema:ejemplares-no-disponibles';
 export const PROBLEMA_ACTA_INCOMPLETA = 'urn:acalud:problema:acta-incompleta';
 
+/** CU-22 (v2) · Catálogo de la ludoteca escolar (sin datos comerciales, RN-01). */
+export interface JuegoLudoteca {
+  producto_id: string;
+  titulo: string;
+  editorial: string | null;
+  imagen_url: string | null;
+  niveles: string[];
+  materias: string[];
+  habilidades: string[];
+  duracion_minutos: number | null;
+  edad_min: number | null;
+  edad_max: number | null;
+  jugadores_min: number | null;
+  jugadores_max: number | null;
+  disponibles: number;
+  prestados: number;
+  no_disponibles: number;
+  total: number;
+  alguno_incompleto: boolean;
+}
+
+export interface CatalogoLudoteca {
+  rol: 'encargado' | 'docente';
+  estado_suscripcion: EstadoSuscripcion | null;
+  prestamos_habilitados: boolean;
+  en_preparacion: boolean;
+  juegos: JuegoLudoteca[];
+  opciones: { niveles: { id: string; nombre: string }[]; materias: { id: string; nombre: string }[]; habilidades: { id: string; nombre: string }[] };
+}
+
+export interface FichaLudotecaVista {
+  rol: 'encargado' | 'docente';
+  prestamos_habilitados: boolean;
+  ficha: JuegoLudoteca & { descripcion: string | null; resumen_pedagogico: string | null; notas_continuidad: string | null; tutorial_url: string | null };
+  /** RN-22.2: solo para el Encargado. */
+  ejemplares:
+    | {
+        id: string;
+        codigo: string;
+        ubicacion: string;
+        condicion: string;
+        prestamo: { docente: string | null; curso: string; desde: string } | null;
+        tickets_abiertos: { tipo: string; estado: string }[];
+      }[]
+    | null;
+  tiene_prestamo_activo: boolean;
+}
+
 /** POST /instituciones (CU-16 v2). */
 export interface RegistrarInstitucionInput {
   nombre_legal: string;
@@ -1721,6 +1769,26 @@ export const api = {
   listarPaquetesAdmin: () => pedir<{ paquetes: PaqueteBase[] }>('GET', '/admin/paquetes'),
   crearPaqueteAdmin: (d: PaqueteBaseInput) => pedir<{ paquete: PaqueteBase }>('POST', '/admin/paquetes', d),
   actualizarPaqueteAdmin: (id: string, d: PaqueteBaseInput) => pedir<{ paquete: PaqueteBase }>('PUT', `/admin/paquetes/${id}`, d),
+  // CU-22 (v2) · catálogo de la ludoteca escolar.
+  misMembresias: () => pedir<{ escuelas: { id: string; nombre: string; rol: 'encargado' | 'docente' }[] }>('GET', '/instituciones/mine/membresias'),
+  catalogoLudoteca: (
+    institucionId: string,
+    f: {
+      q?: string | undefined;
+      nivel_id?: string | undefined;
+      materia_id?: string | undefined;
+      habilidad_id?: string | undefined;
+      duracion_max?: number | undefined;
+      jugadores?: number | undefined;
+      solo_disponibles?: boolean;
+    } = {},
+  ) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') qs.set(k, String(v));
+    return pedir<CatalogoLudoteca>('GET', `/instituciones/${institucionId}/ludoteca/catalogo?${qs.toString()}`);
+  },
+  fichaLudoteca: (institucionId: string, productoId: string) =>
+    pedir<FichaLudotecaVista>('GET', `/instituciones/${institucionId}/ludoteca/catalogo/${productoId}`),
   // CU-34 (v2) · suscripciones, tickets y acta de recupero.
   listarSuscripcionesAdmin: (f: { estado?: EstadoSuscripcion | undefined; institucion?: string | undefined; pagina?: number; tamanio?: number } = {}) => {
     const qs = new URLSearchParams();
