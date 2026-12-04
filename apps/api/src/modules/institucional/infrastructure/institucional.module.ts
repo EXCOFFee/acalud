@@ -46,6 +46,8 @@ import type { DatosTransferenciaAcalud } from '../domain/ports/aprobacion.reposi
 import { IniciarPagoMercadoPagoB2B, ProcesarPagoMercadoPagoB2B } from '../application/pago-mp-b2b';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../../../platform/pagos/payment-provider.port';
 import { WebhookMercadoPagoB2BController } from './http/webhook-mp-b2b.controller';
+import { SuscripcionController } from './http/suscripcion.controller';
+import { VerComprobantePago, VerEscuelasEncargadas, VerLudoteca } from '../application/suscripcion';
 import { STORAGE_PROVIDER, type StorageProvider } from '../../../platform/storage/storage-provider.port';
 import { AdminCotizacionesController } from './http/admin-cotizaciones.controller';
 import {
@@ -90,7 +92,7 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
 }
 
 @Module({
-  controllers: [InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController],
+  controllers: [SuscripcionController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController],
   providers: [
     {
       provide: UOW_INSTITUCIONAL,
@@ -140,6 +142,21 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       provide: DescargarPresupuestoEncargado,
       useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): DescargarPresupuestoEncargado =>
         new DescargarPresupuestoEncargado(uow, storage),
+      inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
+    },
+    {
+      provide: VerEscuelasEncargadas,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerEscuelasEncargadas => new VerEscuelasEncargadas(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerLudoteca,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerLudoteca => new VerLudoteca(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerComprobantePago,
+      useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): VerComprobantePago => new VerComprobantePago(uow, storage),
       inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
     },
     {

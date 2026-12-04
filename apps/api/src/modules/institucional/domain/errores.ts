@@ -450,3 +450,19 @@ export class PagoOnlineNoDisponible extends ErrorDeDominio {
     super('No pudimos iniciar el pago con Mercado Pago. Intentá nuevamente o elegí transferencia u orden de compra.');
   }
 }
+
+/** CU-37 A1: solo el Encargado activo consulta la suscripción y los pagos. → 403. */
+export class SoloEncargadoVeSuscripcion extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Solo el Encargado Institucional puede consultar la suscripción y los pagos.');
+  }
+}
+
+/** CU-37 visor de comprobante: el pago no tiene archivo (ej. Mercado Pago). → 404. */
+export class PagoSinComprobante extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Este pago no tiene un comprobante adjunto.');
+  }
+}
