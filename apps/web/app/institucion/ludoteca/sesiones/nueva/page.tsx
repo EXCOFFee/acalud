@@ -223,7 +223,7 @@ export default function NuevaSesionPage() {
               <Boton variante="primario" onClick={otraConEsteprestamo}>
                 Cargar otra sesión con este préstamo
               </Boton>
-              <Boton variante="fantasma" href="/mis-sesiones">
+              <Boton variante="fantasma" href={escuela ? `/mis-sesiones?institucion=${escuela}` : '/mis-sesiones'}>
                 Ver Mis Sesiones
               </Boton>
             </div>

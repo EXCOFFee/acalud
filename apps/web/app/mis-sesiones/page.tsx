@@ -1,283 +1,282 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  Alerta,
-  Boton,
-  Dialogo,
-  EstadoCarga,
-  EstadoError,
-  EstadoVacio,
-  IconoNotas,
-  Paginacion,
-  PipsDado,
-  Selector,
-  Tabla,
-  type ColumnaTabla,
-} from '@/components/ui';
+import { Alerta, Boton, Campo, Dato, EstadoCarga, EstadoError, EstadoVacio, IconoNotas, Paginacion, Selector, Tabla, type ColumnaTabla } from '@/components/ui';
 import { SiteNav } from '@/components/site-nav';
-import { fechaCorta, fechaHoraCorta } from '@/lib/pedidos';
-import {
-  api,
-  ApiError,
-  type MiJuegoAsignado,
-  type ResultadoPaginadoSesiones,
-  type SesionDetalle,
-  type SesionResumen,
-} from '@/lib/api';
+import { api, ApiError, type FiltroMisSesiones, type MisSesiones } from '@/lib/api';
+import { DetalleSesion, fechaDia, Puntaje } from './detalle';
 
-const TAMANIO_PAGINA = 20;
+const LIMITE = 20;
+type Fila = MisSesiones['items'][number];
 
-function estrellas(n: number) {
-  return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
-      <PipsDado valor={n} size={18} />
-      <span style={{ color: 'var(--tinta-suave)', fontSize: '0.85rem' }}>({n}/5)</span>
-    </span>
-  );
-}
-
+/** CU-27 (v2) · Mis Sesiones: historial propio en la escuela activa (solo lectura). */
 export default function MisSesionesPage() {
   const router = useRouter();
-  const [productoId, setProductoId] = useState<string | undefined>(undefined);
+  const [escuelas, setEscuelas] = useState<{ id: string; nombre: string }[]>([]);
+  const [escuela, setEscuela] = useState<string | null>(null);
+  const [datos, setDatos] = useState<MisSesiones | null>(null);
+  const [estado, setEstado] = useState<'cargando' | 'ok' | 'error' | 'bloqueado'>('cargando');
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  // Paso 3: barra de filtros (borrador) y filtros aplicados.
+  const [borrador, setBorrador] = useState<FiltroMisSesiones>({});
+  const [aplicados, setAplicados] = useState<FiltroMisSesiones>({});
   const [pagina, setPagina] = useState(1);
-  const [juegos, setJuegos] = useState<MiJuegoAsignado[] | null>(null);
-  const [resultado, setResultado] = useState<ResultadoPaginadoSesiones | null>(null);
-  const [estado, setEstado] = useState<'cargando' | 'ok' | 'sin-vinculo' | 'error'>('cargando');
+  const [errorFiltro, setErrorFiltro] = useState<string | null>(null);
+  const [detalle, setDetalle] = useState<string | null>(null);
 
-  const [detalleId, setDetalleId] = useState<string | null>(null);
-  const [detalle, setDetalle] = useState<SesionDetalle | null>(null);
-  const [detalleEstado, setDetalleEstado] = useState<'cargando' | 'ok' | 'error'>('cargando');
+  const alExpirar = useCallback(
+    (err: unknown): boolean => {
+      if (err instanceof ApiError && err.status === 401) {
+        router.replace('/login?volver=/mis-sesiones'); // A6: a CU-02
+        return true;
+      }
+      return false;
+    },
+    [router],
+  );
 
-  // Deep-link ?producto_id=… (mismo patrón que /catalogo/juego y /editoriales).
-  useEffect(() => {
-    const inicial = new URLSearchParams(window.location.search).get('producto_id');
-    if (inicial) setProductoId(inicial);
-    api
-      .misJuegosAsignados()
-      .then((r) => setJuegos(r.juegos))
-      .catch(() => undefined);
-  }, []);
-
-  function cargar(): void {
-    setEstado('cargando');
-    api
-      .misSesiones({ producto_id: productoId, pagina, limite: TAMANIO_PAGINA })
-      .then((r) => {
-        setResultado(r);
+  const cargar = useCallback(
+    async (inst: string, f: FiltroMisSesiones, p: number): Promise<void> => {
+      setEstado('cargando');
+      try {
+        setDatos(await api.misSesiones(inst, { ...f, pagina: p, limite: LIMITE }));
         setEstado('ok');
+      } catch (err) {
+        if (alExpirar(err)) return;
+        if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
+          setAviso(err.problema.detail ?? 'No tenés acceso a la ludoteca de esta escuela.'); // A1
+          setEstado('bloqueado');
+        } else setEstado('error'); // A6
+      }
+    },
+    [alExpirar],
+  );
+
+  useEffect(() => {
+    const qs = new URLSearchParams(window.location.search);
+    const inicial: FiltroMisSesiones = qs.get('producto_id') ? { producto_id: qs.get('producto_id')! } : {};
+    setBorrador(inicial);
+    setAplicados(inicial);
+    api
+      .misMembresias()
+      .then((r) => {
+        setEscuelas(r.escuelas);
+        const propia = r.escuelas.find((e) => e.id === qs.get('institucion')) ?? r.escuelas[0];
+        if (!propia) {
+          setAviso('Para ver tus sesiones tenés que ser parte del plantel de una escuela con ludoteca.');
+          setEstado('bloqueado');
+          return;
+        }
+        setEscuela(propia.id);
+        void cargar(propia.id, inicial, 1);
       })
       .catch((err: unknown) => {
-        if (err instanceof ApiError && err.status === 401) router.replace('/login?volver=/mis-sesiones');
-        else if (err instanceof ApiError && err.status === 422) setEstado('sin-vinculo');
-        else setEstado('error');
+        if (!alExpirar(err)) setEstado('error');
       });
+  }, [cargar, alExpirar]);
+
+  /** A5: cambiar de escuela recarga solo sus sesiones, sin cruzar información. */
+  function cambiarEscuela(id: string): void {
+    setEscuela(id);
+    setBorrador({});
+    setAplicados({});
+    setPagina(1);
+    void cargar(id, {}, 1);
   }
 
-  useEffect(cargar, [productoId, pagina, router]);
-
-  async function abrirDetalle(id: string): Promise<void> {
-    setDetalleId(id);
-    setDetalle(null);
-    setDetalleEstado('cargando');
-    try {
-      const d = await api.verDetalleSesion(id);
-      setDetalle(d);
-      setDetalleEstado('ok');
-    } catch {
-      setDetalleEstado('error');
+  function aplicar(e: FormEvent<HTMLFormElement>): void {
+    e.preventDefault();
+    if (!escuela) return;
+    // A3: sin consultar si el rango está invertido.
+    if (borrador.desde && borrador.hasta && borrador.desde > borrador.hasta) {
+      setErrorFiltro('La fecha inicial no puede ser posterior a la fecha final');
+      requestAnimationFrame(() => document.getElementById('fil-desde')?.focus());
+      return;
     }
+    setErrorFiltro(null);
+    const f = { ...borrador, curso: borrador.curso?.trim() || undefined };
+    setAplicados(f);
+    setPagina(1);
+    void cargar(escuela, f, 1);
   }
 
-  const columnas: ColumnaTabla<SesionResumen>[] = [
-    { clave: 'fecha', encabezado: 'Fecha', render: (s) => fechaCorta(s.fecha) },
-    { clave: 'juego', encabezado: 'Juego', render: (s) => s.nombreProducto },
-    { clave: 'grupo', encabezado: 'Grupo', render: (s) => s.grupo },
-    { clave: 'estudiantes', encabezado: 'Estudiantes', alinear: 'derecha', render: (s) => s.estudiantes },
-    { clave: 'duracion', encabezado: 'Duración', alinear: 'derecha', render: (s) => `${s.duracionMinutos} min` },
-    { clave: 'satisfaccion', encabezado: 'Satisfacción', render: (s) => estrellas(s.satisfaccion) },
+  function limpiar(): void {
+    setBorrador({});
+    setAplicados({});
+    setErrorFiltro(null);
+    setPagina(1);
+    if (escuela) void cargar(escuela, {}, 1);
+  }
+
+  const hayFiltros = Object.values(aplicados).some((v) => v !== undefined && v !== '');
+  const nueva = escuela ? `/institucion/ludoteca/sesiones/nueva?institucion=${escuela}` : '/institucion/ludoteca/sesiones/nueva';
+
+  const columnas: ColumnaTabla<Fila>[] = [
+    { clave: 'fecha', encabezado: 'Fecha', render: (s) => fechaDia(s.fecha) },
+    { clave: 'juego', encabezado: 'Juego', render: (s) => s.titulo },
+    { clave: 'curso', encabezado: 'Curso', render: (s) => s.curso },
+    { clave: 'alumnos', encabezado: 'Alumnos', render: (s) => s.alumnos, alinear: 'derecha' },
+    { clave: 'duracion', encabezado: 'Minutos', render: (s) => s.duracion, alinear: 'derecha' },
+    { clave: 'satisfaccion', encabezado: 'Satisfacción', render: (s) => <Puntaje n={s.satisfaccion} /> },
+    { clave: 'version', encabezado: 'Cuestionario', render: (s) => `v${s.version}` },
     {
       clave: 'accion',
-      encabezado: '',
+      encabezado: 'Acción',
       render: (s) => (
-        <Boton variante="fantasma" onClick={() => abrirDetalle(s.id)}>
-          Ver detalle
+        <Boton variante="fantasma" onClick={() => setDetalle(s.id)} aria-label={`Ver detalle de la sesión del ${fechaDia(s.fecha)} con ${s.titulo}`}>
+          Ver Detalle
         </Boton>
       ),
     },
   ];
 
-  // RN-005: sin endpoint de agregación propio (a diferencia de CU-28), así que los promedios se
-  // calculan sobre la página visible — el total de sesiones sí es exacto (viene de totalItems).
-  const items = resultado?.items ?? [];
-  const esParcial = (resultado?.totalPaginas ?? 1) > 1;
-  const promedioSatisfaccion =
-    items.length > 0 ? items.reduce((acc, s) => acc + s.satisfaccion, 0) / items.length : 0;
-  const totalEstudiantes = items.reduce((acc, s) => acc + s.estudiantes, 0);
-
   return (
     <>
       <SiteNav />
-      <main className="contenedor" style={{ paddingTop: '2.2rem' }}>
-        <p className="eyebrow">Mis sesiones</p>
-        <h1 style={{ fontSize: 'clamp(1.8rem, 5vw, 2.6rem)', margin: '0.3rem 0 1.2rem' }}>
-          Historial de sesiones cargadas
-        </h1>
+      <main className="contenedor" style={{ paddingTop: '1.6rem', maxWidth: '1000px' }}>
+        <p className="eyebrow">Módulo Ludotecas</p>
+        <h1 style={{ fontSize: 'clamp(1.6rem, 5vw, 2.3rem)', margin: '0.3rem 0 1rem' }}>Mis Sesiones</h1>
 
-        {estado === 'cargando' ? <EstadoCarga>Cargando tu historial…</EstadoCarga> : null}
-
-        {estado === 'sin-vinculo' ? (
-          <Alerta tipo="aviso">
-            Para registrar y ver sesiones, primero un encargado institucional tiene que vincularte
-            a su institución.
-          </Alerta>
+        {escuelas.length > 1 && escuela ? (
+          <Selector id="mis-escuela" etiqueta="Escuela" value={escuela} onChange={(e) => cambiarEscuela(e.target.value)}>
+            {escuelas.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.nombre}
+              </option>
+            ))}
+          </Selector>
         ) : null}
 
+        {estado === 'bloqueado' ? <Alerta tipo="aviso">{aviso}</Alerta> : null}
         {estado === 'error' ? (
-          <EstadoError titulo="No pudimos cargar tu historial de sesiones">
-            <Boton variante="primario" onClick={cargar}>
-              Reintentar
-            </Boton>
-          </EstadoError>
-        ) : null}
-
-        {estado === 'ok' && resultado && resultado.totalItems === 0 && !productoId ? (
-          <EstadoVacio
-            icono={<IconoNotas size={40} />}
-            titulo="Aún no has registrado sesiones de juego"
+          <EstadoError
+            titulo="No pudimos cargar tu historial de sesiones en este momento"
             accion={
-              <Boton variante="primario" href="/institucion/ludoteca/sesiones/nueva">
-                Cargar Sesión de Uso
+              <Boton variante="primario" onClick={() => escuela && void cargar(escuela, aplicados, pagina)}>
+                Reintentar
               </Boton>
             }
-          >
-            Comenzá a cargar tus primeras sesiones desde ahí.
-          </EstadoVacio>
+          />
         ) : null}
 
-        {estado === 'ok' && resultado && (resultado.totalItems > 0 || productoId) ? (
+        {datos && estado !== 'bloqueado' && estado !== 'error' ? (
           <>
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(11rem, 1fr))',
-                gap: '0.8rem',
-                margin: '1rem 0 1.4rem',
-              }}
-            >
-              <div className="tarjeta" style={{ padding: '1rem' }}>
-                <p style={{ margin: '0 0 0.2rem', fontSize: '0.78rem', color: 'var(--tinta-suave)' }}>
-                  Total de sesiones
-                </p>
-                <p style={{ margin: 0, fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.6rem' }}>
-                  {resultado.totalItems}
-                </p>
-              </div>
-              <div className="tarjeta" style={{ padding: '1rem' }}>
-                <p style={{ margin: '0 0 0.2rem', fontSize: '0.78rem', color: 'var(--tinta-suave)' }}>
-                  Estudiantes alcanzados{esParcial ? ' (esta página)' : ''}
-                </p>
-                <p style={{ margin: 0, fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.6rem' }}>
-                  {totalEstudiantes}
-                </p>
-              </div>
-              <div className="tarjeta" style={{ padding: '1rem' }}>
-                <p style={{ margin: '0 0 0.2rem', fontSize: '0.78rem', color: 'var(--tinta-suave)' }}>
-                  Satisfacción promedio{esParcial ? ' (esta página)' : ''}
-                </p>
-                <p style={{ margin: 0, fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.6rem' }}>
-                  {items.length > 0 ? promedioSatisfaccion.toFixed(1) : '—'}
-                </p>
-              </div>
+            {/* Paso 3: tarjetas de resumen (recalculadas con los filtros). */}
+            <div className="resumen-sesiones">
+              <Dato etiqueta="Sesiones registradas">{datos.resumen.total}</Dato>
+              <Dato etiqueta="Juegos distintos">{datos.resumen.juegos}</Dato>
+              <Dato etiqueta="Satisfacción promedio">{datos.resumen.satisfaccion_promedio === null ? '—' : `${datos.resumen.satisfaccion_promedio.toLocaleString('es-AR')} / 5`}</Dato>
             </div>
 
-            <div className="filtros">
-              <Selector
-                id="filtro-juego"
-                etiqueta="Juego"
-                value={productoId ?? ''}
-                onChange={(e) => {
-                  setPagina(1);
-                  setProductoId(e.target.value || undefined);
-                }}
-              >
-                <option value="">Todos los juegos</option>
-                {(juegos ?? []).map((j) => (
-                  <option key={j.producto_id} value={j.producto_id}>
-                    {j.nombre_producto}
-                  </option>
-                ))}
-              </Selector>
-            </div>
+            {datos.carga_habilitada ? (
+              <p>
+                <Boton variante="primario" href={nueva}>
+                  Cargar Nueva Sesión
+                </Boton>
+              </p>
+            ) : null}
 
-            {resultado.totalItems === 0 ? (
-              <Alerta tipo="aviso">Ningún resultado con ese filtro.</Alerta>
+            {datos.resumen.total === 0 && !hayFiltros && estado === 'ok' ? (
+              // A2
+              <EstadoVacio
+                icono={<IconoNotas size={40} />}
+                titulo="Aún no registraste sesiones áulicas en esta ludoteca"
+                accion={
+                  <>
+                    {datos.carga_habilitada ? (
+                      <Boton variante="primario" href={nueva}>
+                        Cargar Mi Primera Sesión
+                      </Boton>
+                    ) : null}
+                    <Boton variante="fantasma" href="/institucion/ludoteca">
+                      Ver Juegos Disponibles
+                    </Boton>
+                  </>
+                }
+              />
             ) : (
               <>
-                <Tabla columnas={columnas} filas={items} claveFila={(s) => s.id} />
-                <Paginacion
-                  pagina={resultado.paginaActual}
-                  tamanio={TAMANIO_PAGINA}
-                  total={resultado.totalItems}
-                  onCambiar={setPagina}
-                />
+                <form className="tarjeta filtros-sesiones" role="search" aria-label="Filtrar sesiones" noValidate onSubmit={aplicar}>
+                  {errorFiltro ? <Alerta tipo="error">{errorFiltro}</Alerta> : null}
+                  <Campo id="fil-desde" type="date" etiqueta="Desde" value={borrador.desde ?? ''} onChange={(e) => setBorrador((x) => ({ ...x, desde: e.target.value || undefined }))} />
+                  <Campo id="fil-hasta" type="date" etiqueta="Hasta" value={borrador.hasta ?? ''} onChange={(e) => setBorrador((x) => ({ ...x, hasta: e.target.value || undefined }))} />
+                  <Selector id="fil-juego" etiqueta="Juego" value={borrador.producto_id ?? ''} onChange={(e) => setBorrador((x) => ({ ...x, producto_id: e.target.value || undefined }))}>
+                    <option value="">Todos</option>
+                    {datos.juegos.map((j) => (
+                      <option key={j.id} value={j.id}>
+                        {j.titulo}
+                      </option>
+                    ))}
+                  </Selector>
+                  <Campo id="fil-curso" type="search" etiqueta="Curso / División" autoComplete="off" value={borrador.curso ?? ''} onChange={(e) => setBorrador((x) => ({ ...x, curso: e.target.value || undefined }))} />
+                  <div className="filtros-sesiones__acciones">
+                    <Boton variante="primario" type="submit">
+                      Aplicar Filtros
+                    </Boton>
+                    {hayFiltros ? (
+                      <Boton variante="fantasma" onClick={limpiar}>
+                        Limpiar filtros
+                      </Boton>
+                    ) : null}
+                  </div>
+                </form>
+
+                {estado === 'cargando' ? <EstadoCarga>Cargando…</EstadoCarga> : null}
+                {estado === 'ok' && datos.items.length === 0 ? (
+                  // A3
+                  <EstadoVacio
+                    titulo="No se encontraron sesiones con los criterios seleccionados"
+                    accion={
+                      <Boton variante="fantasma" onClick={limpiar}>
+                        Limpiar filtros
+                      </Boton>
+                    }
+                  />
+                ) : null}
+                {estado === 'ok' && datos.items.length > 0 ? (
+                  <>
+                    {/* RNF-01: tarjetas en el celular, tabla en escritorio. */}
+                    <ul className="tarjetas-sesiones solo-angosto">
+                      {datos.items.map((s) => (
+                        <li key={s.id} className="tarjeta">
+                          <p style={{ margin: 0, fontWeight: 700 }}>{s.titulo}</p>
+                          <p className="campo__ayuda" style={{ margin: '0.2rem 0 0.6rem' }}>
+                            {fechaDia(s.fecha)} · {s.curso} · cuestionario v{s.version}
+                          </p>
+                          <p style={{ margin: '0 0 0.6rem' }}>
+                            {s.alumnos} alumnos · {s.duracion} min · <Puntaje n={s.satisfaccion} />
+                          </p>
+                          <Boton variante="fantasma" onClick={() => setDetalle(s.id)} aria-label={`Ver detalle de la sesión del ${fechaDia(s.fecha)} con ${s.titulo}`}>
+                            Ver Detalle
+                          </Boton>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="solo-ancho">
+                      <Tabla columnas={columnas} filas={datos.items} claveFila={(s) => s.id} titulo="Mis sesiones" />
+                    </div>
+                    <Paginacion
+                      pagina={pagina}
+                      tamanio={LIMITE}
+                      total={datos.resumen.total}
+                      onCambiar={(p) => {
+                        setPagina(p);
+                        if (escuela) void cargar(escuela, aplicados, p);
+                      }}
+                    />
+                  </>
+                ) : null}
               </>
             )}
           </>
+        ) : estado === 'cargando' ? (
+          <EstadoCarga>Cargando…</EstadoCarga>
         ) : null}
+
+        {escuela ? <DetalleSesion escuela={escuela} sesionId={detalle} onCerrar={() => setDetalle(null)} alExpirar={alExpirar} /> : null}
       </main>
-
-      <Dialogo abierto={detalleId !== null} onCerrar={() => setDetalleId(null)} titulo="Detalle de la sesión">
-        {detalleEstado === 'cargando' ? <EstadoCarga>Cargando…</EstadoCarga> : null}
-        {detalleEstado === 'error' ? <EstadoError titulo="No pudimos cargar el detalle" /> : null}
-        {detalleEstado === 'ok' && detalle ? (
-          <div>
-            <div className="dato">
-              <span className="dato__k">Juego</span>
-              <span className="dato__v">{detalle.nombreProducto}</span>
-            </div>
-            <div className="dato">
-              <span className="dato__k">Fecha de uso</span>
-              <span className="dato__v">{fechaCorta(detalle.fecha)}</span>
-            </div>
-            <div className="dato">
-              <span className="dato__k">Grupo / curso</span>
-              <span className="dato__v">{detalle.grupo}</span>
-            </div>
-            <div className="dato">
-              <span className="dato__k">Estudiantes</span>
-              <span className="dato__v">{detalle.estudiantes}</span>
-            </div>
-            <div className="dato">
-              <span className="dato__k">Duración</span>
-              <span className="dato__v">{detalle.duracionMinutos} minutos</span>
-            </div>
-            <div className="dato">
-              <span className="dato__k">Satisfacción</span>
-              <span className="dato__v">{estrellas(detalle.satisfaccion)}</span>
-            </div>
-            <div className="dato">
-              <span className="dato__k">¿Reutilizaría el juego?</span>
-              <span className="dato__v">{detalle.reutilizaria ? 'Sí' : 'No'}</span>
-            </div>
-            <div className="dato">
-              <span className="dato__k">Registrada el</span>
-              <span className="dato__v">{fechaHoraCorta(detalle.registradaEn)}</span>
-            </div>
-
-            <h3 style={{ fontSize: '1rem', margin: '1.1rem 0 0.4rem' }}>Aprendizajes clave</h3>
-            <p style={{ margin: 0 }}>{detalle.aprendizajes}</p>
-
-            {detalle.dificultades ? (
-              <>
-                <h3 style={{ fontSize: '1rem', margin: '1.1rem 0 0.4rem' }}>Dificultades encontradas</h3>
-                <p style={{ margin: 0 }}>{detalle.dificultades}</p>
-              </>
-            ) : null}
-          </div>
-        ) : null}
-      </Dialogo>
     </>
   );
 }

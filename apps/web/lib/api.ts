@@ -962,37 +962,34 @@ export interface MiJuegoAsignado {
   ultima_sesion_en: string | null;
 }
 
-// El controlador de docentes/me devuelve estos objetos tal cual los arma la capa de aplicación,
-// en camelCase — a diferencia del resto de la API, no hay un mapeo a snake_case en el borde HTTP.
-export interface SesionResumen {
-  id: string;
-  fecha: string;
-  productoId: string;
-  nombreProducto: string;
-  grupo: string;
-  estudiantes: number;
-  duracionMinutos: number;
-  satisfaccion: number;
-  aprendizajes: string;
-}
-
-export interface SesionDetalle extends SesionResumen {
-  dificultades: string | null;
-  reutilizaria: boolean;
-  registradaEn: string;
-}
-
-export interface ResultadoPaginadoSesiones {
-  items: SesionResumen[];
-  totalItems: number;
-  totalPaginas: number;
-  paginaActual: number;
-}
-
+/** CU-27 (v2) · Ver Mis Sesiones. */
 export interface FiltroMisSesiones {
+  desde?: string | undefined;
+  hasta?: string | undefined;
   producto_id?: string | undefined;
+  curso?: string | undefined;
   pagina?: number | undefined;
   limite?: number | undefined;
+}
+export interface MisSesiones {
+  resumen: { total: number; juegos: number; satisfaccion_promedio: number | null };
+  items: { id: string; fecha: string; producto_id: string; titulo: string; curso: string; alumnos: number; duracion: number; satisfaccion: number; version: number }[];
+  pagina: number;
+  total_paginas: number;
+  juegos: { id: string; titulo: string }[];
+  carga_habilitada: boolean;
+}
+export interface DetalleMiSesion {
+  id: string;
+  fecha: string;
+  titulo: string;
+  curso: string;
+  alumnos: number;
+  duracion: number;
+  satisfaccion: number;
+  prestamo: { codigo: string; desde: string; devuelto_en: string | null; condicion_devolucion: CondicionDevolucion | null };
+  plantilla: { titulo: string; version: number };
+  respuestas: { etiqueta: string; tipo: TipoCampoPi; opciones: string[] | null; valor: ValorRespuestaPi }[];
 }
 
 // CU-31/CU-32: reporte institucional agregado (por juego o por docente), con KPIs, evolución
@@ -1655,18 +1652,14 @@ export const api = {
   // CU-29 paso 2/CU-30: juegos que el propio docente tiene asignados (lista vacía si no está
   // vinculado a ninguna institución — no es un error, RN de CU-29 A1).
   misJuegosAsignados: () => pedir<{ juegos: MiJuegoAsignado[] }>('GET', '/docentes/me/asignaciones'),
-  // CU-29: registra una sesión de uso pedagógico de un juego asignado.
-  // CU-30: historial paginado de sesiones propias, opcionalmente filtrado por juego.
-  misSesiones: (filtro?: FiltroMisSesiones) => {
+  // CU-27 (v2): historial propio en la escuela, con filtros, y detalle con la versión exacta del cuestionario.
+  misSesiones: (institucionId: string, filtro: FiltroMisSesiones = {}) => {
     const qs = new URLSearchParams();
-    if (filtro?.producto_id) qs.set('producto_id', filtro.producto_id);
-    if (filtro?.pagina) qs.set('pagina', String(filtro.pagina));
-    if (filtro?.limite) qs.set('limite', String(filtro.limite));
+    for (const [k, v] of Object.entries(filtro)) if (v !== undefined && v !== '') qs.set(k, String(v));
     const cola = qs.toString() ? `?${qs.toString()}` : '';
-    return pedir<ResultadoPaginadoSesiones>('GET', `/docentes/me/sesiones-juego${cola}`);
+    return pedir<MisSesiones>('GET', `/instituciones/${institucionId}/ludoteca/sesiones${cola}`);
   },
-  // CU-30 A9: detalle completo de una sesión propia.
-  verDetalleSesion: (id: string) => pedir<SesionDetalle>('GET', `/docentes/me/sesiones-juego/${id}`),
+  detalleMiSesion: (institucionId: string, sesionId: string) => pedir<DetalleMiSesion>('GET', `/instituciones/${institucionId}/ludoteca/sesiones/${sesionId}`),
   // CU-31: reporte agregado por juego o por docente.
   verReporte: (institucionId: string, filtro: FiltroReporte) =>
     pedir<ReporteInstitucional>('GET', `/instituciones/${institucionId}/reportes/uso?${armarQueryReporte(filtro)}`),

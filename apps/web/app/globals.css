@@ -1673,3 +1673,78 @@ a {
   outline-offset: 4px;
   border-radius: var(--r-sm);
 }
+
+/* CU-27 · Mis Sesiones. */
+.resumen-sesiones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+}
+.resumen-sesiones .dato {
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--r);
+  padding: 0.8rem 1rem;
+}
+.resumen-sesiones .dato__v {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.filtros-sesiones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0 1rem;
+  align-items: end;
+  margin-bottom: 1rem;
+}
+.filtros-sesiones > .alerta,
+.filtros-sesiones__acciones {
+  grid-column: 1 / -1;
+}
+.filtros-sesiones__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.tarjetas-sesiones {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+  display: grid;
+  gap: 0.8rem;
+}
+/* Una sola de las dos vistas existe para el lector de pantalla (display: none la saca del árbol). */
+.solo-ancho {
+  display: none;
+}
+@media (min-width: 48rem) {
+  .solo-angosto {
+    display: none;
+  }
+  .solo-ancho {
+    display: block;
+  }
+}
+.puntaje {
+  color: var(--marca);
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.grilla-datos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.6rem 1rem;
+}
+.respuestas-pi {
+  margin: 0;
+  display: grid;
+  gap: 0.7rem;
+}
+.respuestas-pi dt {
+  font-weight: 600;
+}
+.respuestas-pi dd {
+  margin: 0.15rem 0 0;
+}
