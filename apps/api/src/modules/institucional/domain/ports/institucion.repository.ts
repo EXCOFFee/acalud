@@ -95,6 +95,7 @@ import type { AprobacionRepository } from './aprobacion.repository';
 import type { SuscripcionRepository } from './suscripcion.repository';
 import type { AdminSuscripcionesRepository } from './admin-suscripciones.repository';
 import type { AdminTicketsRepository } from './admin-tickets.repository';
+import type { AdminRecuperosRepository } from './admin-recuperos.repository';
 
 export interface ReposInstitucional {
   instituciones: InstitucionRepository;
@@ -112,6 +113,7 @@ export interface ReposInstitucional {
   suscripcion: SuscripcionRepository;
   adminSuscripciones: AdminSuscripcionesRepository;
   adminTickets: AdminTicketsRepository;
+  adminRecuperos: AdminRecuperosRepository;
 }
 
 /** Unit of Work de este bounded context: commit total o rollback total (ADR-002). */

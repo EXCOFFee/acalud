@@ -4393,6 +4393,187 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /admin/recuperos:
+    get:
+      tags: [admin-suscripciones]
+      summary: Bandeja de recuperos con el avance del acta (CU-34 v2, paso 3)
+      operationId: listarRecuperos
+      parameters:
+        - { name: estado, in: query, schema: { type: string, enum: [open, scheduled, in_progress, resolved, closed] } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: tamanio, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Página de recuperos
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items:
+                      type: object
+                      required: [ticket_id, suscripcion_id, institucion, estado_ticket, estado_suscripcion, fecha_retiro, verificados, total]
+                      properties:
+                        ticket_id: { type: string, format: uuid }
+                        suscripcion_id: { type: string, format: uuid }
+                        institucion: { type: string }
+                        estado_ticket: { type: string }
+                        estado_suscripcion: { type: string }
+                        fecha_retiro: { type: [string, 'null'], format: date }
+                        verificados: { type: integer }
+                        total: { type: integer }
+                  paginacion:
+                    type: object
+                    required: [pagina, tamanio, total]
+                    properties:
+                      pagina: { type: integer }
+                      tamanio: { type: integer }
+                      total: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /admin/recuperos/{ticket_id}:
+    get:
+      tags: [admin-suscripciones]
+      summary: Acta de recupero con sus ítems (CU-34 v2, A5)
+      operationId: verRecupero
+      parameters:
+        - name: ticket_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Acta
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ticket_id, numero_presupuesto, ejemplares_vinculados, items]
+                properties:
+                  ticket_id: { type: string, format: uuid }
+                  numero_presupuesto: { type: integer }
+                  ejemplares_vinculados: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, ejemplar_id, codigo, titulo, condicion_recibida, cargo, notas, verificado_en]
+                      properties:
+                        id: { type: string, format: uuid }
+                        ejemplar_id: { type: string, format: uuid }
+                        codigo: { type: string }
+                        titulo: { type: string }
+                        condicion_recibida: { type: [string, 'null'], enum: [intact, incomplete, damaged, missing, null] }
+                        cargo: { type: number }
+                        notas: { type: [string, 'null'] }
+                        verificado_en: { type: [string, 'null'], format: date-time }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+  /admin/recuperos/{ticket_id}/coordinacion:
+    post:
+      tags: [admin-suscripciones]
+      summary: Coordinar el retiro (CU-34 v2, A5)
+      description: Ticket in_progress con la fecha logística; suscripción cancellation_requested → retrieving; aviso a la escuela.
+      operationId: coordinarRetiro
+      parameters:
+        - name: ticket_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fecha]
+              properties:
+                fecha: { type: string, format: date }
+      responses:
+        '204': { description: Retiro coordinado }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Estado del acta o de la suscripción que no admite la operación (RN-11 → type urn:acalud:problema:acta-incompleta)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /admin/recuperos/{ticket_id}/items/{item_id}:
+    post:
+      tags: [admin-suscripciones]
+      summary: Verificar un ejemplar del acta (CU-34 v2, A5)
+      description: >
+        Estado recibido, notas y cargo por reposición. Desvincula el ejemplar: intacto → depósito;
+        incompleto o dañado → mantenimiento; faltante → lost + retired (V4). Prestado a un docente → 409.
+      operationId: verificarItemActa
+      parameters:
+        - name: ticket_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: item_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [condicion]
+              properties:
+                condicion: { type: string, enum: [intact, incomplete, damaged, missing] }
+                cargo: { type: number, minimum: 0, default: 0 }
+                notas: { type: [string, 'null'], maxLength: 2000 }
+      responses:
+        '204': { description: Ejemplar verificado }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Estado del acta o de la suscripción que no admite la operación (RN-11 → type urn:acalud:problema:acta-incompleta)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /admin/recuperos/{ticket_id}/cierre:
+    post:
+      tags: [admin-suscripciones]
+      summary: Emitir el acta y cerrar la suscripción (CU-34 v2, A5, RN-11)
+      description: Con el 100% verificado y cero ejemplares vinculados; trg_subscriptions_validate_close es la última barrera. Envía el Acta de Recupero.
+      operationId: cerrarSuscripcionConActa
+      parameters:
+        - name: ticket_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Suscripción cerrada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ejemplares, cargo_total]
+                properties:
+                  ejemplares: { type: integer }
+                  cargo_total: { type: number }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Estado del acta o de la suscripción que no admite la operación (RN-11 → type urn:acalud:problema:acta-incompleta)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /admin/categories:
     get:
       tags: [admin-catalogo]

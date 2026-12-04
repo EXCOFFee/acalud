@@ -49,6 +49,8 @@ import { WebhookMercadoPagoB2BController } from './http/webhook-mp-b2b.controlle
 import { SuscripcionController } from './http/suscripcion.controller';
 import { AdminSuscripcionesController } from './http/admin-suscripciones.controller';
 import { AdminTicketsController } from './http/admin-tickets.controller';
+import { AdminRecuperosController } from './http/admin-recuperos.controller';
+import { CerrarSuscripcionConActa, CoordinarRetiro, VerificarItemActa, VerRecupero, VerRecuperos } from '../application/admin-recuperos';
 import {
   AgendarTicket,
   AsignarEjemplarDeReemplazo,
@@ -113,7 +115,7 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
 }
 
 @Module({
-  controllers: [SuscripcionController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController, AdminTicketsController],
+  controllers: [SuscripcionController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController, AdminTicketsController, AdminRecuperosController],
   providers: [
     {
       provide: UOW_INSTITUCIONAL,
@@ -170,6 +172,31 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): InformarPagoSuscripcion =>
         new InformarPagoSuscripcion(uow, storage),
       inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
+    },
+    {
+      provide: VerRecuperos,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerRecuperos => new VerRecuperos(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerRecupero,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerRecupero => new VerRecupero(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: CoordinarRetiro,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): CoordinarRetiro => new CoordinarRetiro(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerificarItemActa,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerificarItemActa => new VerificarItemActa(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: CerrarSuscripcionConActa,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): CerrarSuscripcionConActa => new CerrarSuscripcionConActa(uow),
+      inject: [UOW_INSTITUCIONAL],
     },
     {
       provide: RetirarEjemplarAMantenimiento,

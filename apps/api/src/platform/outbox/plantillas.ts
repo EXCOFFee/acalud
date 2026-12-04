@@ -396,6 +396,35 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         ),
       };
     }
+    // CU-34 A5: Acta de Recupero al cerrar la suscripción.
+    case 'acta_recupero': {
+      const escuela = escaparHtml(String(payload['institucion'] ?? ''));
+      const condiciones: Record<string, string> = { intact: 'Intacto', incomplete: 'Incompleto', damaged: 'Dañado', missing: 'Faltante' };
+      const pesos = (n: number) => new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' }).format(n);
+      const items = Array.isArray(payload['items']) ? (payload['items'] as Record<string, unknown>[]) : [];
+      const filas = items
+        .map(
+          (i) =>
+            `<tr><td style="padding:4px 8px;font-family:monospace;">${escaparHtml(String(i['codigo'] ?? ''))}</td>` +
+            `<td style="padding:4px 8px;">${escaparHtml(String(i['titulo'] ?? ''))}</td>` +
+            `<td style="padding:4px 8px;">${escaparHtml(condiciones[String(i['condicion'])] ?? String(i['condicion'] ?? ''))}</td>` +
+            `<td style="padding:4px 8px;text-align:right;">${escaparHtml(pesos(Number(i['cargo'] ?? 0)))}</td></tr>`,
+        )
+        .join('');
+      const total = Number(payload['cargo_total'] ?? 0);
+      return {
+        asunto: 'Acta de Recupero y cierre de la suscripción',
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">Acta de Recupero</h1>
+           <p style="margin:0 0 12px;">Se cerró la suscripción de la ludoteca de <strong>${escuela}</strong> con la conciliación de todos los ejemplares en comodato.</p>
+           <table style="border-collapse:collapse;margin:0 0 12px;font-size:14px;">
+             <thead><tr><th style="text-align:left;padding:4px 8px;">Código</th><th style="text-align:left;padding:4px 8px;">Juego</th><th style="text-align:left;padding:4px 8px;">Estado</th><th style="text-align:right;padding:4px 8px;">Cargo</th></tr></thead>
+             <tbody>${filas}</tbody>
+           </table>
+           <p style="margin:0 0 20px;">Total de cargos por reposición: <strong>${escaparHtml(pesos(total))}</strong>.</p>`,
+        ),
+      };
+    }
     default:
       return null;
   }

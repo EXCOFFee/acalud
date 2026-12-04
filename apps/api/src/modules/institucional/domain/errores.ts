@@ -592,3 +592,15 @@ export class OperacionDeTicketInvalida extends ErrorDeDominio {
     super(mensaje);
   }
 }
+
+/** CU-34 A5 / RN-11: no se cierra con ítems sin verificar o ejemplares todavía vinculados. → 409. */
+export class ActaIncompleta extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly items: number, readonly ejemplares: number) {
+    const partes = [
+      items > 0 ? `${items} ${items === 1 ? 'ítem del acta sin verificar' : 'ítems del acta sin verificar'}` : null,
+      ejemplares > 0 ? `${ejemplares} ${ejemplares === 1 ? 'ejemplar todavía vinculado' : 'ejemplares todavía vinculados'} a la suscripción` : null,
+    ].filter(Boolean);
+    super(`No se puede cerrar la suscripción: restan conciliar ${partes.join(' y ')}.`);
+  }
+}
