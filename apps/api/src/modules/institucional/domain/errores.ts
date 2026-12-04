@@ -604,3 +604,15 @@ export class ActaIncompleta extends ErrorDeDominio {
     super(`No se puede cerrar la suscripción: restan conciliar ${partes.join(' y ')}.`);
   }
 }
+
+/** CU-22 A1: la membresía no está activa (invitación pendiente o revocada). → 403. */
+export class MembresiaNoActiva extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly estado: 'invited' | 'revoked') {
+    super(
+      estado === 'invited'
+        ? 'Tenés una invitación pendiente a esta escuela: aceptala para ver la ludoteca.'
+        : 'Tu acceso a la ludoteca de esta escuela fue dado de baja.',
+    );
+  }
+}

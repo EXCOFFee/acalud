@@ -47,6 +47,8 @@ import { IniciarPagoMercadoPagoB2B, ProcesarPagoMercadoPagoB2B } from '../applic
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../../../platform/pagos/payment-provider.port';
 import { WebhookMercadoPagoB2BController } from './http/webhook-mp-b2b.controller';
 import { SuscripcionController } from './http/suscripcion.controller';
+import { LudotecaController } from './http/ludoteca.controller';
+import { VerCatalogoLudoteca, VerFichaLudoteca, VerMisEscuelas } from '../application/ludoteca';
 import { AdminSuscripcionesController } from './http/admin-suscripciones.controller';
 import { AdminTicketsController } from './http/admin-tickets.controller';
 import { AdminRecuperosController } from './http/admin-recuperos.controller';
@@ -115,7 +117,7 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
 }
 
 @Module({
-  controllers: [SuscripcionController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController, AdminTicketsController, AdminRecuperosController],
+  controllers: [SuscripcionController, LudotecaController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController, AdminTicketsController, AdminRecuperosController],
   providers: [
     {
       provide: UOW_INSTITUCIONAL,
@@ -272,6 +274,21 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       provide: VerComprobanteAdmin,
       useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): VerComprobanteAdmin => new VerComprobanteAdmin(uow, storage),
       inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
+    },
+    {
+      provide: VerMisEscuelas,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerMisEscuelas => new VerMisEscuelas(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerCatalogoLudoteca,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerCatalogoLudoteca => new VerCatalogoLudoteca(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerFichaLudoteca,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerFichaLudoteca => new VerFichaLudoteca(uow),
+      inject: [UOW_INSTITUCIONAL],
     },
     {
       provide: VerEscuelasEncargadas,

@@ -1797,6 +1797,151 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /instituciones/mine/membresias:
+    get:
+      tags: [institucional]
+      summary: Escuelas donde soy miembro activo, con mi rol (CU-22 v2, A5)
+      operationId: listarMisMembresias
+      responses:
+        '200':
+          description: Escuelas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [escuelas]
+                properties:
+                  escuelas:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, nombre, rol]
+                      properties:
+                        id: { type: string, format: uuid }
+                        nombre: { type: string }
+                        rol: { type: string, enum: [encargado, docente] }
+        '401': { $ref: '#/components/responses/Problem401' }
+  /instituciones/{institucion_id}/ludoteca/catalogo:
+    get:
+      tags: [institucional]
+      summary: Catálogo de la ludoteca escolar con la disponibilidad en el momento (CU-22 v2, pasos 1–5, A2–A4)
+      description: >
+        Solo juegos con ejemplares de la suscripción de la escuela (RN-22.1) y sin datos comerciales
+        (RN-01). Disponibles = en la escuela y ni dañados ni retirados (RN-04). En mora o en baja se
+        consulta igual, con prestamos_habilitados = false (A3).
+      operationId: verCatalogoLudoteca
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: nivel_id, in: query, schema: { type: string, format: uuid } }
+        - { name: materia_id, in: query, schema: { type: string, format: uuid } }
+        - { name: habilidad_id, in: query, schema: { type: string, format: uuid } }
+        - { name: duracion_max, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: jugadores, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: solo_disponibles, in: query, schema: { type: string, enum: ['true', 'false'], default: 'false' } }
+      responses:
+        '200':
+          description: Catálogo
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rol, estado_suscripcion, prestamos_habilitados, en_preparacion, juegos, opciones]
+                properties:
+                  rol: { type: string, enum: [encargado, docente] }
+                  estado_suscripcion: { type: [string, 'null'], enum: [pending_payment, active, past_due, cancellation_requested, retrieving, closed, cancelled, null] }
+                  prestamos_habilitados: { type: boolean }
+                  en_preparacion: { type: boolean }
+                  juegos:
+                    type: array
+                    items: { $ref: '#/components/schemas/JuegoLudoteca' }
+                  opciones:
+                    type: object
+                    required: [niveles, materias, habilidades]
+                    properties:
+                      niveles: { type: array, items: { type: object, required: [id, nombre], properties: { id: { type: string, format: uuid }, nombre: { type: string } } } }
+                      materias: { type: array, items: { type: object, required: [id, nombre], properties: { id: { type: string, format: uuid }, nombre: { type: string } } } }
+                      habilidades: { type: array, items: { type: object, required: [id, nombre], properties: { id: { type: string, format: uuid }, nombre: { type: string } } } }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403':
+          description: 'A1: invitación pendiente (type urn:acalud:problema:invitacion-pendiente) o miembro revocado (urn:acalud:problema:miembro-revocado)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /instituciones/{institucion_id}/ludoteca/catalogo/{producto_id}:
+    get:
+      tags: [institucional]
+      summary: Ficha del juego en la ludoteca (CU-22 v2, pasos 6–7, RN-22.2)
+      description: El Encargado ve además los ejemplares (código, estado, préstamo y tickets abiertos); el docente, si tiene un préstamo abierto del juego.
+      operationId: verFichaLudoteca
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: producto_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rol, prestamos_habilitados, ficha, ejemplares, tiene_prestamo_activo]
+                properties:
+                  rol: { type: string, enum: [encargado, docente] }
+                  prestamos_habilitados: { type: boolean }
+                  ficha:
+                    allOf:
+                      - { $ref: '#/components/schemas/JuegoLudoteca' }
+                      - type: object
+                        required: [descripcion, resumen_pedagogico, notas_continuidad, tutorial_url]
+                        properties:
+                          descripcion: { type: [string, 'null'] }
+                          resumen_pedagogico: { type: [string, 'null'] }
+                          notas_continuidad: { type: [string, 'null'] }
+                          tutorial_url: { type: [string, 'null'] }
+                  ejemplares:
+                    type: [array, 'null']
+                    items:
+                      type: object
+                      required: [id, codigo, ubicacion, condicion, prestamo, tickets_abiertos]
+                      properties:
+                        id: { type: string, format: uuid }
+                        codigo: { type: string }
+                        ubicacion: { type: string }
+                        condicion: { type: string }
+                        prestamo:
+                          type: [object, 'null']
+                          required: [docente, curso, desde]
+                          properties:
+                            docente: { type: [string, 'null'] }
+                            curso: { type: string }
+                            desde: { type: string, format: date-time }
+                        tickets_abiertos:
+                          type: array
+                          items:
+                            type: object
+                            required: [tipo, estado]
+                            properties:
+                              tipo: { type: string }
+                              estado: { type: string }
+                  tiene_prestamo_activo: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403':
+          description: 'A1: invitación pendiente (type urn:acalud:problema:invitacion-pendiente) o miembro revocado (urn:acalud:problema:miembro-revocado)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404': { $ref: '#/components/responses/Problem404' }
   /instituciones/{institucion_id}/inventario:
     get:
       tags: [institucional]
@@ -5773,6 +5918,27 @@ components:
         fecha_agendada: { type: [string, 'null'], format: date }
         fuera_de_cupo: { type: boolean }
         creado_en: { type: string, format: date-time }
+    JuegoLudoteca:
+      type: object
+      required: [producto_id, titulo, editorial, imagen_url, niveles, materias, habilidades, duracion_minutos, edad_min, edad_max, jugadores_min, jugadores_max, disponibles, prestados, no_disponibles, total, alguno_incompleto]
+      properties:
+        producto_id: { type: string, format: uuid }
+        titulo: { type: string }
+        editorial: { type: [string, 'null'] }
+        imagen_url: { type: [string, 'null'] }
+        niveles: { type: array, items: { type: string } }
+        materias: { type: array, items: { type: string } }
+        habilidades: { type: array, items: { type: string } }
+        duracion_minutos: { type: [integer, 'null'] }
+        edad_min: { type: [integer, 'null'] }
+        edad_max: { type: [integer, 'null'] }
+        jugadores_min: { type: [integer, 'null'] }
+        jugadores_max: { type: [integer, 'null'] }
+        disponibles: { type: integer }
+        prestados: { type: integer }
+        no_disponibles: { type: integer }
+        total: { type: integer }
+        alguno_incompleto: { type: boolean }
     PaqueteBase:
       type: object
       required: [id, nombre, descripcion, nivel_id, nivel_nombre, precio_mensual, precio_anual, jornadas_incluidas, activo, items]
