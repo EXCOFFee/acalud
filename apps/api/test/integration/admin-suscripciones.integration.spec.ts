@@ -253,3 +253,23 @@ describe('CU-34 · A6 renovaciones y mora', () => {
     expect(res.body.detail).toBe('El pago inicial se aprueba al activar la suscripción, asignando los ejemplares.');
   });
 });
+
+describe('CU-34 · RNF-01 "vence pronto" (decisión del usuario: 15 días)', () => {
+  it('a 15 días o menos se destaca; a 16, no', async () => {
+    const j = await b2b.juego('Vencimientos', 2);
+    const sufijo = randomUUID().slice(0, 6);
+    const a = await b2b.suscripcion(admin, [{ juego: j, cantidad: 1 }], { nombre: `Escuela Vence ${sufijo} A` });
+    const b = await b2b.suscripcion(admin, [{ juego: j, cantidad: 1 }], { nombre: `Escuela Vence ${sufijo} B` });
+    for (const [s, dias] of [[a, 15], [b, 16]] as const) {
+      await ctx.pg.query(`UPDATE subscription_payments SET status = 'approved', paid_at = now() WHERE subscription_id = $1`, [s.suscripcionId]);
+      await ctx.pg.query(
+        `UPDATE subscriptions SET status = 'active', start_date = current_date,
+                next_billing_date = (now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date + $2::int WHERE id = $1`,
+        [s.suscripcionId, dias],
+      );
+    }
+    const res = await get('', { institucion: `Vence ${sufijo}` });
+    const alerta = Object.fromEntries(res.body.datos.map((f: { id: string; alerta: string | null }) => [f.id, f.alerta]));
+    expect(alerta).toEqual({ [a.suscripcionId]: 'vence_pronto', [b.suscripcionId]: null });
+  });
+});

@@ -14,8 +14,11 @@ import type { EstadoPago, EstadoSuscripcion } from '../../domain/ports/suscripci
 
 const FECHA = (col: string) => `to_char(${col}, 'YYYY-MM-DD')`;
 const HOY_AR = `(now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date`;
-/** RNF-01: "renovaciones próximas a vencer" = próximo vencimiento dentro de los próximos 7 días (o ya pasado). */
-const DIAS_AVISO_VENCIMIENTO = 7;
+/**
+ * RNF-01: "renovaciones próximas a vencer" = próximo vencimiento dentro de los próximos 15 días (o ya
+ * pasado). Decisión del usuario (2026-12-04): 15 días, por si las escuelas tardan en pagar.
+ */
+const DIAS_AVISO_VENCIMIENTO = 15;
 
 export class AdminSuscripcionesRepositoryPg implements AdminSuscripcionesRepository {
   constructor(private readonly client: PoolClient) {}
