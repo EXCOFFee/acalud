@@ -505,3 +505,58 @@ export class SuscripcionNoEncontrada extends ErrorDeDominio {
     super('La suscripción no existe.');
   }
 }
+
+/** CU-34 paso 8: la suscripción ya no está pendiente de activación. → 409. */
+export class SuscripcionNoActivable extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('La suscripción ya no está pendiente de activación.');
+  }
+}
+
+/** CU-34 RN-34.2: sin pago inicial vigente (en revisión o aprobado) no se activa. → 409. */
+export class SinPagoInicialVigente extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('El pago inicial está rechazado: hay que esperar el nuevo comprobante de la escuela para activar la suscripción.');
+  }
+}
+
+/** CU-34 A7: ejemplares que dejaron de estar disponibles (o no existen). → 409. */
+export class EjemplaresNoDisponibles extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly codigos: string[]) {
+    super(
+      codigos.length
+        ? `Estos ejemplares ya no están disponibles en depósito: ${codigos.join(', ')}. Reemplazalos por otros.`
+        : 'Algunos ejemplares elegidos no existen. Revisá la selección.',
+    );
+  }
+}
+
+/** CU-34 A2 / RN-34.2: no alcanzan los ejemplares en depósito para algún juego. → 409. */
+export class FlotaInsuficienteParaActivar extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly faltantes: { titulo: string; faltan: number }[]) {
+    super(
+      faltantes.map((f) => `Faltan ${f.faltan} ${f.faltan === 1 ? 'ejemplar' : 'ejemplares'} en depósito de ${f.titulo}.`).join(' ') +
+        ' Ingresá un lote o reasigná stock B2C en Inventario.',
+    );
+  }
+}
+
+/** CU-34 paso 7 / RN-34.2: la selección no coincide exactamente con lo pactado. → 422. */
+export class SeleccionNoCoincide extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(mensaje: string) {
+    super(mensaje);
+  }
+}
+
+/** CU-34 A2 / A6: solo se revisa un comprobante pendiente de revisión. → 409. */
+export class PagoNoRevisable extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Este pago ya fue revisado.');
+  }
+}

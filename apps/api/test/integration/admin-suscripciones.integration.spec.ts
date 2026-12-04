@@ -81,3 +81,118 @@ describe('CU-34 · bandeja y ficha de activación (pasos 1–5)', () => {
     expect((await get(`/${randomUUID()}`)).status).toBe(404);
   });
 });
+
+const post = (ruta: string, body: Record<string, unknown>, token = admin) =>
+  ctx.request.post(`/api/v1/admin/suscripciones${ruta}`).set(bearer(token)).send(body);
+
+/** Ids de los N ejemplares disponibles más antiguos de cada juego de la ficha (auto-selección FIFO). */
+async function fifo(suscripcionId: string): Promise<string[]> {
+  const ficha = (await get(`/${suscripcionId}`)).body as { items: { cantidad: number; disponibles: { id: string }[] }[] };
+  return ficha.items.flatMap((i) => i.disponibles.slice(0, i.cantidad).map((d) => d.id));
+}
+
+describe('CU-34 · activar la suscripción (pasos 6–11)', () => {
+  it('aprueba el pago con el período real, asigna la flota exacta, activa, audita y avisa con el remito', async () => {
+    const j1 = await b2b.juego('Fracciones', 3);
+    const j2 = await b2b.juego('Geometría', 1);
+    const s = await b2b.suscripcion(admin, [
+      { juego: j1, cantidad: 2 },
+      { juego: j2, cantidad: 1 },
+    ]);
+    const res = await post(`/${s.suscripcionId}/activacion`, { ejemplares: await fifo(s.suscripcionId) });
+    expect(res.status).toBe(200);
+    const hoy = await b2b.dia(0);
+    const proximo = (await ctx.pg.query<{ d: string }>(`SELECT to_char($1::date + interval '1 month', 'YYYY-MM-DD') AS d`, [hoy])).rows[0]!.d;
+    expect(res.body).toMatchObject({ numero_presupuesto: s.numero, ejemplares: 3, proximo_vencimiento: proximo });
+    expect(res.body.codigos).toHaveLength(3);
+
+    const sub = await ctx.pg.query<{ status: string; start_date: string; next_billing_date: string }>(
+      `SELECT status, to_char(start_date, 'YYYY-MM-DD') AS start_date, to_char(next_billing_date, 'YYYY-MM-DD') AS next_billing_date FROM subscriptions WHERE id = $1`,
+      [s.suscripcionId],
+    );
+    expect(sub.rows[0]).toEqual({ status: 'active', start_date: hoy, next_billing_date: proximo });
+    const pago = await ctx.pg.query<{ status: string; period_start: string; period_end: string; paid_at: Date | null }>(
+      `SELECT status, to_char(period_start, 'YYYY-MM-DD') AS period_start, to_char(period_end, 'YYYY-MM-DD') AS period_end, paid_at
+         FROM subscription_payments WHERE subscription_id = $1`,
+      [s.suscripcionId],
+    );
+    expect(pago.rows[0]).toMatchObject({ status: 'approved', period_start: hoy, period_end: proximo });
+    expect(pago.rows[0]!.paid_at).not.toBeNull();
+    const copias = await ctx.pg.query<{ location_status: string }>(`SELECT location_status FROM physical_copies WHERE current_subscription_id = $1`, [s.suscripcionId]);
+    expect(copias.rows.map((c) => c.location_status)).toEqual(['assigned_to_school', 'assigned_to_school', 'assigned_to_school']);
+    const audit = await ctx.pg.query<{ module: string; new_values: { codigos: string[] } }>(
+      `SELECT module, new_values FROM audit_log WHERE action = 'subscription_activated' AND entity_id = $1`,
+      [s.suscripcionId],
+    );
+    expect(audit.rows[0]).toMatchObject({ module: 'backoffice' });
+    expect(audit.rows[0]!.new_values.codigos).toEqual(res.body.codigos);
+    const correo = await ctx.pg.query<{ subject: string }>(`SELECT subject FROM outbox_emails WHERE template = 'suscripcion_activada' AND recipient = $1`, [s.encargado.email]);
+    expect(correo.rows[0]!.subject).toBe('Tu ludoteca de Acalud está activa');
+    // Ya activa: no se vuelve a activar.
+    expect((await post(`/${s.suscripcionId}/activacion`, { ejemplares: [randomUUID()] })).status).toBe(409);
+  });
+
+  it('fecha de inicio elegida y ciclo anual: próximo vencimiento a un año', async () => {
+    const j = await b2b.juego('Anual', 1);
+    const s = await b2b.suscripcion(admin, [{ juego: j, cantidad: 1 }], { ciclo: 'annual' });
+    const res = await post(`/${s.suscripcionId}/activacion`, { ejemplares: await fifo(s.suscripcionId), inicio: '2027-03-01' });
+    expect(res.body.proximo_vencimiento).toBe('2028-03-01');
+  });
+
+  it('RN-34.2: cantidades distintas a lo pactado o un ejemplar de otro juego → 422', async () => {
+    const j1 = await b2b.juego('Pactado', 3);
+    const otro = await b2b.juego('No pactado', 1);
+    const s = await b2b.suscripcion(admin, [{ juego: j1, cantidad: 2 }]);
+    const ids = await fifo(s.suscripcionId);
+    const menos = await post(`/${s.suscripcionId}/activacion`, { ejemplares: ids.slice(0, 1) });
+    expect(menos.status).toBe(422);
+    expect(menos.body.detail).toBe('Pactado: seleccionaste 1 y el presupuesto pide 2.');
+    const ajeno = (await ctx.pg.query<{ id: string }>(`SELECT id FROM physical_copies WHERE product_id = $1`, [otro])).rows[0]!.id;
+    expect((await post(`/${s.suscripcionId}/activacion`, { ejemplares: [...ids, ajeno] })).body.detail).toMatch(/No pactado, que no está en el presupuesto\.$/);
+    expect((await post(`/${s.suscripcionId}/activacion`, { ejemplares: [ids[0], ids[0]] })).status).toBe(422);
+  });
+
+  it('A2: si no alcanza la flota, bloquea indicando cuántos faltan', async () => {
+    const j = await b2b.juego('Escaso', 1);
+    const s = await b2b.suscripcion(admin, [{ juego: j, cantidad: 3 }]);
+    const res = await post(`/${s.suscripcionId}/activacion`, { ejemplares: await fifo(s.suscripcionId) });
+    expect(res.status).toBe(409);
+    expect(res.body.type).toBe('urn:acalud:problema:flota-insuficiente-activacion');
+    expect(res.body.detail).toBe('Faltan 2 ejemplares en depósito de Escaso. Ingresá un lote o reasigná stock B2C en Inventario.');
+  });
+
+  it('A7: dos activaciones que eligen el mismo ejemplar → una sola lo asigna; la otra indica el código', async () => {
+    const j = await b2b.juego('Disputado', 1);
+    const a = await b2b.suscripcion(admin, [{ juego: j, cantidad: 1 }]);
+    const b = await b2b.suscripcion(admin, [{ juego: j, cantidad: 1 }]);
+    const ids = await fifo(a.suscripcionId);
+    const [r1, r2] = await Promise.all([post(`/${a.suscripcionId}/activacion`, { ejemplares: ids }), post(`/${b.suscripcionId}/activacion`, { ejemplares: ids })]);
+    expect([r1.status, r2.status].sort()).toEqual([200, 409]);
+    const perdedor = r1.status === 409 ? r1 : r2;
+    // El perdedor ve el ejemplar tomado (A7) o, si ya no queda ninguno, la falta de flota (A2).
+    expect(['urn:acalud:problema:ejemplares-no-disponibles', 'urn:acalud:problema:flota-insuficiente-activacion']).toContain(perdedor.body.type);
+    const ganador = r1.status === 200 ? a : b;
+    const perdio = r1.status === 200 ? b : a;
+    const asignado = await ctx.pg.query<{ current_subscription_id: string }>(`SELECT current_subscription_id FROM physical_copies WHERE id = $1`, [ids[0]]);
+    expect(asignado.rows[0]!.current_subscription_id).toBe(ganador.suscripcionId);
+    const estados = await ctx.pg.query<{ id: string; status: string }>(`SELECT id, status FROM subscriptions WHERE id = ANY($1::uuid[])`, [[a.suscripcionId, b.suscripcionId]]);
+    expect(Object.fromEntries(estados.rows.map((r) => [r.id, r.status]))).toEqual({ [ganador.suscripcionId]: 'active', [perdio.suscripcionId]: 'pending_payment' });
+  });
+
+  it('A2: rechazar el comprobante con motivo; la suscripción sigue pendiente y no se puede activar sin pago vigente', async () => {
+    const j = await b2b.juego('Rechazo', 1);
+    const s = await b2b.suscripcion(admin, [{ juego: j, cantidad: 1 }]);
+    const pago = (await get(`/${s.suscripcionId}`)).body.pagos[0] as { id: string };
+    expect((await post(`/${s.suscripcionId}/pagos/${pago.id}/rechazo`, {})).status).toBe(422);
+    const res = await post(`/${s.suscripcionId}/pagos/${pago.id}/rechazo`, { motivo: 'El monto transferido no coincide' });
+    expect(res.status).toBe(204);
+    const p = await ctx.pg.query<{ status: string; rejection_reason: string }>(`SELECT status, rejection_reason FROM subscription_payments WHERE id = $1`, [pago.id]);
+    expect(p.rows[0]).toEqual({ status: 'rejected', rejection_reason: 'El monto transferido no coincide' });
+    expect((await get(`/${s.suscripcionId}`)).body.estado).toBe('pending_payment');
+    expect((await ctx.pg.query(`SELECT 1 FROM outbox_emails WHERE template = 'pago_b2b_rechazado' AND recipient = $1`, [s.encargado.email])).rows).toHaveLength(1);
+    expect((await post(`/${s.suscripcionId}/pagos/${pago.id}/rechazo`, { motivo: 'otra vez' })).status).toBe(409);
+    const sinPago = await post(`/${s.suscripcionId}/activacion`, { ejemplares: await fifo(s.suscripcionId) });
+    expect(sinPago.status).toBe(409);
+    expect(sinPago.body.detail).toBe('El pago inicial está rechazado: hay que esperar el nuevo comprobante de la escuela para activar la suscripción.');
+  });
+});

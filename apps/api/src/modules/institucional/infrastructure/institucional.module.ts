@@ -48,7 +48,13 @@ import { PAYMENT_PROVIDER, type PaymentProvider } from '../../../platform/pagos/
 import { WebhookMercadoPagoB2BController } from './http/webhook-mp-b2b.controller';
 import { SuscripcionController } from './http/suscripcion.controller';
 import { AdminSuscripcionesController } from './http/admin-suscripciones.controller';
-import { VerComprobanteAdmin, VerFichaSuscripcion, VerSuscripcionesAdmin } from '../application/admin-suscripciones';
+import {
+  ActivarSuscripcion,
+  RechazarPagoSuscripcion,
+  VerComprobanteAdmin,
+  VerFichaSuscripcion,
+  VerSuscripcionesAdmin,
+} from '../application/admin-suscripciones';
 import { InformarPagoSuscripcion, VerComprobantePago, VerEscuelasEncargadas, VerLudoteca } from '../application/suscripcion';
 import { STORAGE_PROVIDER, type StorageProvider } from '../../../platform/storage/storage-provider.port';
 import { AdminCotizacionesController } from './http/admin-cotizaciones.controller';
@@ -151,6 +157,16 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): InformarPagoSuscripcion =>
         new InformarPagoSuscripcion(uow, storage),
       inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
+    },
+    {
+      provide: ActivarSuscripcion,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): ActivarSuscripcion => new ActivarSuscripcion(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: RechazarPagoSuscripcion,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): RechazarPagoSuscripcion => new RechazarPagoSuscripcion(uow),
+      inject: [UOW_INSTITUCIONAL],
     },
     {
       provide: VerSuscripcionesAdmin,

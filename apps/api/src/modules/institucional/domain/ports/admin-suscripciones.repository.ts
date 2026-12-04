@@ -65,9 +65,54 @@ export interface FichaSuscripcion {
   asignados: { id: string; codigo: string; titulo: string; ubicacion: string; condicion: string }[];
 }
 
+/** Suscripción bloqueada (FOR UPDATE) para operar sobre ella (paso 8). */
+export interface SuscripcionParaOperar {
+  id: string;
+  estado: EstadoSuscripcion;
+  ciclo: CicloFacturacion;
+  quoteId: string;
+  numeroPresupuesto: number;
+  institucion: string;
+  proximoVencimiento: string | null;
+}
+
+export interface EjemplarBloqueado {
+  id: string;
+  codigo: string;
+  productoId: string;
+  titulo: string;
+  ubicacion: string;
+  condicion: string;
+  suscripcionId: string | null;
+}
+
 export interface AdminSuscripcionesRepository {
   listar(f: FiltroSuscripciones): Promise<{ filas: FilaSuscripcion[]; total: number }>;
   ficha(id: string): Promise<FichaSuscripcion | null>;
   /** Visor seguro (RNF-02): ruta del comprobante de un pago de esa suscripción. */
   comprobante(suscripcionId: string, pagoId: string): Promise<{ ruta: string | null } | null>;
+
+  // ── Escritura (pasos 8–10, A2, A6) ──
+  bloquear(id: string): Promise<SuscripcionParaOperar | null>;
+  /** Paso 8: el pago vigente más antiguo (pending_review o approved), bloqueado. */
+  bloquearPagoInicial(suscripcionId: string): Promise<{ id: string; estado: EstadoPago } | null>;
+  /** Un pago de la suscripción, bloqueado. */
+  bloquearPago(suscripcionId: string, pagoId: string): Promise<{ id: string; estado: EstadoPago; periodoFin: string } | null>;
+  /** RNF-03: bloquea los ejemplares pedidos (en orden de id) y devuelve los que existen. */
+  bloquearEjemplares(ids: string[]): Promise<EjemplarBloqueado[]>;
+  /** RN-34.2: lo pactado por juego en la cotización. */
+  composicion(quoteId: string): Promise<{ productoId: string; titulo: string; cantidad: number }[]>;
+  /** A2: ejemplares en depósito e intactos por juego. */
+  disponiblesPorJuego(productoIds: string[]): Promise<Map<string, number>>;
+  /** Hoy en Argentina (AAAA-MM-DD). */
+  hoy(): Promise<string>;
+  /** Paso 9: pago aprobado con el período real (inicio → próximo vencimiento). */
+  aprobarPagoInicial(pagoId: string, inicio: string, fin: string): Promise<void>;
+  asignarEjemplares(suscripcionId: string, ids: string[]): Promise<void>;
+  /** Paso 9: active + start_date + next_billing_date (+1 mes/año). Devuelve el próximo vencimiento. */
+  activar(suscripcionId: string, inicio: string): Promise<string>;
+  /** A2 / A6: comprobante rechazado con motivo (ck_payment_rejection_reason). */
+  rechazarPago(pagoId: string, motivo: string): Promise<void>;
+  /** A la persona que pidió la cotización: usuario (alerta) y correo. */
+  contactoEncargado(suscripcionId: string): Promise<{ usuarioId: string | null; email: string | null }>;
 }

@@ -3994,6 +3994,93 @@ paths:
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
+  /admin/suscripciones/{suscripcion_id}/activacion:
+    post:
+      tags: [admin-suscripciones]
+      summary: Aprobar el pago inicial y activar la suscripción asignando la flota (CU-34 v2, pasos 6–11, A2, A7)
+      description: >
+        Bloquea suscripción, pago inicial y ejemplares (RNF-03) y revalida: suscripción pendiente,
+        ejemplares en depósito, intactos y libres, y cantidades por juego EXACTAMENTE iguales a la
+        cotización (RN-34.2). Aprueba el pago en revisión con el período real, asigna la flota
+        (RN-34.1), activa con start_date (por defecto hoy) y next_billing_date, audita
+        subscription_activated y envía el remito al Encargado.
+      operationId: activarSuscripcion
+      parameters:
+        - name: suscripcion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ejemplares]
+              properties:
+                ejemplares: { type: array, minItems: 1, items: { type: string, format: uuid }, description: 'Sin repetir' }
+                inicio: { type: [string, 'null'], format: date }
+      responses:
+        '200':
+          description: Suscripción activada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [numero_presupuesto, institucion, ejemplares, codigos, proximo_vencimiento]
+                properties:
+                  numero_presupuesto: { type: integer }
+                  institucion: { type: string }
+                  ejemplares: { type: integer }
+                  codigos: { type: array, items: { type: string } }
+                  proximo_vencimiento: { type: string, format: date }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: >
+            Ya no está pendiente, sin pago inicial vigente, A2 flota insuficiente
+            (type urn:acalud:problema:flota-insuficiente-activacion) o A7 ejemplares tomados
+            (type urn:acalud:problema:ejemplares-no-disponibles).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /admin/suscripciones/{suscripcion_id}/pagos/{pago_id}/rechazo:
+    post:
+      tags: [admin-suscripciones]
+      summary: Rechazar un comprobante con motivo (CU-34 v2, A2 y A6)
+      description: pending_review → rejected con rejection_reason; la suscripción no cambia. Avisa al Encargado (CU-37 A5).
+      operationId: rechazarPagoSuscripcion
+      parameters:
+        - name: suscripcion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: pago_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              properties:
+                motivo: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '204': { description: Comprobante rechazado }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: El pago ya fue revisado
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
   /admin/categories:
     get:
       tags: [admin-catalogo]

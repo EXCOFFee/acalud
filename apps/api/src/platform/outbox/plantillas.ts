@@ -324,6 +324,36 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         ),
       };
     }
+    // CU-34 paso 10: activación de la ludoteca con el remito de ejemplares asignados.
+    case 'suscripcion_activada': {
+      const escuela = escaparHtml(String(payload['institucion'] ?? ''));
+      const proximo = escaparHtml(String(payload['proximo'] ?? ''));
+      const codigos = Array.isArray(payload['codigos']) ? (payload['codigos'] as unknown[]).map((c) => escaparHtml(String(c))) : [];
+      return {
+        asunto: 'Tu ludoteca de Acalud está activa',
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">¡Tu ludoteca está activa!</h1>
+           <p style="margin:0 0 12px;">Acalud activó la suscripción de <strong>${escuela}</strong>. Próxima facturación: <strong>${proximo}</strong>.</p>
+           <p style="margin:0 0 8px;">Remito de ejemplares en comodato (${codigos.length}):</p>
+           <ul style="margin:0 0 20px;padding-left:20px;font-family:monospace;">${codigos.map((c) => `<li>${c}</li>`).join('')}</ul>
+           <p style="margin:0;">${boton(`${WEB}/institucion/suscripcion`, 'Ver mi suscripción')}</p>`,
+        ),
+      };
+    }
+    // CU-34 A2 / A6: comprobante rechazado con motivo.
+    case 'pago_b2b_rechazado': {
+      const escuela = escaparHtml(String(payload['institucion'] ?? ''));
+      const motivo = escaparHtml(String(payload['motivo'] ?? ''));
+      return {
+        asunto: 'Revisá tu comprobante de pago',
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">No pudimos validar tu comprobante</h1>
+           <p style="margin:0 0 12px;">Revisamos el comprobante de <strong>${escuela}</strong> y no pudimos validarlo.</p>
+           <p style="margin:0 0 20px;"><strong>Motivo:</strong> ${motivo}</p>
+           <p style="margin:0;">${boton(`${WEB}/institucion/suscripcion`, 'Subir un nuevo comprobante')}</p>`,
+        ),
+      };
+    }
     default:
       return null;
   }

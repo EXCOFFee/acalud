@@ -2,13 +2,15 @@ import type { PoolClient } from 'pg';
 import type {
   AdminSuscripcionesRepository,
   AlertaSuscripcion,
+  EjemplarBloqueado,
+  SuscripcionParaOperar,
   FichaSuscripcion,
   FiltroSuscripciones,
   FilaSuscripcion,
   PagoFicha,
 } from '../../domain/ports/admin-suscripciones.repository';
 import type { CicloFacturacion } from '../../domain/ports/cotizaciones.repository';
-import type { EstadoSuscripcion } from '../../domain/ports/suscripcion.repository';
+import type { EstadoPago, EstadoSuscripcion } from '../../domain/ports/suscripcion.repository';
 
 const FECHA = (col: string) => `to_char(${col}, 'YYYY-MM-DD')`;
 const HOY_AR = `(now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date`;
@@ -179,5 +181,149 @@ export class AdminSuscripcionesRepositoryPg implements AdminSuscripcionesReposit
       [pagoId, suscripcionId],
     );
     return r.rows[0] ? { ruta: r.rows[0].receipt_url } : null;
+  }
+
+  async bloquear(id: string): Promise<SuscripcionParaOperar | null> {
+    const r = await this.client.query<{
+      id: string;
+      status: EstadoSuscripcion;
+      billing_cycle: CicloFacturacion;
+      quote_id: string;
+      quote_number: string;
+      legal_name: string;
+      next_billing_date: string | null;
+    }>(
+      `SELECT s.id, s.status, s.billing_cycle, s.quote_id, q.quote_number, i.legal_name, ${FECHA('s.next_billing_date')} AS next_billing_date
+         FROM subscriptions s JOIN b2b_quotes q ON q.id = s.quote_id JOIN institutions i ON i.id = s.institution_id
+        WHERE s.id = $1
+          FOR UPDATE OF s`,
+      [id],
+    );
+    const f = r.rows[0];
+    return f
+      ? {
+          id: f.id,
+          estado: f.status,
+          ciclo: f.billing_cycle,
+          quoteId: f.quote_id,
+          numeroPresupuesto: Number(f.quote_number),
+          institucion: f.legal_name,
+          proximoVencimiento: f.next_billing_date,
+        }
+      : null;
+  }
+
+  async bloquearPagoInicial(suscripcionId: string): Promise<{ id: string; estado: EstadoPago } | null> {
+    const r = await this.client.query<{ id: string; status: EstadoPago }>(
+      `SELECT id, status FROM subscription_payments
+        WHERE subscription_id = $1 AND status IN ('pending_review', 'approved')
+        ORDER BY period_start, created_at LIMIT 1
+          FOR UPDATE`,
+      [suscripcionId],
+    );
+    return r.rows[0] ? { id: r.rows[0].id, estado: r.rows[0].status } : null;
+  }
+
+  async bloquearPago(suscripcionId: string, pagoId: string): Promise<{ id: string; estado: EstadoPago; periodoFin: string } | null> {
+    const r = await this.client.query<{ id: string; status: EstadoPago; period_end: string }>(
+      `SELECT id, status, ${FECHA('period_end')} AS period_end FROM subscription_payments WHERE id = $1 AND subscription_id = $2 FOR UPDATE`,
+      [pagoId, suscripcionId],
+    );
+    const f = r.rows[0];
+    return f ? { id: f.id, estado: f.status, periodoFin: f.period_end } : null;
+  }
+
+  async bloquearEjemplares(ids: string[]): Promise<EjemplarBloqueado[]> {
+    const r = await this.client.query<{
+      id: string;
+      asset_code: string;
+      product_id: string;
+      name: string;
+      location_status: string;
+      condition_status: string;
+      current_subscription_id: string | null;
+    }>(
+      `SELECT pc.id, pc.asset_code, pc.product_id, p.name, pc.location_status, pc.condition_status, pc.current_subscription_id
+         FROM physical_copies pc JOIN products p ON p.id = pc.product_id
+        WHERE pc.id = ANY($1::uuid[])
+        ORDER BY pc.id
+          FOR UPDATE OF pc`,
+      [ids],
+    );
+    return r.rows.map((f) => ({
+      id: f.id,
+      codigo: f.asset_code,
+      productoId: f.product_id,
+      titulo: f.name,
+      ubicacion: f.location_status,
+      condicion: f.condition_status,
+      suscripcionId: f.current_subscription_id,
+    }));
+  }
+
+  async composicion(quoteId: string): Promise<{ productoId: string; titulo: string; cantidad: number }[]> {
+    const r = await this.client.query<{ product_id: string; name: string; quantity: number }>(
+      `SELECT it.product_id, p.name, it.quantity FROM b2b_quote_items it JOIN products p ON p.id = it.product_id
+        WHERE it.quote_id = $1 ORDER BY lower(p.name)`,
+      [quoteId],
+    );
+    return r.rows.map((f) => ({ productoId: f.product_id, titulo: f.name, cantidad: f.quantity }));
+  }
+
+  async disponiblesPorJuego(productoIds: string[]): Promise<Map<string, number>> {
+    const r = await this.client.query<{ product_id: string; n: number }>(
+      `SELECT product_id, count(*)::int AS n FROM physical_copies
+        WHERE product_id = ANY($1::uuid[]) AND location_status = 'warehouse' AND condition_status = 'intact' AND current_subscription_id IS NULL
+        GROUP BY product_id`,
+      [productoIds],
+    );
+    return new Map(r.rows.map((f) => [f.product_id, f.n]));
+  }
+
+  async hoy(): Promise<string> {
+    const r = await this.client.query<{ hoy: string }>(`SELECT to_char(${HOY_AR}, 'YYYY-MM-DD') AS hoy`);
+    return r.rows[0]!.hoy;
+  }
+
+  async aprobarPagoInicial(pagoId: string, inicio: string, fin: string): Promise<void> {
+    await this.client.query(
+      `UPDATE subscription_payments SET status = 'approved', period_start = $2::date, period_end = $3::date, paid_at = now() WHERE id = $1`,
+      [pagoId, inicio, fin],
+    );
+  }
+
+  async asignarEjemplares(suscripcionId: string, ids: string[]): Promise<void> {
+    await this.client.query(
+      `UPDATE physical_copies SET current_subscription_id = $1, location_status = 'assigned_to_school' WHERE id = ANY($2::uuid[])`,
+      [suscripcionId, ids],
+    );
+  }
+
+  async activar(suscripcionId: string, inicio: string): Promise<string> {
+    const r = await this.client.query<{ next_billing_date: string }>(
+      `UPDATE subscriptions
+          SET status = 'active', start_date = $2::date,
+              next_billing_date = ($2::date + CASE WHEN billing_cycle = 'annual' THEN interval '1 year' ELSE interval '1 month' END)::date
+        WHERE id = $1
+       RETURNING ${FECHA('next_billing_date')} AS next_billing_date`,
+      [suscripcionId, inicio],
+    );
+    return r.rows[0]!.next_billing_date;
+  }
+
+  async rechazarPago(pagoId: string, motivo: string): Promise<void> {
+    await this.client.query(`UPDATE subscription_payments SET status = 'rejected', rejection_reason = $2 WHERE id = $1`, [pagoId, motivo]);
+  }
+
+  async contactoEncargado(suscripcionId: string): Promise<{ usuarioId: string | null; email: string | null }> {
+    const r = await this.client.query<{ user_id: string | null; email: string | null }>(
+      `SELECT m.user_id, COALESCE(u.email, m.invited_email) AS email
+         FROM subscriptions s JOIN b2b_quotes q ON q.id = s.quote_id
+         JOIN institution_members m ON m.id = q.requested_by_member_id
+         LEFT JOIN users u ON u.id = m.user_id
+        WHERE s.id = $1`,
+      [suscripcionId],
+    );
+    return { usuarioId: r.rows[0]?.user_id ?? null, email: r.rows[0]?.email ?? null };
   }
 }
