@@ -1007,6 +1007,8 @@ export interface DashboardPi {
   total_paginas: number;
 }
 export const PROBLEMA_DASHBOARD_SOLO_ENCARGADO = 'urn:acalud:problema:dashboard-solo-encargado';
+export const PROBLEMA_REPORTE_SIN_DATOS = 'urn:acalud:problema:reporte-sin-datos';
+export const PROBLEMA_REPORTE_DEMASIADO_GRANDE = 'urn:acalud:problema:reporte-demasiado-grande';
 
 /** CU-27 (v2) · Ver Mis Sesiones. */
 export interface FiltroMisSesiones {
@@ -1036,180 +1038,6 @@ export interface DetalleMiSesion {
   prestamo: { codigo: string; desde: string; devuelto_en: string | null; condicion_devolucion: CondicionDevolucion | null };
   plantilla: { titulo: string; version: number };
   respuestas: { etiqueta: string; tipo: TipoCampoPi; opciones: string[] | null; valor: ValorRespuestaPi }[];
-}
-
-// CU-31/CU-32: reporte institucional agregado (por juego o por docente), con KPIs, evolución
-// temporal y nube de palabras — y export real a Excel/PDF.
-export interface FiltroReporte {
-  corte: 'juego' | 'docente';
-  desde?: string | undefined;
-  hasta?: string | undefined;
-  producto_id?: string | undefined;
-  docente_id?: string | undefined;
-}
-
-export interface FilaReporteJuego {
-  producto_id: string;
-  nombre_producto: string;
-  total_sesiones: number;
-  docentes_distintos: number;
-  alumnos_alcanzados: number;
-  minutos_totales: number;
-  ultima_sesion: string | null;
-  satisfaccion_promedio: number;
-  tasa_reutilizacion: number;
-}
-
-export interface FilaReporteDocente {
-  docente_id: string;
-  nombre_docente: string;
-  total_sesiones: number;
-  juegos_distintos: number;
-  alumnos_alcanzados: number;
-  minutos_totales: number;
-  satisfaccion_promedio: number;
-  tasa_reutilizacion: number;
-}
-
-export interface KpisReporte {
-  total_sesiones: number;
-  alumnos_alcanzados: number;
-  satisfaccion_promedio: number;
-  juegos_en_uso: number;
-}
-
-export interface FilaSerieTemporalReporte {
-  periodo: string;
-  sesiones: number;
-}
-
-export interface PalabraFrecuente {
-  palabra: string;
-  frecuencia: number;
-}
-
-export interface ReporteInstitucional {
-  institucion_id: string;
-  corte: 'juego' | 'docente';
-  filtros: { desde?: string; hasta?: string; producto_id?: string; docente_id?: string };
-  datos: FilaReporteJuego[] | FilaReporteDocente[];
-  kpis: KpisReporte;
-  serie_temporal: FilaSerieTemporalReporte[];
-  nube_palabras: PalabraFrecuente[];
-}
-
-export interface ItemDistribucionSatisfaccion {
-  estrellas: number;
-  cantidad: number;
-}
-
-export interface ItemDistribucionJuego {
-  producto_id: string;
-  nombre_producto: string;
-  sesiones: number;
-}
-
-export interface SesionDelJuego {
-  fecha: string;
-  docente_id: string;
-  nombre_docente: string;
-  grupo: string;
-  estudiantes: number;
-  duracion_minutos: number;
-  satisfaccion: number;
-}
-
-export interface SesionDelDocente {
-  fecha: string;
-  producto_id: string;
-  nombre_producto: string;
-  grupo: string;
-  estudiantes: number;
-  duracion_minutos: number;
-  satisfaccion: number;
-}
-
-export interface DetalleReporteJuego {
-  producto_id: string;
-  nombre_producto: string;
-  total_sesiones: number;
-  alumnos_alcanzados: number;
-  satisfaccion_promedio: number;
-  distribucion_satisfaccion: ItemDistribucionSatisfaccion[];
-  sesiones: SesionDelJuego[];
-  nube_palabras: PalabraFrecuente[];
-}
-
-export interface DetalleReporteDocente {
-  docente_id: string;
-  nombre_docente: string;
-  email: string;
-  total_sesiones: number;
-  alumnos_alcanzados: number;
-  distribucion_juegos: ItemDistribucionJuego[];
-  sesiones: SesionDelDocente[];
-}
-
-// CU-33: dashboard pedagógico — KPIs con variación % vs período anterior, distribución de
-// satisfacción, estacionalidad por día de semana, top 5 juegos/docentes (reusa las mismas filas
-// de CU-31), nube de palabras y dificultades frecuentes. Filtros: fecha + juego + docente
-// (nivel educativo queda afuera, no existe esa columna en game_sessions).
-export interface KPIDashboard {
-  valor: number;
-  variacion_porcentual: number | null;
-}
-
-export interface ItemDistribucionDiaSemana {
-  dia_semana: number; // 1=lunes … 7=domingo (ISO)
-  sesiones: number;
-}
-
-export interface DashboardPedagogico {
-  institucion_id: string;
-  rango: { desde: string; hasta: string };
-  filtros: { producto_id?: string; docente_id?: string };
-  kpis: {
-    sesiones: KPIDashboard;
-    docentes_activos: KPIDashboard;
-    alumnos_alcanzados: KPIDashboard;
-    minutos_de_juego: KPIDashboard;
-    satisfaccion_promedio: KPIDashboard;
-    tasa_reutilizacion: KPIDashboard;
-  };
-  serie_semanal: { semana: string; sesiones: number }[];
-  serie_mensual: { periodo: string; sesiones: number; satisfaccion_promedio: number }[];
-  distribucion_satisfaccion: ItemDistribucionSatisfaccion[];
-  distribucion_dia_semana: ItemDistribucionDiaSemana[];
-  top_juegos: FilaReporteJuego[];
-  top_docentes: FilaReporteDocente[];
-  nube_palabras: PalabraFrecuente[];
-  dificultades_frecuentes: PalabraFrecuente[];
-}
-
-export interface FiltroDashboard {
-  desde?: string | undefined;
-  hasta?: string | undefined;
-  producto_id?: string | undefined;
-  docente_id?: string | undefined;
-}
-
-function armarQueryReporte(filtro: FiltroReporte): string {
-  const qs = new URLSearchParams();
-  qs.set('corte', filtro.corte);
-  if (filtro.desde) qs.set('desde', filtro.desde);
-  if (filtro.hasta) qs.set('hasta', filtro.hasta);
-  if (filtro.producto_id) qs.set('producto_id', filtro.producto_id);
-  if (filtro.docente_id) qs.set('docente_id', filtro.docente_id);
-  return qs.toString();
-}
-
-function armarQueryDashboard(filtro: FiltroDashboard | undefined): string {
-  const qs = new URLSearchParams();
-  if (filtro?.desde) qs.set('desde', filtro.desde);
-  if (filtro?.hasta) qs.set('hasta', filtro.hasta);
-  if (filtro?.producto_id) qs.set('producto_id', filtro.producto_id);
-  if (filtro?.docente_id) qs.set('docente_id', filtro.docente_id);
-  return qs.toString();
 }
 
 // Bloque E: catálogo público de niveles/materias — resuelve `nivel_educativo_id`/`materia_id` a
@@ -1714,32 +1542,15 @@ export const api = {
   },
   sesionDashboard: (institucionId: string, sesionId: string) => pedir<DetalleMiSesion>('GET', `/instituciones/${institucionId}/ludoteca/dashboard/sesiones/${sesionId}`),
   detalleMiSesion: (institucionId: string, sesionId: string) => pedir<DetalleMiSesion>('GET', `/instituciones/${institucionId}/ludoteca/sesiones/${sesionId}`),
-  // CU-31: reporte agregado por juego o por docente.
-  verReporte: (institucionId: string, filtro: FiltroReporte) =>
-    pedir<ReporteInstitucional>('GET', `/instituciones/${institucionId}/reportes/uso?${armarQueryReporte(filtro)}`),
-  // CU-31 A8: detalle de un juego (distribución de satisfacción, sesiones, nube de palabras propia).
-  verDetalleReporteJuego: (institucionId: string, productoId: string, filtro: FiltroReporte) =>
-    pedir<DetalleReporteJuego>(
-      'GET',
-      `/instituciones/${institucionId}/reportes/uso/producto/${productoId}?${armarQueryReporte(filtro)}`,
-    ),
-  // CU-31 A9: detalle de un docente (distribución de juegos usados, sesiones).
-  verDetalleReporteDocente: (institucionId: string, docenteId: string, filtro: FiltroReporte) =>
-    pedir<DetalleReporteDocente>(
-      'GET',
-      `/instituciones/${institucionId}/reportes/uso/docente/${docenteId}?${armarQueryReporte(filtro)}`,
-    ),
-  // CU-32: descarga el Excel/PDF directamente — no pasa por `pedir` porque la respuesta es un
-  // archivo, no JSON. Reutiliza la misma lógica de auth (cookie web / Bearer APK).
-  exportarReporte: async (institucionId: string, filtro: FiltroReporte, formato: 'excel' | 'pdf'): Promise<void> => {
+  // CU-29 (v2): descarga el PDF o Excel del Reporte del PI con los mismos filtros del panel (RN-28.2).
+  // No pasa por `pedir` porque la respuesta es un archivo; misma auth (cookie web / Bearer APK).
+  exportarReportePi: async (institucionId: string, filtro: FiltroDashboardPi, formato: 'pdf' | 'xlsx', observaciones: boolean): Promise<void> => {
     const headers: Record<string, string> = {};
     const token = tokenActual();
     if (token) headers['Authorization'] = `Bearer ${token}`;
-
-    const res = await fetch(
-      `${BASE}/api/v1/instituciones/${institucionId}/reportes/uso/exportar?${armarQueryReporte(filtro)}&formato=${formato}`,
-      { method: 'GET', credentials: 'include', headers },
-    );
+    const qs = new URLSearchParams({ formato, observaciones: String(observaciones) });
+    for (const [k, v] of Object.entries(filtro)) if (v !== undefined && v !== '' && !['orden', 'dir', 'pagina', 'limite'].includes(k)) qs.set(k, String(v));
+    const res = await fetch(`${BASE}/api/v1/instituciones/${institucionId}/ludoteca/dashboard/exportar?${qs.toString()}`, { method: 'GET', credentials: 'include', headers });
     if (!res.ok) {
       let problema: ProblemDetails = {};
       try {
@@ -1749,56 +1560,11 @@ export const api = {
       }
       throw new ApiError(res.status, problema);
     }
-    const disposicion = res.headers.get('Content-Disposition') ?? '';
-    const nombreArchivo =
-      /filename="([^"]+)"/.exec(disposicion)?.[1] ?? `reporte.${formato === 'pdf' ? 'pdf' : 'xlsx'}`;
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
+    const nombre = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `Acalud_Reporte_PI.${formato}`;
+    const url = URL.createObjectURL(await res.blob());
     const a = document.createElement('a');
     a.href = url;
-    a.download = nombreArchivo;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  },
-  // CU-33: sin filtro, el backend usa los últimos 30 días por defecto.
-  verDashboard: (institucionId: string, filtro?: FiltroDashboard) => {
-    const cola = armarQueryDashboard(filtro);
-    return pedir<DashboardPedagogico>('GET', `/instituciones/${institucionId}/dashboard${cola ? `?${cola}` : ''}`);
-  },
-  // CU-33 A9: descarga el Excel/PDF del dashboard — mismo patrón que exportarReporte (CU-32).
-  exportarDashboard: async (
-    institucionId: string,
-    filtro: FiltroDashboard | undefined,
-    formato: 'excel' | 'pdf',
-  ): Promise<void> => {
-    const headers: Record<string, string> = {};
-    const token = tokenActual();
-    if (token) headers['Authorization'] = `Bearer ${token}`;
-
-    const cola = armarQueryDashboard(filtro);
-    const res = await fetch(
-      `${BASE}/api/v1/instituciones/${institucionId}/dashboard/exportar?${cola ? `${cola}&` : ''}formato=${formato}`,
-      { method: 'GET', credentials: 'include', headers },
-    );
-    if (!res.ok) {
-      let problema: ProblemDetails = {};
-      try {
-        problema = (await res.json()) as ProblemDetails;
-      } catch {
-        /* respuesta sin cuerpo */
-      }
-      throw new ApiError(res.status, problema);
-    }
-    const disposicion = res.headers.get('Content-Disposition') ?? '';
-    const nombreArchivo =
-      /filename="([^"]+)"/.exec(disposicion)?.[1] ?? `dashboard.${formato === 'pdf' ? 'pdf' : 'xlsx'}`;
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = nombreArchivo;
+    a.download = nombre;
     document.body.appendChild(a);
     a.click();
     a.remove();

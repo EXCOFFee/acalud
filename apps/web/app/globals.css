@@ -1871,3 +1871,24 @@ a {
 .orden-tabla {
   max-inline-size: 22rem;
 }
+
+/* CU-29 · exportación del Reporte del PI. */
+.exportar-dashboard {
+  margin: 0 0 1rem;
+}
+.filtros-exportacion {
+  margin: 0 0 1rem;
+  display: grid;
+  gap: 0.3rem;
+}
+.filtros-exportacion > div {
+  display: grid;
+  grid-template-columns: minmax(8rem, 40%) 1fr;
+  gap: 0.6rem;
+}
+.filtros-exportacion dt {
+  font-weight: 600;
+}
+.filtros-exportacion dd {
+  margin: 0;
+}

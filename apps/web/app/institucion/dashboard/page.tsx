@@ -10,6 +10,7 @@ import { api, ApiError, type DashboardPi, type FiltroDashboardPi, PROBLEMA_DASHB
 import { cicloLectivo, cuatrimestre, ultimosDias } from '@/lib/periodo-escolar';
 import { DetalleSesion, fechaDia, Puntaje } from '../../mis-sesiones/detalle';
 import { Evolucion } from './evolucion';
+import { ExportarReporte } from './exportar';
 import { IndicadoresPi } from './indicadores';
 
 const LIMITE = 20;
@@ -250,6 +251,12 @@ export default function DashboardPiPage() {
                   ) : null}
                 </div>
               </form>
+            ) : null}
+            {/* CU-29: extensión de CU-28 con los filtros aplicados. */}
+            {escuela ? (
+              <div className="exportar-dashboard">
+                <ExportarReporte escuela={escuela} datos={datos} alExpirar={alExpirar} />
+              </div>
             ) : null}
 
             {/* Sección 2 — KPIs (RN-02: alumnos = participaciones por curso, no personas). */}
