@@ -49,6 +49,8 @@ import { WebhookMercadoPagoB2BController } from './http/webhook-mp-b2b.controlle
 import { SuscripcionController } from './http/suscripcion.controller';
 import { LudotecaController } from './http/ludoteca.controller';
 import { PrestamosController } from './http/prestamos.controller';
+import { CuestionarioPiController } from './http/cuestionario-pi.controller';
+import { PublicarVersionPi, VerCuestionarioPi, VerVersionPi } from '../application/cuestionario-pi';
 import { RegistrarDevolucion, RegistrarPrestamo, VerFormularioPrestamo, VerPrestamos } from '../application/prestamos';
 import { VerCatalogoLudoteca, VerFichaLudoteca, VerMisEscuelas } from '../application/ludoteca';
 import { AdminSuscripcionesController } from './http/admin-suscripciones.controller';
@@ -119,7 +121,7 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
 }
 
 @Module({
-  controllers: [SuscripcionController, LudotecaController, PrestamosController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController, AdminTicketsController, AdminRecuperosController],
+  controllers: [SuscripcionController, LudotecaController, PrestamosController, CuestionarioPiController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController, AdminTicketsController, AdminRecuperosController],
   providers: [
     {
       provide: UOW_INSTITUCIONAL,
@@ -295,6 +297,21 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
     {
       provide: RegistrarDevolucion,
       useFactory: (uow: UnidadDeTrabajoInstitucional): RegistrarDevolucion => new RegistrarDevolucion(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerCuestionarioPi,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerCuestionarioPi => new VerCuestionarioPi(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerVersionPi,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerVersionPi => new VerVersionPi(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: PublicarVersionPi,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): PublicarVersionPi => new PublicarVersionPi(uow),
       inject: [UOW_INSTITUCIONAL],
     },
     {

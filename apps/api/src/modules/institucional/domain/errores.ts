@@ -688,3 +688,53 @@ export class ObservacionesDevolucionFaltantes extends ErrorDeDominio {
     super('Detallá qué piezas faltan o qué daño presenta el ejemplar para el seguimiento patrimonial.');
   }
 }
+
+// ── CU-25 (v2) · Cuestionario del Proyecto Institucional ─────────────────────────────────────
+
+/** CU-25 A1. */
+export class SoloEncargadoParametrizaPi extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Solo el Encargado Institucional puede parametrizar el seguimiento del PI.');
+  }
+}
+
+/** Un error de la plantilla, señalando el campo (índice) cuando corresponde. */
+export interface ErrorCampoPi {
+  campo: number | null;
+  mensaje: string;
+}
+
+/** CU-25 A4 · RN-02: etiqueta con datos personales o clínicos de alumnos. */
+export class CampoPiProhibido extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(readonly campos: number[]) {
+    super(
+      'Por normativa educativa (Decreto 2299/11) y Ley 25.326 no está permitido recabar datos personales ni diagnósticos clínicos de estudiantes. Reformulá la pregunta a nivel grupal/curso.',
+    );
+  }
+}
+
+/** CU-25 A5: errores estructurales (título, claves duplicadas, opciones, declaración). */
+export class PlantillaPiInvalida extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(readonly errores: ErrorCampoPi[]) {
+    super(errores.map((e) => e.mensaje).join(' '));
+  }
+}
+
+/** CU-25 A7: otro Encargado publicó una versión mientras se editaba. */
+export class VersionPiDesactualizada extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly vigente: number) {
+    super(`Otro Encargado publicó la versión v${vigente} del cuestionario mientras editabas. Refrescá para ver los cambios y volvé a intentarlo.`);
+  }
+}
+
+/** CU-25 A6: versión inexistente o de otra escuela. */
+export class VersionPiNoEncontrada extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('No encontramos esa versión del cuestionario.');
+  }
+}

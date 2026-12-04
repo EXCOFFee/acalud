@@ -9,6 +9,8 @@ export interface ProblemDetails {
   detail?: string;
   instance?: string;
   trace_id?: string;
+  /** Extensión (RFC 9457 §3.2): errores por campo de un formulario, p. ej. CU-25 A4/A5. */
+  errores?: { campo: number | null; mensaje: string }[];
 }
 
 /**

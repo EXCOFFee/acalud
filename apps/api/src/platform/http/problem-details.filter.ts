@@ -22,6 +22,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     // RFC 9457 §3.1.1: `type` identifica el tipo de problema para que el cliente lo distinga sin
     // comparar textos. Solo se acepta un URN propio; el resto queda en 'about:blank'.
     let type = 'about:blank';
+    let errores: ProblemDetails['errores'];
 
     if (!(exception instanceof HttpException)) {
       // Error no controlado (500): se registra en el servidor (NFR-O1), nunca al cliente.
@@ -34,7 +35,8 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       if (typeof cuerpo === 'string') {
         title = cuerpo;
       } else if (cuerpo && typeof cuerpo === 'object') {
-        const r = cuerpo as { message?: unknown; error?: unknown; title?: unknown; detail?: unknown; type?: unknown };
+        const r = cuerpo as { message?: unknown; error?: unknown; title?: unknown; detail?: unknown; type?: unknown; errores?: unknown };
+        if (Array.isArray(r.errores)) errores = r.errores as ProblemDetails['errores'];
         if (typeof r.type === 'string' && r.type.startsWith('urn:acalud:problema:')) type = r.type;
         title = String(r.title ?? r.error ?? 'Error');
         const mensaje = Array.isArray(r.message) ? r.message.join('; ') : r.message ?? r.detail;
@@ -49,6 +51,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       instance: req.originalUrl,
       trace_id: traceId,
       ...(detail !== undefined ? { detail } : {}),
+      ...(errores !== undefined ? { errores } : {}),
     };
 
     res

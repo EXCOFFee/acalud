@@ -2147,6 +2147,144 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '422': { $ref: '#/components/responses/Problem422' }
+  /instituciones/{institucion_id}/cuestionario-pi:
+    get:
+      tags: [institucional]
+      summary: Cuestionario del PI vigente, historial y plantillas sugeridas (CU-25 v2 pasos 1–4, A1, A2, A6)
+      description: >
+        Solo el Encargado activo. Las sugeridas por nivel se ofrecen mientras la escuela siga con la
+        base automática (sin versión, o la v1 sin campos propios).
+      operationId: verCuestionarioPi
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Editor del cuestionario
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [activa, versiones, sugeridas]
+                properties:
+                  activa:
+                    oneOf:
+                      - type: 'null'
+                      - allOf:
+                          - $ref: '#/components/schemas/VersionPi'
+                          - type: object
+                            required: [campos]
+                            properties:
+                              campos: { type: array, items: { $ref: '#/components/schemas/CampoPi' } }
+                  versiones: { type: array, items: { $ref: '#/components/schemas/VersionPi' } }
+                  sugeridas:
+                    type: array
+                    items:
+                      type: object
+                      required: [nivel, titulo, campos]
+                      properties:
+                        nivel: { type: string, enum: [Inicial, Primaria, Secundaria] }
+                        titulo: { type: string }
+                        campos: { type: array, items: { $ref: '#/components/schemas/CampoPi' } }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+  /instituciones/{institucion_id}/cuestionario-pi/versiones:
+    post:
+      tags: [institucional]
+      summary: Publicar una nueva versión del cuestionario del PI (CU-25 v2 pasos 8–11, A3, A4, A5, A7)
+      description: >
+        Valida estructura (A5) y términos prohibidos de datos de alumnos (A4, RN-02). Con la escuela
+        bloqueada, desactiva la versión vigente (que se conserva, RN-05), inserta la nueva
+        (MAX+1) con sus campos y audita pi_form_template_published con el resumen de cambios.
+        version_base distinto de la vigente → 409 (A7).
+      operationId: publicarVersionPi
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version_base, titulo, campos, declaracion_privacidad]
+              properties:
+                version_base: { type: [integer, 'null'], minimum: 1, description: 'Versión vigente sobre la que se editó (null si no hay ninguna)' }
+                titulo: { type: string, maxLength: 160 }
+                campos:
+                  type: array
+                  maxItems: 40
+                  items:
+                    type: object
+                    required: [clave, etiqueta, tipo, obligatorio]
+                    properties:
+                      clave: { type: string }
+                      etiqueta: { type: string }
+                      tipo: { type: string, enum: [scale_1_5, single_choice, multi_choice, boolean, short_text] }
+                      opciones: { type: [array, 'null'], items: { type: string } }
+                      obligatorio: { type: boolean }
+                declaracion_privacidad: { type: boolean }
+                solo_nucleo: { type: boolean, default: false, description: 'A3: publicar sin campos propios' }
+      responses:
+        '201':
+          description: Versión publicada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [plantilla_id, version]
+                properties:
+                  plantilla_id: { type: string, format: uuid }
+                  version: { type: integer, minimum: 1 }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: A7 otro Encargado publicó (type urn:acalud:problema:version-pi-desactualizada).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: >
+            A4 campo prohibido (type urn:acalud:problema:campo-pi-prohibido) o A5 estructura inválida
+            (type urn:acalud:problema:plantilla-pi-invalida), con `errores` por campo.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /instituciones/{institucion_id}/cuestionario-pi/versiones/{plantilla_id}:
+    get:
+      tags: [institucional]
+      summary: Una versión del cuestionario del PI, solo lectura (CU-25 v2 A6)
+      operationId: verVersionPi
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: plantilla_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Versión con sus campos
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/VersionPi'
+                  - type: object
+                    required: [campos]
+                    properties:
+                      campos: { type: array, items: { $ref: '#/components/schemas/CampoPi' } }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
   /instituciones/{institucion_id}/inventario:
     get:
       tags: [institucional]
@@ -5308,6 +5446,38 @@ components:
         detail: { type: string }
         instance: { type: string, description: URL original del request }
         trace_id: { type: string, format: uuid }
+        errores:
+          type: array
+          description: Extensión RFC 9457 §3.2 — errores por campo de un formulario (CU-25 A4/A5).
+          items:
+            type: object
+            required: [campo, mensaje]
+            properties:
+              campo: { type: [integer, 'null'], description: 'Índice del campo; null = error general' }
+              mensaje: { type: string }
+
+    CampoPi:
+      type: object
+      required: [clave, etiqueta, tipo, opciones, obligatorio]
+      properties:
+        clave: { type: string, pattern: '^[a-z0-9_]{1,60}$' }
+        etiqueta: { type: string, maxLength: 200 }
+        tipo: { type: string, enum: [scale_1_5, single_choice, multi_choice, boolean, short_text] }
+        opciones: { type: [array, 'null'], items: { type: string } }
+        obligatorio: { type: boolean }
+
+    VersionPi:
+      type: object
+      required: [id, version, titulo, activa, creada_en, autor, sesiones, cantidad_campos]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer, minimum: 1 }
+        titulo: { type: string }
+        activa: { type: boolean }
+        creada_en: { type: string, format: date-time }
+        autor: { type: [string, 'null'] }
+        sesiones: { type: integer, minimum: 0, description: 'A6: sesiones registradas con esta versión' }
+        cantidad_campos: { type: integer, minimum: 0 }
 
     Mensaje:
       type: object
