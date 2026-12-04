@@ -25,6 +25,7 @@ import {
   VerPresupuestoEncargado,
   VerPresupuestosPorAprobar,
 } from '../../application/aprobacion';
+import { IniciarPagoMercadoPagoB2B } from '../../application/pago-mp-b2b';
 import {
   CotizacionEnCurso,
   InstitucionSinNiveles,
@@ -33,6 +34,7 @@ import {
   ComodatoNoAceptado,
   ComprobanteInvalido,
   ComprobanteNoAlmacenado,
+  PagoOnlineNoDisponible,
   PlantelNoVisible,
   PresupuestoSinPdf,
   PresupuestoVencido,
@@ -54,6 +56,10 @@ const aprobacionSchema = z.object({
   acepta_comodato: z.enum(['true', 'false']).default('false'),
 });
 type AprobacionBody = z.infer<typeof aprobacionSchema>;
+
+/** A6: inicio del pago con Mercado Pago (la aceptación del comodato es obligatoria, RN-03). */
+const pagoMpSchema = z.object({ acepta_comodato: z.boolean().default(false) });
+type PagoMpBody = z.infer<typeof pagoMpSchema>;
 
 /** A3: motivo opcional. */
 const rechazoSchema = z.object({ motivo: z.string().trim().max(2000).nullish() });
@@ -94,6 +100,7 @@ function mapearError(error: unknown): never {
   if (error instanceof ComodatoNoAceptado || error instanceof ComprobanteInvalido) {
     throw new HttpException({ title: 'Dato inválido', detail: error.message }, 422); // A4
   }
+  if (error instanceof PagoOnlineNoDisponible) throw new HttpException({ title: 'Servicio no disponible', detail: error.message }, 503); // A6
   if (error instanceof ComprobanteNoAlmacenado) throw new HttpException({ title: 'Servicio no disponible', detail: error.message }, 503); // A7
   if (error instanceof PresupuestoSinPdf) throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
   if (error instanceof SoloEncargadoApruebaPresupuesto) throw new HttpException({ title: 'Sin permiso', detail: error.message }, 403);
@@ -121,6 +128,7 @@ export class CotizacionesController {
     private readonly verPresupuesto: VerPresupuestoEncargado,
     private readonly aprobar: AprobarPresupuestoConComprobante,
     private readonly rechazar: RechazarPresupuestoEncargado,
+    private readonly iniciarPagoMp: IniciarPagoMercadoPagoB2B,
   ) {}
 
   @Get('opciones')
@@ -248,6 +256,25 @@ export class CotizacionesController {
         comprobante: archivo?.buffer ?? null,
       });
       return { suscripcion_id: r.suscripcionId, numero: r.numero };
+    } catch (e) {
+      mapearError(e);
+    }
+  }
+
+  /** CU-18 A6: "Pagar con Mercado Pago" → URL de la pasarela. La aprobación la confirma el webhook. */
+  @Post(':cotizacion_id/pago-mercado-pago')
+  @HttpCode(201)
+  async pagarConMercadoPago(
+    @Req() req: RequestAutenticada,
+    @Param('institucion_id') institucionId: string,
+    @Param('cotizacion_id') cotizacionId: string,
+    @Body(new ZodValidationPipe(pagoMpSchema)) body: PagoMpBody,
+  ) {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    if (!UUID_RE.test(institucionId) || !UUID_RE.test(cotizacionId)) mapearError(new PlantelNoVisible());
+    try {
+      const r = await this.iniciarPagoMp.ejecutar({ institucionId, cotizacionId, usuarioId: req.autenticado.id, aceptaComodato: body.acepta_comodato });
+      return { url_pago: r.urlPago };
     } catch (e) {
       mapearError(e);
     }

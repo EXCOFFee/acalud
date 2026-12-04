@@ -43,6 +43,9 @@ import {
   VerPresupuestosPorAprobar,
 } from '../application/aprobacion';
 import type { DatosTransferenciaAcalud } from '../domain/ports/aprobacion.repository';
+import { IniciarPagoMercadoPagoB2B, ProcesarPagoMercadoPagoB2B } from '../application/pago-mp-b2b';
+import { PAYMENT_PROVIDER, type PaymentProvider } from '../../../platform/pagos/payment-provider.port';
+import { WebhookMercadoPagoB2BController } from './http/webhook-mp-b2b.controller';
 import { STORAGE_PROVIDER, type StorageProvider } from '../../../platform/storage/storage-provider.port';
 import { AdminCotizacionesController } from './http/admin-cotizaciones.controller';
 import {
@@ -87,7 +90,7 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
 }
 
 @Module({
-  controllers: [InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController],
+  controllers: [InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController],
   providers: [
     {
       provide: UOW_INSTITUCIONAL,
@@ -138,6 +141,22 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): DescargarPresupuestoEncargado =>
         new DescargarPresupuestoEncargado(uow, storage),
       inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
+    },
+    {
+      provide: IniciarPagoMercadoPagoB2B,
+      useFactory: (uow: UnidadDeTrabajoInstitucional, pagos: PaymentProvider): IniciarPagoMercadoPagoB2B =>
+        new IniciarPagoMercadoPagoB2B(uow, pagos, {
+          // Mismas fuentes que el checkout B2C (payment-provider.factory).
+          apiBaseUrl: process.env.RENDER_EXTERNAL_URL ?? process.env.API_BASE_URL ?? 'http://localhost:3000',
+          webBaseUrl: process.env.WEB_BASE_URL ?? 'http://localhost:3001',
+        }),
+      inject: [UOW_INSTITUCIONAL, PAYMENT_PROVIDER],
+    },
+    {
+      provide: ProcesarPagoMercadoPagoB2B,
+      useFactory: (uow: UnidadDeTrabajoInstitucional, pagos: PaymentProvider): ProcesarPagoMercadoPagoB2B =>
+        new ProcesarPagoMercadoPagoB2B(uow, pagos),
+      inject: [UOW_INSTITUCIONAL, PAYMENT_PROVIDER],
     },
     {
       provide: RechazarPresupuestoEncargado,

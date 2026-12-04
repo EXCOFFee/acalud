@@ -177,7 +177,7 @@ export class AuditoriaInstitucionalPg implements AuditoriaInstitucional {
   async registrar(evento: {
     tipo: string;
     sujetoId: string;
-    actorId: string;
+    actorId: string | null;
     sujetoTipo?: string;
     modulo?: 'auth' | 'b2c' | 'b2b' | 'backoffice';
     datos?: Record<string, unknown>;

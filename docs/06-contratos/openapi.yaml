@@ -761,6 +761,44 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
 
+  /webhooks/mercadopago/b2b:
+    post:
+      tags: [institucional]
+      summary: Webhook de Mercado Pago para suscripciones B2B (CU-18 v2, A6)
+      description: >
+        Separado del webhook del checkout B2C (RN-01). Verifica `x-signature` (HMAC de data.id,
+        x-request-id y ts); inválida → 401. Válida → 200 siempre e idempotente por payment_id
+        (b2b_mp_payments). El estado y el monto salen de la consulta server-to-server del pago.
+        pending no se registra; approved con monto correcto aprueba la cotización y crea la
+        suscripción; monto distinto o cotización ya no aprobable quedan para revisión de Acalud.
+      operationId: webhookMercadoPagoB2B
+      security: []
+      parameters:
+        - name: data.id
+          in: query
+          required: true
+          schema: { type: string }
+        - name: x-signature
+          in: header
+          required: true
+          schema: { type: string }
+        - name: x-request-id
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Aviso procesado (o ya procesado)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [resultado]
+                properties:
+                  resultado:
+                    type: string
+                    enum: [approved, rejected, pending, amount_mismatch, not_approvable, already_processed, quote_not_found]
+        '401': { $ref: '#/components/responses/Problem401' }
   /webhooks/mercadopago:
     post:
       tags: [compras]
@@ -1572,6 +1610,57 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '422': { $ref: '#/components/responses/Problem422' }
+  /instituciones/{institucion_id}/cotizaciones/{cotizacion_id}/pago-mercado-pago:
+    post:
+      tags: [institucional]
+      summary: Iniciar el pago con Mercado Pago (CU-18 v2, A6)
+      description: >
+        Exige aceptar el comodato (RN-03, queda auditado con su autor) y un presupuesto aprobable.
+        Crea la preferencia por el importe acordado (sin datos de tarjeta, RNF-04) y devuelve la URL
+        de la pasarela. La cotización se aprueba recién cuando el webhook B2B confirma el pago.
+      operationId: iniciarPagoMercadoPagoB2B
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: cotizacion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [acepta_comodato]
+              properties:
+                acepta_comodato: { type: boolean }
+      responses:
+        '201':
+          description: Preferencia creada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url_pago]
+                properties:
+                  url_pago: { type: string, format: uri }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Vencido o ya procesado (mismos type que la aprobación)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+        '503':
+          description: Mercado Pago no disponible; se puede reintentar o elegir otro medio
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /instituciones/{institucion_id}/inventario:
     get:
       tags: [institucional]

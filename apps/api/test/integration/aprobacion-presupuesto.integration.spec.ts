@@ -1,10 +1,20 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
+import { MercadoPagoFakeAdapter } from '../../src/platform/pagos/mercado-pago-fake.adapter';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type CtxApp, levantarApp } from './helpers/app';
 import { cuerpoInstitucion } from './helpers/institucion';
 
 // CU-18 (v2) · Aprobar Presupuesto y Registrar Pago B2B — lado Encargado, app real + PostgreSQL real.
 const PW = 'correcta-bateria-caballo-grapa';
+const MP_SECRET = 'secreto-webhook-b2b-test';
+
+/** Firma un aviso como Mercado Pago (manifest id;request-id;ts con HMAC-SHA256). */
+function firmar(dataId: string, secret = MP_SECRET) {
+  const ts = Date.now().toString();
+  const requestId = randomUUID();
+  const hash = createHmac('sha256', secret).update(`id:${dataId};request-id:${requestId};ts:${ts};`).digest('hex');
+  return { 'x-signature': `ts=${ts},v1=${hash}`, 'x-request-id': requestId };
+}
 
 let ctx: CtxApp;
 let admin: string;
@@ -71,6 +81,7 @@ beforeAll(async () => {
   process.env.ACALUD_CBU = '0000003100000000000001';
   process.env.ACALUD_ALIAS = 'ACALUD.LUDOTECA';
   process.env.ACALUD_CUIT = '30-00000000-0';
+  process.env.MP_WEBHOOK_SECRET = MP_SECRET;
   ctx = await levantarApp();
   const nivel = (await ctx.pg.query<{ id: string }>(`SELECT id FROM levels WHERE name = 'Primaria'`)).rows[0]!.id;
   juego = (
@@ -88,6 +99,7 @@ afterAll(async () => {
   delete process.env.ACALUD_CBU;
   delete process.env.ACALUD_ALIAS;
   delete process.env.ACALUD_CUIT;
+  delete process.env.MP_WEBHOOK_SECRET;
 });
 
 const ver = (e: Escenario, token = e.encargado.token) =>
@@ -339,5 +351,100 @@ describe('CU-18 · A3 el Encargado rechaza el presupuesto', () => {
     const res = await rechazar(otro);
     expect(res.status).toBe(409);
     expect(res.body.type).toBe('urn:acalud:problema:presupuesto-ya-procesado');
+  });
+});
+
+
+describe('CU-18 · A6 pago con Mercado Pago', () => {
+  const iniciar = (e: Escenario, body: Record<string, unknown> = { acepta_comodato: true }) =>
+    ctx.request.post(`/api/v1/instituciones/${e.institucionId}/cotizaciones/${e.cotizacionId}/pago-mercado-pago`).set(bearer(e.encargado.token)).send(body);
+  const aviso = (paymentId: string, headers = firmar(paymentId)) =>
+    ctx.request.post('/api/v1/webhooks/mercadopago/b2b').query({ 'data.id': paymentId }).set(headers).send({ type: 'payment' });
+  const suscripciones = async (id: string) => (await ctx.pg.query(`SELECT 1 FROM subscriptions WHERE quote_id = $1`, [id])).rows.length;
+
+  it('iniciar exige el comodato; devuelve la URL de pago sin aprobar todavía la cotización', async () => {
+    const e = await presupuestoEmitido();
+    const sin = await iniciar(e, { acepta_comodato: false });
+    expect(sin.status).toBe(422);
+    expect(sin.body.detail).toBe('Para aprobar el presupuesto tenés que aceptar las condiciones del comodato.');
+    const res = await iniciar(e);
+    expect(res.status).toBe(201);
+    expect(res.body.url_pago).toBe(`https://fake.mercadopago.local/checkout/${e.cotizacionId}`);
+    expect(await estadoCotizacion(e.cotizacionId)).toBe('sent');
+    const audit = await ctx.pg.query<{ actor_user_id: string; new_values: { comodato_aceptado: boolean } }>(
+      `SELECT actor_user_id, new_values FROM audit_log WHERE action = 'quote_mp_checkout_started' AND entity_id = $1`,
+      [e.cotizacionId],
+    );
+    expect(audit.rows[0]).toMatchObject({ actor_user_id: e.encargado.id, new_values: { comodato_aceptado: true } });
+  });
+
+  it('webhook aprobado: approved + suscripción + pago mercado_pago approved con paid_at, sin comprobante; idempotente', async () => {
+    const e = await presupuestoEmitido();
+    expect((await iniciar(e)).status).toBe(201);
+    const paymentId = MercadoPagoFakeAdapter.paymentIdDe(e.cotizacionId);
+    const res = await aviso(paymentId);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ resultado: 'approved' });
+    expect(await estadoCotizacion(e.cotizacionId)).toBe('approved');
+    const p = await ctx.pg.query<{ payment_method: string; status: string; receipt_url: string | null; paid_at: Date | null; sub_status: string }>(
+      `SELECT sp.payment_method, sp.status, sp.receipt_url, sp.paid_at, s.status AS sub_status
+         FROM subscription_payments sp JOIN subscriptions s ON s.id = sp.subscription_id WHERE s.quote_id = $1`,
+      [e.cotizacionId],
+    );
+    expect(p.rows).toHaveLength(1);
+    expect(p.rows[0]).toMatchObject({ payment_method: 'mercado_pago', status: 'approved', receipt_url: null, sub_status: 'pending_payment' });
+    expect(p.rows[0]!.paid_at).not.toBeNull();
+    const ledger = await ctx.pg.query<{ result: string; subscription_payment_id: string | null }>(
+      `SELECT result, subscription_payment_id FROM b2b_mp_payments WHERE payment_id = $1`,
+      [paymentId],
+    );
+    expect(ledger.rows[0]!.result).toBe('approved');
+    expect(ledger.rows[0]!.subscription_payment_id).not.toBeNull();
+    const correo = await ctx.pg.query(`SELECT 1 FROM outbox_emails WHERE template = 'presupuesto_aprobado' AND recipient = $1`, [e.encargado.email]);
+    expect(correo.rows).toHaveLength(1);
+
+    // RNF-04: el mismo aviso otra vez (y en simultáneo) no duplica nada.
+    const [r1, r2] = await Promise.all([aviso(paymentId), aviso(paymentId)]);
+    expect([r1.body.resultado, r2.body.resultado]).toEqual(['already_processed', 'already_processed']);
+    expect(await suscripciones(e.cotizacionId)).toBe(1);
+  });
+
+  it('pendiente no consume el aviso; rechazado deja la cotización en sent y se puede reintentar', async () => {
+    const e = await presupuestoEmitido();
+    expect((await iniciar(e)).status).toBe(201);
+    const pendiente = await aviso(MercadoPagoFakeAdapter.paymentPendienteDe(e.cotizacionId));
+    expect(pendiente.body).toEqual({ resultado: 'pending' });
+    expect((await ctx.pg.query(`SELECT 1 FROM b2b_mp_payments WHERE quote_id = $1`, [e.cotizacionId])).rows).toHaveLength(0);
+
+    const rechazado = await aviso(MercadoPagoFakeAdapter.paymentRechazadoDe(e.cotizacionId));
+    expect(rechazado.body).toEqual({ resultado: 'rejected' });
+    expect(await estadoCotizacion(e.cotizacionId)).toBe('sent');
+    expect(await suscripciones(e.cotizacionId)).toBe(0);
+
+    expect((await aviso(MercadoPagoFakeAdapter.paymentIdDe(e.cotizacionId))).body).toEqual({ resultado: 'approved' });
+    expect(await suscripciones(e.cotizacionId)).toBe(1);
+  });
+
+  it('monto distinto o cotización ya no aprobable: no se aprueba en silencio, se avisa a Acalud', async () => {
+    // Sin iniciar el pago, el fake no conoce el monto (0) → no coincide con el acordado.
+    const e = await presupuestoEmitido();
+    expect((await aviso(MercadoPagoFakeAdapter.paymentIdDe(e.cotizacionId))).body).toEqual({ resultado: 'amount_mismatch' });
+    expect(await estadoCotizacion(e.cotizacionId)).toBe('sent');
+
+    // Pagó por MP después de haberlo aprobado por transferencia.
+    const otro = await presupuestoEmitido();
+    expect((await iniciar(otro)).status).toBe(201);
+    expect((await aprobar(otro)).status).toBe(201);
+    expect((await aviso(MercadoPagoFakeAdapter.paymentIdDe(otro.cotizacionId))).body).toEqual({ resultado: 'not_approvable' });
+    expect(await suscripciones(otro.cotizacionId)).toBe(1);
+    const alerta = await ctx.pg.query(`SELECT 1 FROM notifications WHERE type = 'pago_b2b_a_revisar' AND related_entity_id = $1`, [otro.cotizacionId]);
+    expect(alerta.rows.length).toBeGreaterThan(0);
+  });
+
+  it('firma inválida → 401 y no toca nada', async () => {
+    const e = await presupuestoEmitido();
+    const paymentId = MercadoPagoFakeAdapter.paymentIdDe(e.cotizacionId);
+    expect((await aviso(paymentId, firmar(paymentId, 'otro-secreto'))).status).toBe(401);
+    expect(await estadoCotizacion(e.cotizacionId)).toBe('sent');
   });
 });

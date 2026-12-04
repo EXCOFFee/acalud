@@ -53,6 +53,17 @@ export interface AprobacionRepository {
     comprobante: string | null;
     pagoAprobado: boolean;
   }): Promise<{ suscripcionId: string; pagoId: string }>;
+  /** A6 (RNF-04): ¿este aviso de Mercado Pago ya se procesó? */
+  avisoMpProcesado(paymentId: string): Promise<boolean>;
+  /** A6: registra el aviso final (idempotencia + trazabilidad, migración 0039). */
+  registrarAvisoMp(aviso: {
+    paymentId: string;
+    cotizacionId: string;
+    estadoMp: 'approved' | 'rejected';
+    monto: number;
+    resultado: 'approved' | 'rejected' | 'amount_mismatch' | 'not_approvable';
+    pagoId: string | null;
+  }): Promise<void>;
   /** A3: sent → rejected por decisión de la institución (no se crea suscripción). */
   rechazar(cotizacionId: string): Promise<void>;
   /** A2: las 'sent' de la institución con vigencia anterior a hoy (Argentina) pasan a 'expired'. Devuelve cuántas. */

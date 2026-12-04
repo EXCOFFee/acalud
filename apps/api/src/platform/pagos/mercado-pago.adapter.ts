@@ -52,7 +52,7 @@ export class MercadoPagoAdapter implements PaymentProvider {
   }
 
   async crearPreferencia(input: CrearPreferenciaInput): Promise<PreferenciaDePago> {
-    const resultado = `${this.config.webBaseUrl}/checkout/resultado?pedido_id=${input.pedido_id}`;
+    const resultado = input.url_retorno ?? `${this.config.webBaseUrl}/checkout/resultado?pedido_id=${input.pedido_id}`;
     const res = await this.solicitar('/checkout/preferences', {
       method: 'POST',
       body: JSON.stringify({
@@ -60,7 +60,7 @@ export class MercadoPagoAdapter implements PaymentProvider {
         // único ítem sintético alcanza para lo que Checkout Pro exige (title/quantity/unit_price).
         items: [{ title: input.descripcion, quantity: 1, unit_price: input.monto_total }],
         external_reference: input.pedido_id,
-        notification_url: this.config.notificationUrl,
+        notification_url: input.url_notificacion ?? this.config.notificationUrl,
         back_urls: { success: resultado, failure: resultado, pending: resultado },
         auto_return: 'approved',
       }),

@@ -7,6 +7,7 @@ import type {
 
 const PREFIJO_PAGO = 'fake-pay-';
 const PREFIJO_RECHAZO = 'fake-reject-';
+const PREFIJO_PENDIENTE = 'fake-pending-';
 
 /**
  * Adapter FAKE de Mercado Pago (sandbox) para el esqueleto E2E (Etapa 1). Determinista y
@@ -29,13 +30,14 @@ export class MercadoPagoFakeAdapter implements PaymentProvider {
 
   async consultarPago(payment_id: string): Promise<PagoExterno> {
     const rechazado = payment_id.startsWith(PREFIJO_RECHAZO);
-    const prefijo = rechazado ? PREFIJO_RECHAZO : PREFIJO_PAGO;
+    const pendiente = payment_id.startsWith(PREFIJO_PENDIENTE);
+    const prefijo = rechazado ? PREFIJO_RECHAZO : pendiente ? PREFIJO_PENDIENTE : PREFIJO_PAGO;
     const pedidoId = payment_id.startsWith(prefijo)
       ? payment_id.slice(prefijo.length)
       : payment_id;
     return {
       payment_id,
-      estado: rechazado ? 'rejected' : 'approved',
+      estado: rechazado ? 'rejected' : pendiente ? 'pending' : 'approved',
       monto: this.montoPorPedido.get(pedidoId) ?? 0,
       referencia_externa: pedidoId,
     };
@@ -44,6 +46,11 @@ export class MercadoPagoFakeAdapter implements PaymentProvider {
   /** Helper de test/demo: el payment_id aprobado determinista de un pedido. */
   static paymentIdDe(pedidoId: string): string {
     return `${PREFIJO_PAGO}${pedidoId}`;
+  }
+
+  /** Helper de test: un payment_id que el fake reporta como pendiente (ej. pago en efectivo). */
+  static paymentPendienteDe(pedidoId: string): string {
+    return `${PREFIJO_PENDIENTE}${pedidoId}`;
   }
 
   /** Helper de test: un payment_id que el fake reporta como rechazado. */

@@ -77,7 +77,8 @@ export interface AuditoriaInstitucional {
   registrar(evento: {
     tipo: string;
     sujetoId: string;
-    actorId: string;
+    /** null cuando no actúa una persona (ej.: el webhook de Mercado Pago, CU-18 A6). */
+    actorId: string | null;
     /** Entidad apuntada por `sujetoId`. La institución es el caso corriente del BC. */
     sujetoTipo?: string;
     /** v2 (audit_logs.module, migración 0032): módulo de origen del evento. */

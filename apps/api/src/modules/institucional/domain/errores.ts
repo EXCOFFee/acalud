@@ -441,3 +441,12 @@ export class ComprobanteNoAlmacenado extends ErrorDeDominio {
     super('No pudimos guardar el comprobante en este momento. Intentá nuevamente.');
   }
 }
+
+/** CU-18 A6: Mercado Pago no respondió al crear la preferencia. → 503. */
+export class PagoOnlineNoDisponible extends ErrorDeDominio {
+  readonly clase = 'INVARIANT' as const;
+  override readonly retryable = true;
+  constructor() {
+    super('No pudimos iniciar el pago con Mercado Pago. Intentá nuevamente o elegí transferencia u orden de compra.');
+  }
+}

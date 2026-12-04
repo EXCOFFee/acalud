@@ -106,4 +106,24 @@ export class AprobacionRepositoryPg implements AprobacionRepository {
   async rechazar(cotizacionId: string): Promise<void> {
     await this.client.query(`UPDATE b2b_quotes SET status = 'rejected' WHERE id = $1`, [cotizacionId]);
   }
+
+  async avisoMpProcesado(paymentId: string): Promise<boolean> {
+    const r = await this.client.query(`SELECT 1 FROM b2b_mp_payments WHERE payment_id = $1`, [paymentId]);
+    return (r.rowCount ?? 0) > 0;
+  }
+
+  async registrarAvisoMp(a: {
+    paymentId: string;
+    cotizacionId: string;
+    estadoMp: 'approved' | 'rejected';
+    monto: number;
+    resultado: 'approved' | 'rejected' | 'amount_mismatch' | 'not_approvable';
+    pagoId: string | null;
+  }): Promise<void> {
+    await this.client.query(
+      `INSERT INTO b2b_mp_payments (payment_id, quote_id, mp_status, amount, result, subscription_payment_id)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [a.paymentId, a.cotizacionId, a.estadoMp, a.monto, a.resultado, a.pagoId],
+    );
+  }
 }
