@@ -1,6 +1,14 @@
 import { AdminPaquetesController } from './http/admin-paquetes.controller';
 import { AdminInventarioController } from './http/admin-inventario.controller';
-import { VerCompraAdmin, VerComprasAdmin, VerFlota, VerStockSegregado } from '../application/inventario-admin';
+import {
+  CancelarCompra,
+  RecibirCompra,
+  RegistrarCompra,
+  VerCompraAdmin,
+  VerComprasAdmin,
+  VerFlota,
+  VerStockSegregado,
+} from '../application/inventario-admin';
 import { GuardarPaquete, ListarPaquetesAdmin } from '../application/paquetes-admin';
 import { AdminTaxonomiaController } from './http/admin-taxonomia.controller';
 import { EliminarTerminoTaxonomia, GuardarTerminoTaxonomia, VerTaxonomia } from '../application/taxonomia-admin';
@@ -180,6 +188,21 @@ import { FavoritosController } from './http/favoritos.controller';
       inject: [UOW_CATALOGO_ADMIN],
     },
     // CU-30 (v2) A4 · Paquetes base B2B.
+    {
+      provide: RegistrarCompra,
+      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): RegistrarCompra => new RegistrarCompra(uow),
+      inject: [UOW_CATALOGO_ADMIN],
+    },
+    {
+      provide: RecibirCompra,
+      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): RecibirCompra => new RecibirCompra(uow),
+      inject: [UOW_CATALOGO_ADMIN],
+    },
+    {
+      provide: CancelarCompra,
+      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): CancelarCompra => new CancelarCompra(uow),
+      inject: [UOW_CATALOGO_ADMIN],
+    },
     {
       provide: VerComprasAdmin,
       useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): VerComprasAdmin => new VerComprasAdmin(uow),

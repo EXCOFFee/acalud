@@ -3562,6 +3562,59 @@ paths:
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '422': { $ref: '#/components/responses/Problem422' }
+    post:
+      tags: [admin-inventario]
+      summary: Registrar un lote (CU-31 v2, pasos 4–10, A2, A4)
+      description: >
+        Editorial activa (o la marca propia, RN-31.1) y juegos de esa editorial. RN-10 por línea
+        (asignación exacta, con la diferencia de unidades en el error) y sin juegos repetidos.
+        Con recibir_ahora: recepción física en la misma transacción (stock B2C con kardex,
+        ejemplares serializados ACA-[SKU]-[NNNN]); si no, queda ordered. Fecha por defecto: hoy.
+      operationId: registrarCompraAdmin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [editorial_id, items]
+              properties:
+                editorial_id: { type: string, format: uuid }
+                factura: { type: [string, 'null'], maxLength: 80 }
+                fecha: { type: [string, 'null'], format: date }
+                notas: { type: [string, 'null'], maxLength: 2000 }
+                recibir_ahora: { type: boolean, default: false }
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 200
+                  items:
+                    type: object
+                    required: [producto_id, cantidad, retail, comodato, costo_unitario]
+                    properties:
+                      producto_id: { type: string, format: uuid }
+                      cantidad: { type: integer, minimum: 1 }
+                      retail: { type: integer, minimum: 0 }
+                      comodato: { type: integer, minimum: 0 }
+                      costo_unitario: { type: number, minimum: 0 }
+      responses:
+        '201':
+          description: Lote registrado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [compra_id, numero, recepcion]
+                properties:
+                  compra_id: { type: string, format: uuid }
+                  numero: { type: integer }
+                  recepcion:
+                    oneOf:
+                      - { $ref: '#/components/schemas/RecepcionLote' }
+                      - { type: 'null' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '422': { $ref: '#/components/responses/Problem422' }
   /admin/inventario/compras/{compra_id}:
     get:
       tags: [admin-inventario]
@@ -3581,6 +3634,86 @@ paths:
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
+  /admin/inventario/compras/{compra_id}/recepcion:
+    post:
+      tags: [admin-inventario]
+      summary: Confirmar la recepción física de una compra pendiente (CU-31 v2, A2)
+      description: Opcionalmente ajusta antes la distribución B2C/comodato de cada juego (misma cantidad total, RN-10).
+      operationId: recibirCompraAdmin
+      parameters:
+        - name: compra_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                distribucion:
+                  type: array
+                  items:
+                    type: object
+                    required: [producto_id, retail, comodato]
+                    properties:
+                      producto_id: { type: string, format: uuid }
+                      retail: { type: integer, minimum: 0 }
+                      comodato: { type: integer, minimum: 0 }
+      responses:
+        '200':
+          description: Lote recibido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RecepcionLote' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: La compra ya no está pendiente (recibida o cancelada; RN-31.2)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /admin/inventario/compras/{compra_id}/cancelacion:
+    post:
+      tags: [admin-inventario]
+      summary: Cancelar una compra pendiente (CU-31 v2, A3)
+      operationId: cancelarCompraAdmin
+      parameters:
+        - name: compra_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              properties:
+                motivo: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '200':
+          description: Compra cancelada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [numero]
+                properties:
+                  numero: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: La compra ya no está pendiente (recibida o cancelada; RN-31.2)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
   /admin/inventario/stock:
     get:
       tags: [admin-inventario]
@@ -4771,6 +4904,14 @@ components:
                 properties:
                   producto_id: { type: string, format: uuid }
                   codigo: { type: string }
+    RecepcionLote:
+      type: object
+      required: [numero, unidades_b2c, ejemplares, codigos]
+      properties:
+        numero: { type: integer }
+        unidades_b2c: { type: integer }
+        ejemplares: { type: integer }
+        codigos: { type: array, items: { type: string }, description: 'asset_code generados (etiquetas)' }
     PaqueteBase:
       type: object
       required: [id, nombre, descripcion, nivel_id, nivel_nombre, precio_mensual, precio_anual, jornadas_incluidas, activo, items]

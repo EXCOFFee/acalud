@@ -11,6 +11,8 @@ let editorial: string;
 let propia: string;
 let juegoA: string;
 let juegoB: string;
+let juegoPropio: string;
+let juegoSinSku: string;
 let skuA: string;
 
 const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
@@ -50,6 +52,8 @@ beforeAll(async () => {
   skuA = `FRA${randomUUID().slice(0, 4).toUpperCase()}`;
   juegoA = await nuevoJuego('Fracciones en juego', editorial, skuA);
   juegoB = await nuevoJuego('Geometría viva', editorial);
+  juegoPropio = await nuevoJuego('Ludo de las provincias', propia);
+  juegoSinSku = await nuevoJuego('Juego sin SKU', editorial, null);
 });
 
 afterAll(async () => {
@@ -121,5 +125,143 @@ describe('CU-31 · tablero de inventario segregado (pasos 1–3)', () => {
   it('A1: sin rol admin → 403; sin sesión → 401', async () => {
     expect((await get('stock', {}, (await cuenta()).token)).status).toBe(403);
     expect((await ctx.request.get('/api/v1/admin/inventario/compras')).status).toBe(401);
+  });
+});
+
+const post = (ruta: string, body: Record<string, unknown>, token = admin.token) =>
+  ctx.request.post(`/api/v1/admin/inventario/${ruta}`).set(bearer(token)).send(body);
+
+const stockDe = async (id: string) => (await ctx.pg.query<{ stock: number }>(`SELECT stock FROM products WHERE id = $1`, [id])).rows[0]!.stock;
+const copiasDe = async (id: string) =>
+  (await ctx.pg.query<{ asset_code: string }>(`SELECT asset_code FROM physical_copies WHERE product_id = $1 ORDER BY asset_code`, [id])).rows.map((r) => r.asset_code);
+
+describe('CU-31 · registrar y recibir un lote (pasos 4–10)', () => {
+  it('recepción inmediata: suma B2C con kardex, serializa el comodato con códigos correlativos y audita', async () => {
+    const stockA = await stockDe(juegoA);
+    const res = await post('compras', {
+      editorial_id: editorial,
+      factura: 'FC-A-0001-00001234',
+      notas: 'Lote de inicio de ciclo',
+      items: [
+        { producto_id: juegoA, cantidad: 10, retail: 6, comodato: 4, costo_unitario: 5000 },
+        { producto_id: juegoB, cantidad: 3, retail: 3, comodato: 0, costo_unitario: 2000.5 },
+      ],
+      recibir_ahora: true,
+    });
+    expect(res.status).toBe(201);
+    const codigos = [1, 2, 3, 4].map((n) => `ACA-${skuA}-000${n}`);
+    expect(res.body).toEqual({
+      compra_id: expect.any(String),
+      numero: expect.any(Number),
+      recepcion: { numero: res.body.numero, unidades_b2c: 9, ejemplares: 4, codigos },
+    });
+    expect(await stockDe(juegoA)).toBe(stockA + 6);
+    const kardex = await ctx.pg.query<{ movement_type: string; quantity: number }>(
+      `SELECT movement_type, quantity FROM stock_movements WHERE product_id = $1 AND reference = $2`,
+      [juegoA, `supplier_purchase:${res.body.compra_id}`],
+    );
+    expect(kardex.rows).toEqual([{ movement_type: 'restock', quantity: 6 }]);
+
+    const copias = await ctx.pg.query<{ condition_status: string; location_status: string; current_subscription_id: string | null; ligado: boolean }>(
+      `SELECT pc.condition_status, pc.location_status, pc.current_subscription_id, pc.supplier_purchase_item_id IS NOT NULL AS ligado
+         FROM physical_copies pc WHERE pc.asset_code = ANY($1::text[])`,
+      [codigos],
+    );
+    expect(copias.rows).toHaveLength(4);
+    expect(new Set(copias.rows.map((c) => JSON.stringify(c)))).toEqual(
+      new Set([JSON.stringify({ condition_status: 'intact', location_status: 'warehouse', current_subscription_id: null, ligado: true })]),
+    );
+
+    const compra = await ctx.pg.query<{ status: string; total_cost: string; purchase_date: string; recorded_by_user_id: string }>(
+      `SELECT status, total_cost, to_char(purchase_date, 'YYYY-MM-DD') AS purchase_date, recorded_by_user_id FROM supplier_purchases WHERE id = $1`,
+      [res.body.compra_id],
+    );
+    expect(compra.rows[0]).toMatchObject({ status: 'received', total_cost: '56001.50', recorded_by_user_id: admin.id });
+    const audit = await ctx.pg.query<{ module: string; new_values: Record<string, unknown> }>(
+      `SELECT module, new_values FROM audit_log WHERE action = 'supplier_purchase_received' AND entity_id = $1`,
+      [res.body.compra_id],
+    );
+    expect(audit.rows[0]).toMatchObject({ module: 'backoffice', new_values: { ejemplares: 4, codigos_desde: codigos[0], codigos_hasta: codigos[3] } });
+
+    // El detalle muestra los códigos para las etiquetas; un segundo lote sigue la numeración.
+    expect((await get(`compras/${res.body.compra_id}`)).body.codigos.map((c: { codigo: string }) => c.codigo)).toEqual(codigos);
+    const otro = await post('compras', { editorial_id: editorial, items: [{ producto_id: juegoA, cantidad: 2, retail: 0, comodato: 2, costo_unitario: 5000 }], recibir_ahora: true });
+    expect(otro.body.recepcion.codigos).toEqual([`ACA-${skuA}-0005`, `ACA-${skuA}-0006`]);
+  });
+
+  it('RN-31.1: la producción propia entra por el mismo circuito', async () => {
+    const res = await post('compras', { editorial_id: propia, items: [{ producto_id: juegoPropio, cantidad: 5, retail: 5, comodato: 0, costo_unitario: 1200 }], recibir_ahora: true });
+    expect(res.status).toBe(201);
+    expect(res.body.recepcion.unidades_b2c).toBe(5);
+  });
+
+  it('A2: pendiente sin tocar stock ni flota; al recibir se puede ajustar la distribución; recibida no se recibe dos veces', async () => {
+    const antes = await stockDe(juegoB);
+    const copiasAntes = (await copiasDe(juegoB)).length;
+    const res = await post('compras', { editorial_id: editorial, items: [{ producto_id: juegoB, cantidad: 8, retail: 4, comodato: 4, costo_unitario: 2000 }] });
+    expect(res.status).toBe(201);
+    expect(res.body.recepcion).toBeNull();
+    expect(await stockDe(juegoB)).toBe(antes);
+    expect((await copiasDe(juegoB)).length).toBe(copiasAntes);
+    expect((await ctx.pg.query(`SELECT 1 FROM audit_log WHERE action = 'supplier_purchase_ordered' AND entity_id = $1`, [res.body.compra_id])).rows).toHaveLength(1);
+
+    const mal = await post(`compras/${res.body.compra_id}/recepcion`, { distribucion: [{ producto_id: juegoB, retail: 8, comodato: 1 }] });
+    expect(mal.status).toBe(422);
+    expect(mal.body.detail).toBe('Geometría viva: la asignación suma 9 y la cantidad total es 8 (sobra 1 unidad).');
+
+    const ok = await post(`compras/${res.body.compra_id}/recepcion`, { distribucion: [{ producto_id: juegoB, retail: 8, comodato: 0 }] });
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ unidades_b2c: 8, ejemplares: 0, codigos: [] });
+    expect(await stockDe(juegoB)).toBe(antes + 8);
+    const otra = await post(`compras/${res.body.compra_id}/recepcion`, {});
+    expect(otra.status).toBe(409);
+    expect(otra.body.detail).toBe('La compra ya fue recibida: sus cantidades y costos no se pueden modificar ni cancelar.');
+  });
+
+  it('A3: cancelar una pendiente con motivo; una recibida no se cancela (RN-31.2)', async () => {
+    const res = await post('compras', { editorial_id: editorial, items: [{ producto_id: juegoA, cantidad: 1, retail: 1, comodato: 0, costo_unitario: 1 }] });
+    expect((await post(`compras/${res.body.compra_id}/cancelacion`, {})).status).toBe(422);
+    const ok = await post(`compras/${res.body.compra_id}/cancelacion`, { motivo: 'La editorial no tenía stock' });
+    expect(ok.status).toBe(200);
+    expect((await get(`compras/${res.body.compra_id}`)).body.estado).toBe('cancelled');
+    expect((await post(`compras/${res.body.compra_id}/recepcion`, {})).status).toBe(409);
+
+    const recibida = await post('compras', { editorial_id: editorial, items: [{ producto_id: juegoA, cantidad: 1, retail: 1, comodato: 0, costo_unitario: 1 }], recibir_ahora: true });
+    expect((await post(`compras/${recibida.body.compra_id}/cancelacion`, { motivo: 'x' })).status).toBe(409);
+  });
+
+  it('A4: RN-10 con la diferencia exacta, juego repetido, de otra editorial, costo negativo, editorial inactiva o juego sin SKU', async () => {
+    const linea = (extra: Record<string, unknown>) => ({ producto_id: juegoA, cantidad: 10, retail: 6, comodato: 3, costo_unitario: 100, ...extra });
+    const rn10 = await post('compras', { editorial_id: editorial, items: [linea({})] });
+    expect(rn10.status).toBe(422);
+    expect(rn10.body.detail).toContain('Línea 1: la asignación suma 9 y la cantidad total es 10 (falta 1 unidad).');
+    const repetido = await post('compras', { editorial_id: editorial, items: [linea({ comodato: 4 }), linea({ comodato: 4 })] });
+    expect(repetido.body.detail).toContain('Línea 2: el juego ya está cargado en este lote.');
+    const ajeno = await post('compras', { editorial_id: editorial, items: [linea({ producto_id: juegoPropio, comodato: 4 })] });
+    expect(ajeno.status).toBe(422);
+    expect(ajeno.body.detail).toBe('Estos juegos no son de la editorial elegida: Ludo de las provincias.');
+    expect((await post('compras', { editorial_id: editorial, items: [linea({ comodato: 4, costo_unitario: -1 })] })).status).toBe(422);
+
+    const inactiva = await nuevaEditorial(`Inactiva ${randomUUID().slice(0, 6)}`);
+    await ctx.pg.query(`UPDATE editorial_partners SET is_active = false WHERE id = $1`, [inactiva]);
+    expect((await post('compras', { editorial_id: inactiva, items: [linea({ comodato: 4 })] })).body.detail).toBe('Elegí una editorial activa.');
+
+    const sinSku = await post('compras', { editorial_id: editorial, items: [{ producto_id: juegoSinSku, cantidad: 2, retail: 0, comodato: 2, costo_unitario: 1 }], recibir_ahora: true });
+    expect(sinSku.status).toBe(422);
+    expect(sinSku.body.detail).toBe('Para generar los códigos de los ejemplares en comodato, cargá el SKU de: Juego sin SKU.');
+    // Sin comodato no hace falta SKU.
+    expect((await post('compras', { editorial_id: editorial, items: [{ producto_id: juegoSinSku, cantidad: 2, retail: 2, comodato: 0, costo_unitario: 1 }], recibir_ahora: true })).status).toBe(201);
+  });
+
+  it('A6 / RNF-03: dos recepciones simultáneas del mismo juego no repiten códigos', async () => {
+    const lote = () => post('compras', { editorial_id: editorial, items: [{ producto_id: juegoA, cantidad: 3, retail: 0, comodato: 3, costo_unitario: 1 }], recibir_ahora: true });
+    const [r1, r2] = await Promise.all([lote(), lote()]);
+    expect([r1.status, r2.status]).toEqual([201, 201]);
+    const todos = [...r1.body.recepcion.codigos, ...r2.body.recepcion.codigos];
+    expect(new Set(todos).size).toBe(6);
+  });
+
+  it('A1: un no admin no registra compras', async () => {
+    expect((await post('compras', { editorial_id: editorial, items: [] }, (await cuenta()).token)).status).toBe(403);
   });
 });

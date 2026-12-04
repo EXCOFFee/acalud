@@ -85,9 +85,46 @@ export interface CopiaFila {
   sinPrestamos: boolean;
 }
 
+export interface ItemCompra {
+  productoId: string;
+  cantidad: number;
+  retail: number;
+  comodato: number;
+  costoUnitario: number;
+}
+
+export interface ItemParaRecibir {
+  itemId: string;
+  productoId: string;
+  titulo: string;
+  sku: string | null;
+  retail: number;
+  comodato: number;
+}
+
 export interface InventarioAdminRepository {
   listarCompras(f: FiltroCompras): Promise<{ filas: CompraFila[]; total: number }>;
   detalleCompra(id: string): Promise<CompraDetalle | null>;
   stockSegregado(f: { q: string | null; editorialId: string | null }): Promise<StockSegregado[]>;
   flota(f: FiltroFlota): Promise<{ filas: CopiaFila[]; total: number }>;
+
+  // ── Escritura (pasos 8–9, A2, A3) ──
+  editorial(id: string): Promise<{ nombre: string; activa: boolean; marcaPropia: boolean } | null>;
+  /** Paso 8: de los ids pedidos, los que existen y a qué editorial pertenecen. */
+  productos(ids: string[]): Promise<{ id: string; titulo: string; sku: string | null; editorialId: string | null }[]>;
+  crearCompra(c: { editorialId: string; adminId: string; factura: string | null; fecha: string | null; notas: string | null }): Promise<{ id: string; numero: number }>;
+  /** Reemplaza los ítems y recalcula total_cost en el servidor (suma de line_cost). */
+  guardarItems(compraId: string, items: ItemCompra[]): Promise<void>;
+  bloquearCompra(id: string): Promise<{ estado: EstadoCompra; numero: number; editorialId: string } | null>;
+  itemsParaRecibir(compraId: string): Promise<ItemParaRecibir[]>;
+  /** A2: ajusta la distribución B2C/comodato de un ítem pendiente (misma cantidad total). */
+  ajustarDistribucion(compraId: string, productoId: string, retail: number, comodato: number): Promise<void>;
+  marcarRecibida(compraId: string): Promise<void>;
+  cancelar(compraId: string): Promise<void>;
+  /** Paso 9 / RNF-03: bloquea las filas de los juegos (en orden de id, contra deadlocks con CU-12). */
+  bloquearProductos(ids: string[]): Promise<void>;
+  /** Suma stock B2C y deja el movimiento en el kardex (stock_movements). */
+  sumarStock(productoId: string, cantidad: number, tipo: 'restock' | 'reallocation', referencia: string): Promise<void>;
+  /** Paso 9: N ejemplares en depósito, intactos y sin suscripción, con asset_code ACA-[SKU]-[NNNN] correlativo. */
+  generarCopias(c: { productoId: string; sku: string; itemId: string | null; cantidad: number }): Promise<string[]>;
 }

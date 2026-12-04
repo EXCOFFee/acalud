@@ -242,3 +242,61 @@ export class CompraNoEncontrada extends ErrorDeDominio {
     super('La compra no existe.');
   }
 }
+
+/** CU-31 paso 8: editorial inexistente o inactiva. → 422. */
+export class EditorialNoDisponibleParaCompra extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor() {
+    super('Elegí una editorial activa.');
+  }
+}
+
+/** CU-31 A4: juegos inexistentes o de otra editorial. → 422. */
+export class ProductosFueraDeEditorial extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(readonly titulos: string[]) {
+    super(
+      titulos.length
+        ? `Estos juegos no son de la editorial elegida: ${titulos.join(', ')}.`
+        : 'Algunos juegos del lote no existen. Revisá la carga.',
+    );
+  }
+}
+
+/**
+ * CU-31 paso 9: el código patrimonial es ACA-[SKU]-[NNNN], así que un juego sin SKU no puede
+ * recibir ejemplares en comodato. → 422.
+ */
+export class ProductoSinSkuParaComodato extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(readonly titulos: string[]) {
+    super(`Para generar los códigos de los ejemplares en comodato, cargá el SKU de: ${titulos.join(', ')}.`);
+  }
+}
+
+/** CU-31 A2 / A3 / RN-31.2: la compra ya no está pendiente (recibida o cancelada). → 409. */
+export class CompraNoPendiente extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly estado: string) {
+    super(
+      estado === 'received'
+        ? 'La compra ya fue recibida: sus cantidades y costos no se pueden modificar ni cancelar.'
+        : 'La compra está cancelada.',
+    );
+  }
+}
+
+/** CU-31 A2 / A4 (RN-10): la distribución ajustada no coincide con los juegos o cantidades del lote. → 422. */
+export class DistribucionInvalida extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(mensaje: string) {
+    super(mensaje);
+  }
+}
+
+/** A4: "falta 1 unidad" / "sobran 3 unidades". */
+export const diferenciaUnidades = (dif: number): string => {
+  const n = Math.abs(dif);
+  const unidades = n === 1 ? 'unidad' : 'unidades';
+  return dif > 0 ? `${n === 1 ? 'falta' : 'faltan'} ${n} ${unidades}` : `${n === 1 ? 'sobra' : 'sobran'} ${n} ${unidades}`;
+};
