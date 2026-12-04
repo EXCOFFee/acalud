@@ -381,6 +381,21 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         ),
       };
     }
+    // CU-34 A3 / A4: novedades de un ticket de servicio (agenda o resolución).
+    case 'ticket_actualizado': {
+      const escuela = escaparHtml(String(payload['institucion'] ?? ''));
+      const titulo = escaparHtml(String(payload['titulo'] ?? 'Novedades de tu solicitud'));
+      const mensaje = escaparHtml(String(payload['mensaje'] ?? ''));
+      return {
+        asunto: enLinea(String(payload['titulo'] ?? 'Novedades de tu solicitud')),
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">${titulo}</h1>
+           <p style="margin:0 0 12px;">Ludoteca de <strong>${escuela}</strong>.</p>
+           <p style="margin:0 0 20px;">${mensaje}</p>
+           <p style="margin:0;">${boton(`${WEB}/institucion/suscripcion`, 'Ver mi ludoteca')}</p>`,
+        ),
+      };
+    }
     default:
       return null;
   }

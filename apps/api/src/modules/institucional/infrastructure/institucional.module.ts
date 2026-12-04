@@ -48,6 +48,8 @@ import { PAYMENT_PROVIDER, type PaymentProvider } from '../../../platform/pagos/
 import { WebhookMercadoPagoB2BController } from './http/webhook-mp-b2b.controller';
 import { SuscripcionController } from './http/suscripcion.controller';
 import { AdminSuscripcionesController } from './http/admin-suscripciones.controller';
+import { AdminTicketsController } from './http/admin-tickets.controller';
+import { AgendarTicket, IniciarTicket, ResolverTicket, VerTicketAdmin, VerTicketsAdmin } from '../application/admin-tickets';
 import {
   ActivarSuscripcion,
   AprobarPagoRenovacion,
@@ -102,7 +104,7 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
 }
 
 @Module({
-  controllers: [SuscripcionController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController],
+  controllers: [SuscripcionController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController, AdminTicketsController],
   providers: [
     {
       provide: UOW_INSTITUCIONAL,
@@ -159,6 +161,31 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): InformarPagoSuscripcion =>
         new InformarPagoSuscripcion(uow, storage),
       inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
+    },
+    {
+      provide: VerTicketsAdmin,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerTicketsAdmin => new VerTicketsAdmin(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerTicketAdmin,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerTicketAdmin => new VerTicketAdmin(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: AgendarTicket,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): AgendarTicket => new AgendarTicket(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: IniciarTicket,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): IniciarTicket => new IniciarTicket(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: ResolverTicket,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): ResolverTicket => new ResolverTicket(uow),
+      inject: [UOW_INSTITUCIONAL],
     },
     {
       provide: AprobarPagoRenovacion,

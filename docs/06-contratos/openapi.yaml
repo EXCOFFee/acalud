@@ -4138,6 +4138,166 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /admin/tickets:
+    get:
+      tags: [admin-suscripciones]
+      summary: Bandeja de tickets de servicio (CU-34 v2, paso 3)
+      description: Abiertos primero. Sin tipo, excluye los de recupero (tienen su propia bandeja).
+      operationId: listarTicketsAdmin
+      parameters:
+        - { name: tipo, in: query, schema: { type: string, enum: [maintenance, replacement, special_workshop, retrieval] } }
+        - { name: estado, in: query, schema: { type: string, enum: [open, scheduled, in_progress, resolved, closed] } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: tamanio, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Página de tickets
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items: { $ref: '#/components/schemas/TicketAdmin' }
+                  paginacion:
+                    type: object
+                    required: [pagina, tamanio, total]
+                    properties:
+                      pagina: { type: integer }
+                      tamanio: { type: integer }
+                      total: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /admin/tickets/{ticket_id}:
+    get:
+      tags: [admin-suscripciones]
+      summary: Detalle del ticket con el ejemplar y los reemplazos disponibles (CU-34 v2, A3)
+      operationId: verTicketAdmin
+      parameters:
+        - name: ticket_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Ticket
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/TicketAdmin' }
+                  - type: object
+                    required: [notas_resolucion, ejemplar, reemplazos_disponibles]
+                    properties:
+                      notas_resolucion: { type: [string, 'null'] }
+                      ejemplar:
+                        type: [object, 'null']
+                        required: [id, codigo, producto_id, titulo, ubicacion, condicion, en_la_escuela]
+                        properties:
+                          id: { type: string, format: uuid }
+                          codigo: { type: string }
+                          producto_id: { type: string, format: uuid }
+                          titulo: { type: string }
+                          ubicacion: { type: string }
+                          condicion: { type: string }
+                          en_la_escuela: { type: boolean }
+                      reemplazos_disponibles:
+                        type: array
+                        items:
+                          type: object
+                          required: [id, codigo]
+                          properties:
+                            id: { type: string, format: uuid }
+                            codigo: { type: string }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+  /admin/tickets/{ticket_id}/agenda:
+    post:
+      tags: [admin-suscripciones]
+      summary: Agendar o reprogramar un ticket (CU-34 v2, A3 / A4)
+      description: open o scheduled → scheduled con la fecha. En jornadas especiales avisa a la escuela.
+      operationId: agendarTicket
+      parameters:
+        - name: ticket_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fecha]
+              properties:
+                fecha: { type: string, format: date }
+      responses:
+        '204': { description: Ticket agendado }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: La operación no corresponde al tipo o al estado del ticket (cerrado, de recupero, ya en curso)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /admin/tickets/{ticket_id}/en-curso:
+    post:
+      tags: [admin-suscripciones]
+      summary: Marcar el ticket en curso (CU-34 v2, A3)
+      operationId: iniciarTicket
+      parameters:
+        - name: ticket_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Ticket en curso }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: La operación no corresponde al tipo o al estado del ticket (cerrado, de recupero, ya en curso)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /admin/tickets/{ticket_id}/resolucion:
+    post:
+      tags: [admin-suscripciones]
+      summary: Resolver o cerrar el ticket con notas (CU-34 v2, A3 / A4)
+      description: Audita service_ticket_resolved, o special_workshop_completed al cerrar una jornada; avisa a la escuela.
+      operationId: resolverTicket
+      parameters:
+        - name: ticket_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [estado, notas]
+              properties:
+                estado: { type: string, enum: [resolved, closed] }
+                notas: { type: string, minLength: 1, maxLength: 4000 }
+      responses:
+        '204': { description: Ticket resuelto o cerrado }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: La operación no corresponde al tipo o al estado del ticket (cerrado, de recupero, ya en curso)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
   /admin/categories:
     get:
       tags: [admin-catalogo]
@@ -5322,6 +5482,21 @@ components:
               titulo: { type: string }
               ubicacion: { type: string }
               condicion: { type: string }
+    TicketAdmin:
+      type: object
+      required: [id, tipo, estado, institucion, suscripcion_id, codigo_ejemplar, titulo_ejemplar, descripcion, fecha_agendada, fuera_de_cupo, creado_en]
+      properties:
+        id: { type: string, format: uuid }
+        tipo: { type: string, enum: [maintenance, replacement, special_workshop, retrieval] }
+        estado: { type: string, enum: [open, scheduled, in_progress, resolved, closed] }
+        institucion: { type: string }
+        suscripcion_id: { type: string, format: uuid }
+        codigo_ejemplar: { type: [string, 'null'] }
+        titulo_ejemplar: { type: [string, 'null'] }
+        descripcion: { type: string }
+        fecha_agendada: { type: [string, 'null'], format: date }
+        fuera_de_cupo: { type: boolean }
+        creado_en: { type: string, format: date-time }
     PaqueteBase:
       type: object
       required: [id, nombre, descripcion, nivel_id, nivel_nombre, precio_mensual, precio_anual, jornadas_incluidas, activo, items]

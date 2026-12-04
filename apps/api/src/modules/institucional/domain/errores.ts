@@ -576,3 +576,19 @@ export class SuscripcionNoPasaAMora extends ErrorDeDominio {
     super('Solo una suscripción activa puede pasar a mora.');
   }
 }
+
+/** CU-34: el ticket no existe. → 404. */
+export class TicketNoEncontrado extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('El ticket no existe.');
+  }
+}
+
+/** CU-34 A3 / A4 / A5: la operación no corresponde al tipo o al estado del ticket. → 409. */
+export class OperacionDeTicketInvalida extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(mensaje: string) {
+    super(mensaje);
+  }
+}
