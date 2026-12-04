@@ -6,6 +6,9 @@ import { AuthGuard } from '../../../../platform/auth/auth.guard';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
 import {
   CancelarCompra,
+  DarDeBajaEjemplar,
+  ReasignarAComodato,
+  ReasignarARetail,
   RecibirCompra,
   RegistrarCompra,
   type ResultadoRecepcion,
@@ -20,6 +23,9 @@ import {
   diferenciaUnidades,
   DistribucionInvalida,
   EditorialNoDisponibleParaCompra,
+  EjemplarNoMovible,
+  ElementoDeInventarioNoEncontrado,
+  StockB2CInsuficiente,
   ProductoSinSkuParaComodato,
   ProductosFueraDeEditorial,
 } from '../../domain/errores';
@@ -103,6 +109,16 @@ const cancelacionSchema = z.object({
   motivo: z.string({ message: 'Ingresá el motivo de la cancelación.' }).trim().min(1, 'Ingresá el motivo de la cancelación.').max(2000),
 });
 
+/** A5: tienda → flota. */
+const aComodatoSchema = z.object({
+  producto_id: z.string().uuid(),
+  cantidad: z.number().int('La cantidad debe ser un número entero.').min(1, 'Indicá cuántas unidades trasladar.').max(10000),
+});
+/** A5: baja con motivo obligatorio. */
+const bajaSchema = z.object({
+  motivo: z.string({ message: 'Ingresá el motivo de la baja.' }).trim().min(1, 'Ingresá el motivo de la baja.').max(2000),
+});
+
 const aRecepcionJson = (r: ResultadoRecepcion) => ({
   numero: r.numero,
   unidades_b2c: r.unidadesB2C,
@@ -142,6 +158,10 @@ export const aCompraDetalleJson = (c: CompraDetalle) => ({
 
 export function mapearErrorInventario(error: unknown): never {
   if (error instanceof CompraNoEncontrada) throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
+  if (error instanceof ElementoDeInventarioNoEncontrado) throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
+  if (error instanceof StockB2CInsuficiente || error instanceof EjemplarNoMovible) {
+    throw new HttpException({ title: 'Conflicto', detail: error.message }, 409); // A5 / RN-31.3 / RN-31.4
+  }
   if (error instanceof CompraNoPendiente) throw new HttpException({ title: 'Conflicto', detail: error.message }, 409); // A3 / RN-31.2
   if (
     error instanceof EditorialNoDisponibleParaCompra ||
@@ -166,6 +186,9 @@ export class AdminInventarioController {
     private readonly registrar: RegistrarCompra,
     private readonly recibir: RecibirCompra,
     private readonly cancelar: CancelarCompra,
+    private readonly aComodato: ReasignarAComodato,
+    private readonly aRetail: ReasignarARetail,
+    private readonly baja: DarDeBajaEjemplar,
   ) {}
 
   @Get('compras')
@@ -286,6 +309,46 @@ export class AdminInventarioController {
     if (req.autenticado === undefined) throw new UnauthorizedException();
     try {
       return await this.cancelar.ejecutar({ compraId: id, adminId: req.autenticado.id, motivo: b.motivo });
+    } catch (e) {
+      mapearErrorInventario(e);
+    }
+  }
+
+  /** A5: mover unidades del stock B2C a la flota en comodato. */
+  @Post('reasignaciones/a-comodato')
+  @HttpCode(201)
+  async reasignarAComodato(@Req() req: RequestAutenticada, @Body(new ZodValidationPipe(aComodatoSchema)) b: z.infer<typeof aComodatoSchema>) {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    try {
+      return await this.aComodato.ejecutar({ productoId: b.producto_id, cantidad: b.cantidad, adminId: req.autenticado.id });
+    } catch (e) {
+      mapearErrorInventario(e);
+    }
+  }
+
+  /** A5: devolver al stock B2C un ejemplar sin uso. */
+  @Post('flota/:copia_id/a-stock')
+  @HttpCode(200)
+  async reasignarARetail(@Req() req: RequestAutenticada, @Param('copia_id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) copiaId: string) {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    try {
+      return await this.aRetail.ejecutar({ copiaId, adminId: req.autenticado.id });
+    } catch (e) {
+      mapearErrorInventario(e);
+    }
+  }
+
+  /** A5: baja definitiva de un ejemplar irrecuperable (motivo obligatorio). */
+  @Post('flota/:copia_id/baja')
+  @HttpCode(200)
+  async darDeBaja(
+    @Req() req: RequestAutenticada,
+    @Param('copia_id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) copiaId: string,
+    @Body(new ZodValidationPipe(bajaSchema)) b: z.infer<typeof bajaSchema>,
+  ) {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    try {
+      return await this.baja.ejecutar({ copiaId, adminId: req.autenticado.id, motivo: b.motivo });
     } catch (e) {
       mapearErrorInventario(e);
     }

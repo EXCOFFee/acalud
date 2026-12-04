@@ -300,3 +300,27 @@ export const diferenciaUnidades = (dif: number): string => {
   const unidades = n === 1 ? 'unidad' : 'unidades';
   return dif > 0 ? `${n === 1 ? 'falta' : 'faltan'} ${n} ${unidades}` : `${n === 1 ? 'sobra' : 'sobran'} ${n} ${unidades}`;
 };
+
+/** CU-31 A5: el juego o el ejemplar no existe. → 404. */
+export class ElementoDeInventarioNoEncontrado extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(que: 'juego' | 'ejemplar') {
+    super(que === 'juego' ? 'El juego no existe.' : 'El ejemplar no existe.');
+  }
+}
+
+/** CU-31 A5 / RN-31.4: la reasignación dejaría el stock B2C negativo. → 409. */
+export class StockB2CInsuficiente extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly disponible: number) {
+    super(`No alcanza el stock B2C: hay ${disponible} ${disponible === 1 ? 'unidad disponible' : 'unidades disponibles'}.`);
+  }
+}
+
+/** CU-31 A5 / RN-31.3: el ejemplar no está en condiciones de moverse o darse de baja desde el depósito. → 409. */
+export class EjemplarNoMovible extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(mensaje: string) {
+    super(mensaje);
+  }
+}

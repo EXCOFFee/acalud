@@ -4,6 +4,9 @@ import {
   diferenciaUnidades,
   DistribucionInvalida,
   EditorialNoDisponibleParaCompra,
+  EjemplarNoMovible,
+  ElementoDeInventarioNoEncontrado,
+  StockB2CInsuficiente,
   ProductoSinSkuParaComodato,
   ProductosFueraDeEditorial,
 } from '../domain/errores';
@@ -199,6 +202,98 @@ export class CancelarCompra {
         datos: { numero: c.numero, motivo: input.motivo },
       });
       return { numero: c.numero };
+    });
+  }
+}
+
+/**
+ * CU-31 A5 · Stock B2C → flota en comodato: con el juego bloqueado (RNF-03), descuenta stock sin
+ * dejarlo negativo (RN-31.4) con su movimiento 'reallocation' en el kardex y crea la misma
+ * cantidad de ejemplares en depósito, intactos y sin suscripción.
+ */
+export class ReasignarAComodato {
+  constructor(private readonly uow: UnidadDeTrabajoCatalogoAdmin) {}
+
+  async ejecutar(input: { productoId: string; cantidad: number; adminId: string }): Promise<{ codigos: string[] }> {
+    return this.uow.transaccion(async (repos) => {
+      await repos.inventario.bloquearProductos([input.productoId]);
+      const p = await repos.inventario.producto(input.productoId);
+      if (p === null) throw new ElementoDeInventarioNoEncontrado('juego');
+      if (!p.sku) throw new ProductoSinSkuParaComodato([p.titulo]);
+      if (p.stock < input.cantidad) throw new StockB2CInsuficiente(p.stock);
+      await repos.inventario.restarStock(input.productoId, input.cantidad, `reallocation_to_comodato:${input.adminId}`);
+      const codigos = await repos.inventario.generarCopias({ productoId: input.productoId, sku: p.sku, itemId: null, cantidad: input.cantidad });
+      await repos.auditoria.registrar({
+        tipo: 'inventory_reallocated_to_comodato',
+        modulo: 'backoffice',
+        sujetoTipo: 'products',
+        sujetoId: input.productoId,
+        actorId: input.adminId,
+        datos: { cantidad: input.cantidad, stock_anterior: p.stock, codigos },
+      });
+      return { codigos };
+    });
+  }
+}
+
+/**
+ * CU-31 A5 · Ejemplar sin uso → stock B2C: solo en depósito, intacto, sin suscripción y nunca
+ * prestado. La copia sale de la flota (transferred_to_retail + retired, V4) y el stock suma 1.
+ */
+export class ReasignarARetail {
+  constructor(private readonly uow: UnidadDeTrabajoCatalogoAdmin) {}
+
+  async ejecutar(input: { copiaId: string; adminId: string }): Promise<{ codigo: string }> {
+    return this.uow.transaccion(async (repos) => {
+      const c = await repos.inventario.bloquearCopia(input.copiaId);
+      if (c === null) throw new ElementoDeInventarioNoEncontrado('ejemplar');
+      if (c.conSuscripcion) throw new EjemplarNoMovible('El ejemplar está asignado a una escuela: su ciclo se gestiona en Suscripciones.'); // RN-31.3
+      if (c.ubicacion !== 'warehouse' || c.condicion !== 'intact') {
+        throw new EjemplarNoMovible('Solo se puede pasar al stock B2C un ejemplar en depósito y en estado intacto.');
+      }
+      if (c.prestamos > 0) throw new EjemplarNoMovible('El ejemplar ya fue prestado: no puede volver a la venta como nuevo.');
+      await repos.inventario.bloquearProductos([c.productoId]);
+      await repos.inventario.transferirARetail(input.copiaId);
+      await repos.inventario.sumarStock(c.productoId, 1, 'reallocation', `reallocation_to_retail:${c.codigo}`);
+      await repos.auditoria.registrar({
+        tipo: 'inventory_reallocated_to_retail',
+        modulo: 'backoffice',
+        sujetoTipo: 'physical_copies',
+        sujetoId: input.copiaId,
+        actorId: input.adminId,
+        datos: { codigo: c.codigo, producto: c.productoId },
+      });
+      return { codigo: c.codigo };
+    });
+  }
+}
+
+/**
+ * CU-31 A5 · Baja definitiva de un ejemplar irrecuperable en depósito o mantenimiento, con motivo
+ * obligatorio (queda en la auditoría). Nunca uno asignado a una escuela (RN-31.3).
+ */
+export class DarDeBajaEjemplar {
+  constructor(private readonly uow: UnidadDeTrabajoCatalogoAdmin) {}
+
+  async ejecutar(input: { copiaId: string; adminId: string; motivo: string }): Promise<{ codigo: string }> {
+    return this.uow.transaccion(async (repos) => {
+      const c = await repos.inventario.bloquearCopia(input.copiaId);
+      if (c === null) throw new ElementoDeInventarioNoEncontrado('ejemplar');
+      if (c.conSuscripcion) throw new EjemplarNoMovible('El ejemplar está asignado a una escuela: su ciclo se gestiona en Suscripciones.'); // RN-31.3
+      if (c.ubicacion !== 'warehouse' && c.ubicacion !== 'in_maintenance') {
+        throw new EjemplarNoMovible('Solo se puede dar de baja un ejemplar en depósito o en mantenimiento.');
+      }
+      if (c.condicion === 'retired') throw new EjemplarNoMovible('El ejemplar ya está dado de baja.');
+      await repos.inventario.retirar(input.copiaId);
+      await repos.auditoria.registrar({
+        tipo: 'physical_copy_retired',
+        modulo: 'backoffice',
+        sujetoTipo: 'physical_copies',
+        sujetoId: input.copiaId,
+        actorId: input.adminId,
+        datos: { codigo: c.codigo, motivo: input.motivo, condicion_anterior: c.condicion, ubicacion: c.ubicacion },
+      });
+      return { codigo: c.codigo };
     });
   }
 }

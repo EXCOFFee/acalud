@@ -338,4 +338,61 @@ export class InventarioAdminRepositoryPg implements InventarioAdminRepository {
     );
     return r.rows.map((f) => f.asset_code).sort();
   }
+
+  async producto(id: string): Promise<{ titulo: string; sku: string | null; stock: number } | null> {
+    const r = await this.client.query<{ name: string; sku: string | null; stock: number }>(`SELECT name, sku, stock FROM products WHERE id = $1`, [id]);
+    const f = r.rows[0];
+    return f ? { titulo: f.name, sku: f.sku, stock: f.stock } : null;
+  }
+
+  async restarStock(productoId: string, cantidad: number, referencia: string): Promise<void> {
+    await this.client.query(`UPDATE products SET stock = stock - $2 WHERE id = $1`, [productoId, cantidad]);
+    await this.client.query(
+      `INSERT INTO stock_movements (product_id, movement_type, quantity, reference) VALUES ($1, 'reallocation', $2, $3)`,
+      [productoId, -cantidad, referencia],
+    );
+  }
+
+  async bloquearCopia(id: string): Promise<{
+    codigo: string;
+    productoId: string;
+    condicion: CondicionCopia;
+    ubicacion: UbicacionCopia;
+    conSuscripcion: boolean;
+    prestamos: number;
+  } | null> {
+    const r = await this.client.query<{
+      asset_code: string;
+      product_id: string;
+      condition_status: CondicionCopia;
+      location_status: UbicacionCopia;
+      con_suscripcion: boolean;
+    }>(
+      `SELECT asset_code, product_id, condition_status, location_status, current_subscription_id IS NOT NULL AS con_suscripcion
+         FROM physical_copies WHERE id = $1 FOR UPDATE`,
+      [id],
+    );
+    const f = r.rows[0];
+    if (f === undefined) return null;
+    const p = await this.client.query<{ n: number }>(`SELECT count(*)::int AS n FROM physical_loans WHERE physical_copy_id = $1`, [id]);
+    return {
+      codigo: f.asset_code,
+      productoId: f.product_id,
+      condicion: f.condition_status,
+      ubicacion: f.location_status,
+      conSuscripcion: f.con_suscripcion,
+      prestamos: p.rows[0]!.n,
+    };
+  }
+
+  async transferirARetail(copiaId: string): Promise<void> {
+    await this.client.query(
+      `UPDATE physical_copies SET location_status = 'transferred_to_retail', condition_status = 'retired' WHERE id = $1`,
+      [copiaId],
+    );
+  }
+
+  async retirar(copiaId: string): Promise<void> {
+    await this.client.query(`UPDATE physical_copies SET condition_status = 'retired' WHERE id = $1`, [copiaId]);
+  }
 }

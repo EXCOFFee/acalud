@@ -2,6 +2,9 @@ import { AdminPaquetesController } from './http/admin-paquetes.controller';
 import { AdminInventarioController } from './http/admin-inventario.controller';
 import {
   CancelarCompra,
+  DarDeBajaEjemplar,
+  ReasignarAComodato,
+  ReasignarARetail,
   RecibirCompra,
   RegistrarCompra,
   VerCompraAdmin,
@@ -188,6 +191,21 @@ import { FavoritosController } from './http/favoritos.controller';
       inject: [UOW_CATALOGO_ADMIN],
     },
     // CU-30 (v2) A4 · Paquetes base B2B.
+    {
+      provide: ReasignarAComodato,
+      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): ReasignarAComodato => new ReasignarAComodato(uow),
+      inject: [UOW_CATALOGO_ADMIN],
+    },
+    {
+      provide: ReasignarARetail,
+      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): ReasignarARetail => new ReasignarARetail(uow),
+      inject: [UOW_CATALOGO_ADMIN],
+    },
+    {
+      provide: DarDeBajaEjemplar,
+      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): DarDeBajaEjemplar => new DarDeBajaEjemplar(uow),
+      inject: [UOW_CATALOGO_ADMIN],
+    },
     {
       provide: RegistrarCompra,
       useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): RegistrarCompra => new RegistrarCompra(uow),

@@ -127,4 +127,23 @@ export interface InventarioAdminRepository {
   sumarStock(productoId: string, cantidad: number, tipo: 'restock' | 'reallocation', referencia: string): Promise<void>;
   /** Paso 9: N ejemplares en depósito, intactos y sin suscripción, con asset_code ACA-[SKU]-[NNNN] correlativo. */
   generarCopias(c: { productoId: string; sku: string; itemId: string | null; cantidad: number }): Promise<string[]>;
+
+  // ── A5: movimientos internos en depósito ──
+  /** Juego ya bloqueado: título, SKU y stock B2C actual. */
+  producto(id: string): Promise<{ titulo: string; sku: string | null; stock: number } | null>;
+  /** Descuenta stock B2C con su movimiento de kardex (el llamador ya verificó RN-31.4). */
+  restarStock(productoId: string, cantidad: number, referencia: string): Promise<void>;
+  /** Ejemplar bloqueado (FOR UPDATE) con lo necesario para decidir si se puede mover o dar de baja. */
+  bloquearCopia(id: string): Promise<{
+    codigo: string;
+    productoId: string;
+    condicion: CondicionCopia;
+    ubicacion: UbicacionCopia;
+    conSuscripcion: boolean;
+    prestamos: number;
+  } | null>;
+  /** Flota → B2C: el ejemplar sale de la flota (V4: transferred_to_retail + retired). */
+  transferirARetail(copiaId: string): Promise<void>;
+  /** Baja definitiva: condition_status = retired. */
+  retirar(copiaId: string): Promise<void>;
 }

@@ -265,3 +265,101 @@ describe('CU-31 · registrar y recibir un lote (pasos 4–10)', () => {
     expect((await post('compras', { editorial_id: editorial, items: [] }, (await cuenta()).token)).status).toBe(403);
   });
 });
+
+describe('CU-31 · A5 movimientos internos en depósito', () => {
+  /** Juego propio de cada test (con SKU y stock 10) para no depender de los otros. */
+  const juegoFresco = () => nuevoJuego(`Juego ${randomUUID().slice(0, 6)}`, editorial);
+  const copia = async (productoId: string, extra: { ubicacion?: string; condicion?: string } = {}) =>
+    (
+      await ctx.pg.query<{ id: string; asset_code: string }>(
+        `INSERT INTO physical_copies (product_id, asset_code, location_status, condition_status) VALUES ($1, $2, $3, $4) RETURNING id, asset_code`,
+        [productoId, `T-${randomUUID()}`, extra.ubicacion ?? 'warehouse', extra.condicion ?? 'intact'],
+      )
+    ).rows[0]!;
+  const estadoCopia = async (id: string) =>
+    (await ctx.pg.query<{ location_status: string; condition_status: string }>(`SELECT location_status, condition_status FROM physical_copies WHERE id = $1`, [id])).rows[0]!;
+
+  it('stock B2C → comodato: descuenta con kardex, crea los ejemplares y no deja el stock negativo (RN-31.4)', async () => {
+    const j = await juegoFresco();
+    const res = await post('reasignaciones/a-comodato', { producto_id: j, cantidad: 3 });
+    expect(res.status).toBe(201);
+    expect(res.body.codigos).toHaveLength(3);
+    expect(await stockDe(j)).toBe(7);
+    const k = await ctx.pg.query<{ movement_type: string; quantity: number }>(`SELECT movement_type, quantity FROM stock_movements WHERE product_id = $1`, [j]);
+    expect(k.rows).toEqual([{ movement_type: 'reallocation', quantity: -3 }]);
+    expect((await ctx.pg.query(`SELECT 1 FROM audit_log WHERE action = 'inventory_reallocated_to_comodato' AND entity_id = $1`, [j])).rows).toHaveLength(1);
+
+    const demasiado = await post('reasignaciones/a-comodato', { producto_id: j, cantidad: 8 });
+    expect(demasiado.status).toBe(409);
+    expect(demasiado.body.detail).toBe('No alcanza el stock B2C: hay 7 unidades disponibles.');
+    expect(await stockDe(j)).toBe(7);
+  });
+
+  it('comodato → stock B2C: solo un ejemplar en depósito, intacto y nunca prestado', async () => {
+    const j = await juegoFresco();
+    const libre = await copia(j);
+    const res = await post(`flota/${libre.id}/a-stock`, {});
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ codigo: libre.asset_code });
+    expect(await estadoCopia(libre.id)).toEqual({ location_status: 'transferred_to_retail', condition_status: 'retired' });
+    expect(await stockDe(j)).toBe(11);
+    expect((await post(`flota/${libre.id}/a-stock`, {})).status).toBe(409); // ya salió de la flota
+
+    const danada = await copia(j, { condicion: 'damaged' });
+    expect((await post(`flota/${danada.id}/a-stock`, {})).body.detail).toBe('Solo se puede pasar al stock B2C un ejemplar en depósito y en estado intacto.');
+  });
+
+  it('RN-31.3: un ejemplar asignado a una escuela no se mueve ni se da de baja', async () => {
+    const j = await juegoFresco();
+    // Escenario mínimo de suscripción para respetar ck_copy_location_subscription.
+    const u = (await ctx.pg.query<{ id: string }>(`SELECT id FROM users LIMIT 1`)).rows[0]!.id;
+    const inst = (
+      await ctx.pg.query<{ id: string }>(
+        `INSERT INTO institutions (legal_name, tax_id, email) VALUES ('Escuela Flota', $1, $2) RETURNING id`,
+        [String(Date.now()).slice(-11).padStart(11, '3'), `${randomUUID()}@escuela.edu.ar`],
+      )
+    ).rows[0]!.id;
+    const miembro = (
+      await ctx.pg.query<{ id: string }>(
+        `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at) VALUES ($1, $2, 'x@y.z', 'encargado', 'active', now()) RETURNING id`,
+        [inst, u],
+      )
+    ).rows[0]!.id;
+    const quote = (
+      await ctx.pg.query<{ id: string }>(
+        `INSERT INTO b2b_quotes (institution_id, requested_by_member_id, billing_cycle, status, custom_price, valid_until, pdf_url)
+         VALUES ($1, $2, 'monthly', 'approved', 1, current_date, 'a/b.pdf') RETURNING id`,
+        [inst, miembro],
+      )
+    ).rows[0]!.id;
+    const sub = (
+      await ctx.pg.query<{ id: string }>(
+        `INSERT INTO subscriptions (institution_id, quote_id, billing_cycle, agreed_price, status) VALUES ($1, $2, 'monthly', 1, 'active') RETURNING id`,
+        [inst, quote],
+      )
+    ).rows[0]!.id;
+    const enEscuela = (
+      await ctx.pg.query<{ id: string }>(
+        `INSERT INTO physical_copies (product_id, asset_code, location_status, current_subscription_id) VALUES ($1, $2, 'assigned_to_school', $3) RETURNING id`,
+        [j, `T-${randomUUID()}`, sub],
+      )
+    ).rows[0]!.id;
+    const msg = 'El ejemplar está asignado a una escuela: su ciclo se gestiona en Suscripciones.';
+    expect((await post(`flota/${enEscuela}/a-stock`, {})).body.detail).toBe(msg);
+    expect((await post(`flota/${enEscuela}/baja`, { motivo: 'x' })).body.detail).toBe(msg);
+    expect(await estadoCopia(enEscuela)).toEqual({ location_status: 'assigned_to_school', condition_status: 'intact' });
+  });
+
+  it('baja definitiva con motivo obligatorio, en depósito o mantenimiento; auditada', async () => {
+    const j = await juegoFresco();
+    const rota = await copia(j, { ubicacion: 'in_maintenance', condicion: 'damaged' });
+    expect((await post(`flota/${rota.id}/baja`, {})).status).toBe(422);
+    const res = await post(`flota/${rota.id}/baja`, { motivo: 'Tablero partido, irreparable' });
+    expect(res.status).toBe(200);
+    expect(await estadoCopia(rota.id)).toEqual({ location_status: 'in_maintenance', condition_status: 'retired' });
+    const audit = await ctx.pg.query<{ new_values: { motivo: string } }>(`SELECT new_values FROM audit_log WHERE action = 'physical_copy_retired' AND entity_id = $1`, [rota.id]);
+    expect(audit.rows[0]!.new_values.motivo).toBe('Tablero partido, irreparable');
+    expect((await post(`flota/${rota.id}/baja`, { motivo: 'otra vez' })).body.detail).toBe('El ejemplar ya está dado de baja.');
+    expect((await post(`flota/${randomUUID()}/baja`, { motivo: 'x' })).status).toBe(404);
+  });
+});
