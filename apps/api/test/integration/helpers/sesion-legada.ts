@@ -2,11 +2,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { CtxApp } from './app';
 
 /**
- * Transición CU-26 (decisión del usuario, 2026-12-04): la carga v1 (POST /docentes/me/sesiones-juego)
- * se retiró, pero el historial, los reportes y el dashboard v1 (CU-27/28/29, todavía sin reescribir)
- * siguen leyendo sus columnas. Este helper siembra por SQL una sesión con la forma de v2 (préstamo,
- * suscripción y plantilla obligatorios) más los datos de v1 que esos tests verifican.
- * Se elimina al reescribir CU-27/28/29.
+ * Siembra por SQL una sesión con la forma de v2 (préstamo, suscripción y plantilla) para el único
+ * test v1 que la necesita: el conteo de sesiones de "Juegos asignados" (modelo de licencias, que
+ * pasa a Fase 2). Los campos v1 del cuerpo (aprendizajes, dificultades, reutilizaría) ya no se
+ * guardan: 0042 eliminó esas columnas. Se borra junto con el retiro de Fase 2.
  */
 export async function sembrarSesionLegada(
   ctx: CtxApp,
@@ -65,9 +64,9 @@ export async function sembrarSesionLegada(
   const fecha = b.fecha_uso.length === 10 ? b.fecha_uso : new Date(b.fecha_uso).toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
   const [s] = await q<{ id: string }>(
     `INSERT INTO game_sessions (subscription_id, physical_loan_id, product_id, teacher_member_id, template_id, session_date, course_group,
-                                student_count, duration_minutes, general_satisfaction, key_learnings, difficulties, would_reuse)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
-    [sus!.id, prestamo!.id, b.producto_id, m.id, tpl!.id, fecha, b.grupo, b.cantidad_estudiantes, b.duracion_minutos, b.satisfaccion_docente, b.aprendizajes_clave, b.dificultades ?? null, b.reutilizaria],
+                                student_count, duration_minutes, general_satisfaction)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+    [sus!.id, prestamo!.id, b.producto_id, m.id, tpl!.id, fecha, b.grupo, b.cantidad_estudiantes, b.duracion_minutos, b.satisfaccion_docente],
   );
   return { status: 201, body: { sessionId: s!.id } };
 }

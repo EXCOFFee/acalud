@@ -90,6 +90,35 @@ export interface FilaSesionDashboard {
   satisfaccion: number;
 }
 
+/** CU-29: datos para la exportación (membrete, sesiones completas, respuestas y rotación por ejemplar). */
+export interface MembreteInstitucion {
+  nombre: string;
+  cuit: string;
+  gestion: 'estatal' | 'privada' | null;
+}
+
+export interface SesionExportable extends FilaSesionDashboard {
+  version: number;
+}
+
+export interface RespuestaExportable {
+  sesionId: string;
+  clave: string;
+  tipo: TipoCampoPi;
+  numero: number | null;
+  texto: string | null;
+  booleano: boolean | null;
+  lista: string[] | null;
+}
+
+export interface RotacionEjemplar {
+  codigo: string;
+  titulo: string;
+  prestamos: number;
+  condicion: string;
+  ubicacion: string;
+}
+
 export type OrdenTabla = 'fecha' | 'satisfaccion' | 'alumnos' | 'duracion';
 
 export interface DashboardPiRepository {
@@ -101,4 +130,12 @@ export interface DashboardPiRepository {
   /** Sección 4: campos de las versiones usadas en las sesiones filtradas y sus respuestas (se consolidan en el dominio). */
   respuestasPi(f: FiltroDashboard): Promise<{ campos: CampoDeVersion[]; respuestas: RespuestaDeSesion[] }>;
   sesiones(f: FiltroDashboard, orden: OrdenTabla, ascendente: boolean, pagina: number, limite: number): Promise<FilaSesionDashboard[]>;
+  /** CU-29 PDF: encabezado institucional. */
+  membrete(institucionId: string): Promise<MembreteInstitucion>;
+  /** CU-29 Excel hoja 2: todas las sesiones filtradas (sin paginar), las más recientes primero. */
+  sesionesCompletas(f: FiltroDashboard): Promise<SesionExportable[]>;
+  /** CU-29 Excel hoja 2 (RN-05): respuestas de las sesiones filtradas con su clave. */
+  respuestasPorSesion(f: FiltroDashboard): Promise<RespuestaExportable[]>;
+  /** CU-29 Excel hoja 4: préstamos del período y estado actual por ejemplar. */
+  rotacionPorEjemplar(f: FiltroDashboard): Promise<RotacionEjemplar[]>;
 }

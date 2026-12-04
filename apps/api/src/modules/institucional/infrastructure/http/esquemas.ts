@@ -89,48 +89,6 @@ export const docentesQuerySchema = z.object({
 });
 export type DocentesQuery = z.infer<typeof docentesQuerySchema>;
 
-/** CU-31: Query de GET /instituciones/:id/reportes/uso. Corte y filtros por fecha, juego o docente. */
-export const reporteQuerySchema = z.object({
-  corte: z.enum(['juego', 'docente']).default('juego'),
-  desde: z.coerce.date().optional(),
-  hasta: z.coerce.date().optional(),
-  producto_id: z.string().uuid().optional(),
-  docente_id: z.string().uuid().optional(),
-});
-export type ReporteQuery = z.infer<typeof reporteQuerySchema>;
 
-/**
- * CU-32: Query de GET /instituciones/:id/reportes/uso/exportar. Hereda los filtros de fecha/
- * juego/docente de CU-31 — `corte` no aplica: el export siempre incluye juegos y docentes.
- */
-export const exportarQuerySchema = z.object({
-  formato: z.enum(['excel', 'pdf']).default('excel'),
-  desde: z.coerce.date().optional(),
-  hasta: z.coerce.date().optional(),
-  producto_id: z.string().uuid().optional(),
-  docente_id: z.string().uuid().optional(),
-});
-export type ExportarQuery = z.infer<typeof exportarQuerySchema>;
 
-/**
- * CU-33: Query de GET /instituciones/:id/dashboard. Rango de fechas (default: últimos 30 días)
- * + filtro opcional de juego/docente (RN-004/A5) — nivel educativo queda afuera, no existe esa
- * columna en `game_sessions` (mismo gap que Bloque E del pendiente).
- */
-export const dashboardQuerySchema = z.object({
-  desde: z.coerce.date().optional(),
-  hasta: z.coerce.date().optional(),
-  producto_id: z.string().uuid().optional(),
-  docente_id: z.string().uuid().optional(),
-});
-export type DashboardQuery = z.infer<typeof dashboardQuerySchema>;
 
-/** CU-33 A9: Query de GET /instituciones/:id/dashboard/exportar. Mismos filtros + formato. */
-export const dashboardExportarQuerySchema = z.object({
-  formato: z.enum(['excel', 'pdf']).default('excel'),
-  desde: z.coerce.date().optional(),
-  hasta: z.coerce.date().optional(),
-  producto_id: z.string().uuid().optional(),
-  docente_id: z.string().uuid().optional(),
-});
-export type DashboardExportarQuery = z.infer<typeof dashboardExportarQuerySchema>;

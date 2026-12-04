@@ -223,34 +223,6 @@ export class CantidadRevocacionInvalida extends ErrorDeDominio {
 }
 
 
-/** CU-32 PI-04: el export supera las 5000 filas; hay que acotar los filtros. → 422. */
-export class ExportExcedeLimite extends ErrorDeDominio {
-  readonly clase = 'VALIDATION' as const;
-  constructor(filas: number) {
-    super(
-      `El reporte tiene ${filas} filas y supera el límite de 5000. Acotá los filtros para reducir los resultados`,
-    );
-  }
-}
-
-/** CU-32 RNF-002/A3: el archivo generado (PDF o Excel) supera los 10 MB. → 413. */
-export class ArchivoExcedeTamano extends ErrorDeDominio {
-  readonly clase = 'VALIDATION' as const;
-  constructor() {
-    super(
-      'El archivo generado es demasiado grande. Acotá el rango de fechas o seleccioná menos datos',
-    );
-  }
-}
-
-/** CU-32 A2: no hay sesiones que coincidan con los filtros aplicados. → 404. */
-export class SinDatosParaExportar extends ErrorDeDominio {
-  readonly clase = 'BUSINESS_RULE' as const;
-  constructor() {
-    super('No hay datos para exportar con los filtros seleccionados. Ajustá los filtros e intentá nuevamente');
-  }
-}
-
 /** CU-17 A1: solo el Encargado activo pide cotizaciones. → 403 (mensaje literal del CU). */
 export class SoloEncargadoCotiza extends ErrorDeDominio {
   readonly clase = 'BUSINESS_RULE' as const;
@@ -798,5 +770,41 @@ export class DashboardSoloEncargado extends ErrorDeDominio {
   readonly clase = 'BUSINESS_RULE' as const;
   constructor() {
     super('El Dashboard Institucional está reservado al Encargado de Ludoteca / Equipo Directivo. Podés consultar tu historial personal en Mis Sesiones.');
+  }
+}
+
+// ── CU-29 (v2) · Exportar Reporte del PI ──────────────────────────────────────────────────────
+
+/** CU-29 A1. */
+export class ExportarSoloEncargado extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('No tenés permisos para exportar reportes institucionales');
+  }
+}
+
+/** CU-29 A2. */
+export class ReportePiSinDatos extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('No hay datos para exportar con los filtros actuales. Ajustá el período o los criterios de búsqueda.');
+  }
+}
+
+/** CU-29 A3 (decisión del usuario, 2026-12-04: avisar y sugerir acotar). */
+export class VolumenExportacionExcedido extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly sesiones: number) {
+    super(
+      `El reporte tiene ${sesiones.toLocaleString('es-AR')} sesiones y supera el máximo de 5.000 para generarlo en el momento. Acotá el rango de fechas por ciclo lectivo o cuatrimestre y volvé a exportar.`,
+    );
+  }
+}
+
+/** CU-29 A5. */
+export class FalloGeneracionReporte extends ErrorDeDominio {
+  readonly clase = 'INVARIANT' as const;
+  constructor() {
+    super('No pudimos generar el archivo en este momento. Intentá nuevamente o probá con el otro formato.');
   }
 }

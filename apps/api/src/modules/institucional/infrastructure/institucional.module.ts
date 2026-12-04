@@ -2,16 +2,10 @@ import { Module } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { PG_POOL } from '../../../platform/db/pg.module';
 import { AsignarLicencias } from '../application/asignar-licencias';
-import { ExportarReporte } from '../application/exportar-reporte';
 import { RegistrarInstitucion } from '../application/registrar-institucion';
 import { RevocarLicencias } from '../application/revocar-licencias';
-import { VerDashboardPedagogico } from '../application/ver-dashboard-pedagogico';
-import { ExportarDashboard } from '../application/exportar-dashboard';
 import { VerDocentesAsignados } from '../application/ver-docentes-asignados';
 import { VerInventario } from '../application/ver-inventario';
-import { VerReporteInstitucional } from '../application/ver-reporte-institucional';
-import { VerDetalleReporteJuego } from '../application/ver-detalle-reporte-juego';
-import { VerDetalleReporteDocente } from '../application/ver-detalle-reporte-docente';
 import { VerMiInstitucion } from '../application/ver-mi-institucion';
 import {
   UOW_INSTITUCIONAL,
@@ -53,6 +47,7 @@ import { CuestionarioPiController } from './http/cuestionario-pi.controller';
 import { SesionesAulicasController } from './http/sesiones-aulicas.controller';
 import { DashboardPiController } from './http/dashboard-pi.controller';
 import { VerDashboardPi, VerSesionDashboard } from '../application/dashboard-pi';
+import { ExportarReportePi } from '../application/exportar-reporte-pi';
 import { RegistrarSesionAulica, VerDetalleMiSesion, VerFormularioSesion, VerMisSesiones } from '../application/sesiones-aulicas';
 import { PublicarVersionPi, VerCuestionarioPi, VerVersionPi } from '../application/cuestionario-pi';
 import { RegistrarDevolucion, RegistrarPrestamo, VerFormularioPrestamo, VerPrestamos } from '../application/prestamos';
@@ -332,6 +327,11 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       inject: [UOW_INSTITUCIONAL],
     },
     {
+      provide: ExportarReportePi,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): ExportarReportePi => new ExportarReportePi(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
       provide: VerSesionDashboard,
       useFactory: (uow: UnidadDeTrabajoInstitucional): VerSesionDashboard => new VerSesionDashboard(uow),
       inject: [UOW_INSTITUCIONAL],
@@ -502,41 +502,6 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       provide: VerDocentesAsignados,
       useFactory: (uow: UnidadDeTrabajoInstitucional): VerDocentesAsignados =>
         new VerDocentesAsignados(uow),
-      inject: [UOW_INSTITUCIONAL],
-    },
-    {
-      provide: VerReporteInstitucional,
-      useFactory: (uow: UnidadDeTrabajoInstitucional): VerReporteInstitucional =>
-        new VerReporteInstitucional(uow),
-      inject: [UOW_INSTITUCIONAL],
-    },
-    {
-      provide: VerDetalleReporteJuego,
-      useFactory: (uow: UnidadDeTrabajoInstitucional): VerDetalleReporteJuego =>
-        new VerDetalleReporteJuego(uow),
-      inject: [UOW_INSTITUCIONAL],
-    },
-    {
-      provide: VerDetalleReporteDocente,
-      useFactory: (uow: UnidadDeTrabajoInstitucional): VerDetalleReporteDocente =>
-        new VerDetalleReporteDocente(uow),
-      inject: [UOW_INSTITUCIONAL],
-    },
-    {
-      provide: ExportarReporte,
-      useFactory: (uow: UnidadDeTrabajoInstitucional): ExportarReporte =>
-        new ExportarReporte(uow),
-      inject: [UOW_INSTITUCIONAL],
-    },
-    {
-      provide: VerDashboardPedagogico,
-      useFactory: (uow: UnidadDeTrabajoInstitucional): VerDashboardPedagogico =>
-        new VerDashboardPedagogico(uow),
-      inject: [UOW_INSTITUCIONAL],
-    },
-    {
-      provide: ExportarDashboard,
-      useFactory: (uow: UnidadDeTrabajoInstitucional): ExportarDashboard => new ExportarDashboard(uow),
       inject: [UOW_INSTITUCIONAL],
     },
     {

@@ -1,13 +1,27 @@
-import { Controller, Get, HttpException, Param, Query, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { Controller, Get, HttpException, Param, Query, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
 import { z } from 'zod';
 import { AuthGuard } from '../../../../platform/auth/auth.guard';
 import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
 import { VerDashboardPi, VerSesionDashboard } from '../../application/dashboard-pi';
-import { DashboardSoloEncargado, PlantelNoVisible, RangoFechasInvertido, SesionInexistente, VersionPiNoEncontrada } from '../../domain/errores';
+import { ExportarReportePi } from '../../application/exportar-reporte-pi';
+import {
+  DashboardSoloEncargado,
+  ExportarSoloEncargado,
+  FalloGeneracionReporte,
+  PlantelNoVisible,
+  RangoFechasInvertido,
+  ReportePiSinDatos,
+  SesionInexistente,
+  VersionPiNoEncontrada,
+  VolumenExportacionExcedido,
+} from '../../domain/errores';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const PROBLEMA_DASHBOARD_SOLO_ENCARGADO = 'urn:acalud:problema:dashboard-solo-encargado';
+export const PROBLEMA_REPORTE_SIN_DATOS = 'urn:acalud:problema:reporte-sin-datos';
+export const PROBLEMA_REPORTE_DEMASIADO_GRANDE = 'urn:acalud:problema:reporte-demasiado-grande';
 
 const FECHA = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Usá fechas con el formato AAAA-MM-DD.');
 /** Sección 1 (paso 5): filtros combinados + orden y página de la tabla. */
@@ -25,7 +39,19 @@ export const dashboardSchema = z.object({
   limite: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+/** CU-29: mismos filtros que CU-28 (RN-28.2) + formato y anexo de observaciones (paso 2). */
+const exportarSchema = dashboardSchema.omit({ orden: true, dir: true, pagina: true, limite: true }).extend({
+  formato: z.enum(['pdf', 'xlsx'], { message: 'Elegí el formato: PDF o Excel.' }),
+  observaciones: z.enum(['true', 'false']).default('false'),
+});
+
 function mapearError(error: unknown): never {
+  if (error instanceof ExportarSoloEncargado) throw new HttpException({ title: 'Sin permiso', detail: error.message }, 403); // CU-29 A1
+  if (error instanceof ReportePiSinDatos) throw new HttpException({ type: PROBLEMA_REPORTE_SIN_DATOS, title: 'Sin datos', detail: error.message }, 409); // CU-29 A2
+  if (error instanceof VolumenExportacionExcedido) {
+    throw new HttpException({ type: PROBLEMA_REPORTE_DEMASIADO_GRANDE, title: 'Reporte demasiado grande', detail: error.message }, 422); // CU-29 A3
+  }
+  if (error instanceof FalloGeneracionReporte) throw new HttpException({ title: 'Error al generar', detail: error.message }, 500); // CU-29 A5
   if (error instanceof DashboardSoloEncargado) {
     throw new HttpException({ type: PROBLEMA_DASHBOARD_SOLO_ENCARGADO, title: 'Sin permiso', detail: error.message }, 403); // A1
   }
@@ -43,7 +69,42 @@ export class DashboardPiController {
   constructor(
     private readonly dashboard: VerDashboardPi,
     private readonly sesion: VerSesionDashboard,
+    private readonly exportar: ExportarReportePi,
   ) {}
+
+  /** CU-29 pasos 5–8: descarga directa (RNF-02: nada queda en una URL pública). */
+  @Get(':institucion_id/ludoteca/dashboard/exportar')
+  async exportarReporte(
+    @Req() req: RequestAutenticada,
+    @Res() res: Response,
+    @Param('institucion_id') institucionId: string,
+    @Query(new ZodValidationPipe(exportarSchema)) q: z.infer<typeof exportarSchema>,
+  ): Promise<void> {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    if (!UUID_RE.test(institucionId)) mapearError(new PlantelNoVisible());
+    try {
+      const r = await this.exportar.ejecutar({
+        institucionId,
+        usuarioId: req.autenticado.id,
+        suscripcionId: q.suscripcion_id ?? null,
+        desde: q.desde ?? null,
+        hasta: q.hasta ?? null,
+        nivelId: q.nivel_id ?? null,
+        productoId: q.producto_id ?? null,
+        docenteMiembroId: q.docente_miembro_id ?? null,
+        plantillaId: q.plantilla_id ?? null,
+        formato: q.formato,
+        incluirObservaciones: q.observaciones === 'true',
+      });
+      res
+        .set('Content-Type', r.contentType)
+        .set('Content-Disposition', `attachment; filename="${r.nombre}"`)
+        .set('Cache-Control', 'no-store')
+        .send(r.buffer);
+    } catch (e) {
+      mapearError(e);
+    }
+  }
 
   @Get(':institucion_id/ludoteca/dashboard')
   async ver(@Req() req: RequestAutenticada, @Param('institucion_id') institucionId: string, @Query(new ZodValidationPipe(dashboardSchema)) q: z.infer<typeof dashboardSchema>) {

@@ -87,7 +87,6 @@ export interface AuditoriaInstitucional {
   }): Promise<void>;
 }
 
-import type { SesionesRepository } from './sesiones.repository';
 import type { PlantelRepository } from './plantel.repository';
 import type { CotizacionesRepository } from './cotizaciones.repository';
 import type { PresupuestosRepository } from './presupuestos.repository';
@@ -110,7 +109,6 @@ export interface ReposInstitucional {
   notificaciones: NotificacionesInstitucional;
   outbox: OutboxInstitucional;
   auditoria: AuditoriaInstitucional;
-  sesiones: SesionesRepository;
   plantel: PlantelRepository;
   cotizaciones: CotizacionesRepository;
   presupuestos: PresupuestosRepository;

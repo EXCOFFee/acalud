@@ -8,16 +8,13 @@ import {
   Post,
   Query,
   Req,
-  Res,
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import type { Response } from 'express';
 import { AuthGuard } from '../../../../platform/auth/auth.guard';
 import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
 import { AsignarLicencias, type LicenciasAsignadas } from '../../application/asignar-licencias';
-import { ExportarReporte } from '../../application/exportar-reporte';
 import {
   type InstitucionRegistrada,
   RegistrarInstitucion,
@@ -28,51 +25,35 @@ import {
   type ListadoDocentesAsignados,
   VerDocentesAsignados,
 } from '../../application/ver-docentes-asignados';
-import { type DashboardPedagogico, VerDashboardPedagogico } from '../../application/ver-dashboard-pedagogico';
-import { ExportarDashboard } from '../../application/exportar-dashboard';
 import { type MiInstitucion, VerMiInstitucion } from '../../application/ver-mi-institucion';
 import {
   type DetalleProductoInventario,
   type InventarioInstitucional,
   VerInventario,
 } from '../../application/ver-inventario';
-import { type ReporteInstitucional, VerReporteInstitucional } from '../../application/ver-reporte-institucional';
-import { type DetalleReporteJuegoDTO, VerDetalleReporteJuego } from '../../application/ver-detalle-reporte-juego';
-import { type DetalleReporteDocenteDTO, VerDetalleReporteDocente } from '../../application/ver-detalle-reporte-docente';
 import {
-  ArchivoExcedeTamano,
   AsignacionNoEncontrada,
   CantidadRevocacionInvalida,
   CuitDuplicado,
   DocenteNoEncontrado,
   DocenteNoVinculado,
   EmailInstitucionalDuplicado,
-  ExportExcedeLimite,
   InventarioNoVisible,
   LicenciasInsuficientes,
   NivelNoHabilitadoB2B,
   CuentaSinVerificar,
   ProductoNoEnInventario,
-  SinDatosParaExportar,
   SinPermisosDeEncargado,
 } from '../../domain/errores';
 import {
   type AsignarLicenciasBody,
   asignarLicenciasSchema,
-  type DashboardExportarQuery,
-  dashboardExportarQuerySchema,
-  type DashboardQuery,
-  dashboardQuerySchema,
   type DocentesQuery,
   docentesQuerySchema,
-  type ExportarQuery,
-  exportarQuerySchema,
   type InventarioQuery,
   inventarioQuerySchema,
   type RegistrarInstitucionInput,
   registrarInstitucionSchema,
-  type ReporteQuery,
-  reporteQuerySchema,
   type RevocarLicenciasBody,
   revocarLicenciasSchema,
 } from './esquemas';
@@ -93,8 +74,7 @@ function mapearError(error: unknown): never {
   if (
     error instanceof NivelNoHabilitadoB2B ||
     error instanceof LicenciasInsuficientes ||
-    error instanceof CantidadRevocacionInvalida ||
-    error instanceof ExportExcedeLimite
+    error instanceof CantidadRevocacionInvalida
   ) {
     throw new HttpException({ title: 'Dato inválido', detail: error.message }, 422);
   }
@@ -108,14 +88,9 @@ function mapearError(error: unknown): never {
     error instanceof ProductoNoEnInventario ||
     error instanceof SinPermisosDeEncargado ||
     error instanceof AsignacionNoEncontrada ||
-    error instanceof DocenteNoEncontrado ||
-    error instanceof SinDatosParaExportar
+    error instanceof DocenteNoEncontrado
   ) {
     throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
-  }
-  // CU-32 RNF-002/A3: el archivo generado (PDF/Excel) supera el tamaño máximo permitido.
-  if (error instanceof ArchivoExcedeTamano) {
-    throw new HttpException({ title: 'Archivo demasiado grande', detail: error.message }, 413);
   }
   throw error;
 }
@@ -129,12 +104,6 @@ export class InstitucionesController {
     private readonly asignarLicencias: AsignarLicencias,
     private readonly revocarLicencias: RevocarLicencias,
     private readonly verDocentesAsignados: VerDocentesAsignados,
-    private readonly verReporte: VerReporteInstitucional,
-    private readonly verDetalleReporteJuego: VerDetalleReporteJuego,
-    private readonly verDetalleReporteDocente: VerDetalleReporteDocente,
-    private readonly exportarReporte: ExportarReporte,
-    private readonly verDashboard: VerDashboardPedagogico,
-    private readonly exportarDashboard: ExportarDashboard,
     private readonly verMiInstitucion: VerMiInstitucion,
   ) {}
 
@@ -325,178 +294,6 @@ export class InstitucionesController {
     }
   }
 
-  // ─── CU-31: Ver reporte de uso institucional ──────────────────────────────
-
-  @Get(':institucion_id/reportes/uso')
-  @UseGuards(AuthGuard)
-  async reporte(
-    @Req() req: RequestAutenticada,
-    @Param('institucion_id') institucionId: string,
-    @Query(new ZodValidationPipe(reporteQuerySchema)) query: ReporteQuery,
-  ): Promise<ReporteInstitucional> {
-    if (req.autenticado === undefined) throw new UnauthorizedException();
-    if (!UUID_RE.test(institucionId)) {
-      throw new HttpException({ title: 'No encontrado', detail: 'Recurso inexistente' }, 404);
-    }
-    try {
-      return await this.verReporte.ejecutar(institucionId, req.autenticado.id, query.corte, {
-        desde: query.desde,
-        hasta: query.hasta,
-        productoId: query.producto_id,
-        docenteId: query.docente_id,
-      });
-    } catch (error) {
-      mapearError(error);
-    }
-  }
-
-  // ─── CU-31 A8: Detalle de un juego dentro del reporte ─────────────────────
-
-  @Get(':institucion_id/reportes/uso/producto/:producto_id')
-  @UseGuards(AuthGuard)
-  async detalleReporteJuego(
-    @Req() req: RequestAutenticada,
-    @Param('institucion_id') institucionId: string,
-    @Param('producto_id') productoId: string,
-    @Query(new ZodValidationPipe(reporteQuerySchema)) query: ReporteQuery,
-  ): Promise<DetalleReporteJuegoDTO> {
-    if (req.autenticado === undefined) throw new UnauthorizedException();
-    if (!UUID_RE.test(institucionId) || !UUID_RE.test(productoId)) {
-      throw new HttpException({ title: 'No encontrado', detail: 'Recurso inexistente' }, 404);
-    }
-    try {
-      return await this.verDetalleReporteJuego.ejecutar(institucionId, req.autenticado.id, productoId, {
-        desde: query.desde,
-        hasta: query.hasta,
-        docenteId: query.docente_id,
-      });
-    } catch (error) {
-      mapearError(error);
-    }
-  }
-
-  // ─── CU-31 A9: Detalle de un docente dentro del reporte ───────────────────
-
-  @Get(':institucion_id/reportes/uso/docente/:docente_id')
-  @UseGuards(AuthGuard)
-  async detalleReporteDocente(
-    @Req() req: RequestAutenticada,
-    @Param('institucion_id') institucionId: string,
-    @Param('docente_id') docenteId: string,
-    @Query(new ZodValidationPipe(reporteQuerySchema)) query: ReporteQuery,
-  ): Promise<DetalleReporteDocenteDTO> {
-    if (req.autenticado === undefined) throw new UnauthorizedException();
-    if (!UUID_RE.test(institucionId) || !UUID_RE.test(docenteId)) {
-      throw new HttpException({ title: 'No encontrado', detail: 'Recurso inexistente' }, 404);
-    }
-    try {
-      return await this.verDetalleReporteDocente.ejecutar(institucionId, req.autenticado.id, docenteId, {
-        desde: query.desde,
-        hasta: query.hasta,
-        productoId: query.producto_id,
-      });
-    } catch (error) {
-      mapearError(error);
-    }
-  }
-
-  // ─── CU-32: Exportar reporte ──────────────────────────────────────────────
-
-  @Get(':institucion_id/reportes/uso/exportar')
-  @UseGuards(AuthGuard)
-  async exportar(
-    @Req() req: RequestAutenticada,
-    @Res() res: Response,
-    @Param('institucion_id') institucionId: string,
-    @Query(new ZodValidationPipe(exportarQuerySchema)) query: ExportarQuery,
-  ): Promise<void> {
-    if (req.autenticado === undefined) throw new UnauthorizedException();
-    if (!UUID_RE.test(institucionId)) {
-      throw new HttpException({ title: 'No encontrado', detail: 'Recurso inexistente' }, 404);
-    }
-    try {
-      const result = await this.exportarReporte.ejecutar(
-        institucionId,
-        req.autenticado.id,
-        {
-          desde: query.desde,
-          hasta: query.hasta,
-          productoId: query.producto_id,
-          docenteId: query.docente_id,
-        },
-        query.formato,
-      );
-
-      res
-        .set('Content-Type', result.contentType)
-        .set('Content-Disposition', `attachment; filename="${result.filename}"`)
-        .send(result.buffer);
-    } catch (error) {
-      mapearError(error);
-    }
-  }
-
-  // ─── CU-33: Dashboard pedagógico ─────────────────────────────────────────
-
-  @Get(':institucion_id/dashboard')
-  @UseGuards(AuthGuard)
-  async dashboard(
-    @Req() req: RequestAutenticada,
-    @Param('institucion_id') institucionId: string,
-    @Query(new ZodValidationPipe(dashboardQuerySchema)) query: DashboardQuery,
-  ): Promise<DashboardPedagogico> {
-    if (req.autenticado === undefined) throw new UnauthorizedException();
-    if (!UUID_RE.test(institucionId)) {
-      throw new HttpException({ title: 'No encontrado', detail: 'Recurso inexistente' }, 404);
-    }
-    try {
-      // Default: últimos 30 días
-      const hasta = query.hasta ?? new Date();
-      const desde = query.desde ?? new Date(hasta.getTime() - 30 * 24 * 60 * 60 * 1000);
-
-      return await this.verDashboard.ejecutar(institucionId, req.autenticado.id, desde, hasta, {
-        productoId: query.producto_id,
-        docenteId: query.docente_id,
-      });
-    } catch (error) {
-      mapearError(error);
-    }
-  }
-
-  // ─── CU-33 A9: Exportar el dashboard pedagógico ───────────────────────────
-
-  @Get(':institucion_id/dashboard/exportar')
-  @UseGuards(AuthGuard)
-  async exportarDashboardEndpoint(
-    @Req() req: RequestAutenticada,
-    @Res() res: Response,
-    @Param('institucion_id') institucionId: string,
-    @Query(new ZodValidationPipe(dashboardExportarQuerySchema)) query: DashboardExportarQuery,
-  ): Promise<void> {
-    if (req.autenticado === undefined) throw new UnauthorizedException();
-    if (!UUID_RE.test(institucionId)) {
-      throw new HttpException({ title: 'No encontrado', detail: 'Recurso inexistente' }, 404);
-    }
-    try {
-      const hasta = query.hasta ?? new Date();
-      const desde = query.desde ?? new Date(hasta.getTime() - 30 * 24 * 60 * 60 * 1000);
-
-      const result = await this.exportarDashboard.ejecutar(
-        institucionId,
-        req.autenticado.id,
-        desde,
-        hasta,
-        { productoId: query.producto_id, docenteId: query.docente_id },
-        query.formato,
-      );
-
-      res
-        .set('Content-Type', result.contentType)
-        .set('Content-Disposition', `attachment; filename="${result.filename}"`)
-        .send(result.buffer);
-    } catch (error) {
-      mapearError(error);
-    }
-  }
+  // Reportes y dashboard v1 (CU-31/32/33 v1) retirados: los reemplazan CU-28/29 v2 en
+  // /instituciones/{id}/ludoteca/dashboard[/exportar].
 }
-

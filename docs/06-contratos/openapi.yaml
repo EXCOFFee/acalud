@@ -2702,6 +2702,58 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /instituciones/{institucion_id}/ludoteca/dashboard/exportar:
+    get:
+      tags: [institucional]
+      summary: Exportar el Reporte del PI en PDF o Excel (CU-29 v2 pasos 5–8, A1, A2, A3, A5)
+      description: >
+        Reemplaza las exportaciones v1 de reportes y dashboard. Mismos filtros y mismo motor que
+        CU-28 (RN-28.2 / RN-29.1). PDF A4 con membrete, KPIs, juegos, habilidades, flota e
+        indicadores del PI (n y versiones), leyenda de anonimización y pie numerado; Excel con
+        Resumen_PI, Sesiones_Detalle (una columna por field_key, RN-05), Indicadores_PI,
+        Observaciones_PI (si se pide) y Rotacion_Ejemplares, con celdas neutralizadas (RN-29.2).
+        Audita pi_report_exported. Más de 5.000 sesiones → 422 (A3, decisión V21).
+      operationId: exportarReportePi
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - { name: formato, in: query, required: true, schema: { type: string, enum: [pdf, xlsx] } }
+        - { name: observaciones, in: query, required: false, schema: { type: string, enum: ['true', 'false'], default: 'false' }, description: 'Paso 2: anexo de textos libres' }
+        - { name: suscripcion_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: desde, in: query, required: false, schema: { type: string, format: date } }
+        - { name: hasta, in: query, required: false, schema: { type: string, format: date } }
+        - { name: nivel_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: producto_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: docente_miembro_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: plantilla_id, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Archivo (Content-Disposition attachment; Acalud_Reporte_PI_[Institución]_[AAAA-MM-DD].pdf|xlsx)
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: A2 sin datos (type urn:acalud:problema:reporte-sin-datos).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: A3 más de 5.000 sesiones (type urn:acalud:problema:reporte-demasiado-grande) o filtros inválidos.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '500':
+          description: A5 falla al generar el archivo.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /instituciones/{institucion_id}/ludoteca/dashboard/sesiones/{sesion_id}:
     get:
       tags: [institucional]
@@ -2920,151 +2972,6 @@ paths:
               schema: { $ref: '#/components/schemas/DetalleDocenteAsignaciones' }
         '401': { $ref: '#/components/responses/Problem401' }
         '404': { $ref: '#/components/responses/Problem404' }
-
-  /instituciones/{institucion_id}/reportes/uso:
-    get:
-      tags: [institucional]
-      summary: Reporte de uso institucional (CU-31)
-      description: >
-        Agregado por juego o por docente, con KPIs, serie temporal y nube de palabras de los
-        aprendizajes clave (hasta 30 palabras).
-      operationId: verReporteUso
-      parameters:
-        - { $ref: '#/components/parameters/institucion_id' }
-        - name: corte
-          in: query
-          schema: { type: string, enum: [juego, docente], default: juego }
-        - { $ref: '#/components/parameters/desde' }
-        - { $ref: '#/components/parameters/hasta' }
-        - { $ref: '#/components/parameters/filtro_producto_id' }
-        - { $ref: '#/components/parameters/filtro_docente_id' }
-      responses:
-        '200':
-          description: Reporte
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ReporteInstitucional' }
-        '401': { $ref: '#/components/responses/Problem401' }
-        '404': { $ref: '#/components/responses/Problem404' }
-        '422': { $ref: '#/components/responses/Problem422' }
-
-  /instituciones/{institucion_id}/reportes/uso/producto/{producto_id}:
-    get:
-      tags: [institucional]
-      summary: Detalle del reporte para un juego (CU-31 A8)
-      operationId: verDetalleReporteJuego
-      parameters:
-        - { $ref: '#/components/parameters/institucion_id' }
-        - { $ref: '#/components/parameters/producto_id' }
-        - { $ref: '#/components/parameters/desde' }
-        - { $ref: '#/components/parameters/hasta' }
-        - { $ref: '#/components/parameters/filtro_docente_id' }
-      responses:
-        '200':
-          description: Detalle del juego
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/DetalleReporteJuego' }
-        '401': { $ref: '#/components/responses/Problem401' }
-        '404': { $ref: '#/components/responses/Problem404' }
-        '422': { $ref: '#/components/responses/Problem422' }
-
-  /instituciones/{institucion_id}/reportes/uso/docente/{docente_id}:
-    get:
-      tags: [institucional]
-      summary: Detalle del reporte para un docente (CU-31 A9)
-      operationId: verDetalleReporteDocente
-      parameters:
-        - { $ref: '#/components/parameters/institucion_id' }
-        - { $ref: '#/components/parameters/docente_id' }
-        - { $ref: '#/components/parameters/desde' }
-        - { $ref: '#/components/parameters/hasta' }
-        - { $ref: '#/components/parameters/filtro_producto_id' }
-      responses:
-        '200':
-          description: Detalle del docente
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/DetalleReporteDocente' }
-        '401': { $ref: '#/components/responses/Problem401' }
-        '404': { $ref: '#/components/responses/Problem404' }
-        '422': { $ref: '#/components/responses/Problem422' }
-
-  /instituciones/{institucion_id}/reportes/uso/exportar:
-    get:
-      tags: [institucional]
-      summary: Exportar el reporte de uso a Excel o PDF (CU-32)
-      description: Siempre incluye juegos y docentes (no usa `corte`). Descarga como adjunto.
-      operationId: exportarReporteUso
-      parameters:
-        - { $ref: '#/components/parameters/institucion_id' }
-        - { $ref: '#/components/parameters/formato_export' }
-        - { $ref: '#/components/parameters/desde' }
-        - { $ref: '#/components/parameters/hasta' }
-        - { $ref: '#/components/parameters/filtro_producto_id' }
-        - { $ref: '#/components/parameters/filtro_docente_id' }
-      responses:
-        '200': { $ref: '#/components/responses/ArchivoExportado' }
-        '401': { $ref: '#/components/responses/Problem401' }
-        '404':
-          description: No sos encargado, o no hay sesiones con esos filtros (A2)
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
-        '413':
-          description: El archivo generado supera 10 MB (RNF-002/A3)
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
-        '422':
-          description: Más de 5000 filas (PI-04) o entrada inválida
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
-
-  /instituciones/{institucion_id}/dashboard:
-    get:
-      tags: [institucional]
-      summary: Dashboard pedagógico (CU-33)
-      description: >
-        Sin fechas: últimos 30 días hasta ahora. Cada KPI trae su variación porcentual
-        (redondeada) contra el período anterior de igual duración. Si el anterior fue 0: 100
-        cuando el actual es mayor a 0, null cuando ambos son 0.
-      operationId: verDashboard
-      parameters:
-        - { $ref: '#/components/parameters/institucion_id' }
-        - { $ref: '#/components/parameters/desde' }
-        - { $ref: '#/components/parameters/hasta' }
-        - { $ref: '#/components/parameters/filtro_producto_id' }
-        - { $ref: '#/components/parameters/filtro_docente_id' }
-      responses:
-        '200':
-          description: Dashboard
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/DashboardPedagogico' }
-        '401': { $ref: '#/components/responses/Problem401' }
-        '404': { $ref: '#/components/responses/Problem404' }
-        '422': { $ref: '#/components/responses/Problem422' }
-
-  /instituciones/{institucion_id}/dashboard/exportar:
-    get:
-      tags: [institucional]
-      summary: Exportar el dashboard a Excel o PDF (CU-33 A9)
-      operationId: exportarDashboard
-      parameters:
-        - { $ref: '#/components/parameters/institucion_id' }
-        - { $ref: '#/components/parameters/formato_export' }
-        - { $ref: '#/components/parameters/desde' }
-        - { $ref: '#/components/parameters/hasta' }
-        - { $ref: '#/components/parameters/filtro_producto_id' }
-        - { $ref: '#/components/parameters/filtro_docente_id' }
-      responses:
-        '200': { $ref: '#/components/responses/ArchivoExportado' }
-        '401': { $ref: '#/components/responses/Problem401' }
-        '404': { $ref: '#/components/responses/Problem404' }
-        '413': { $ref: '#/components/responses/Problem413' }
-        '422': { $ref: '#/components/responses/Problem422' }
 
   /docentes/me/asignaciones:
     get:
@@ -5605,16 +5512,15 @@ paths:
 
 components:
   securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: El mismo token opaco, enviado por la APK (Capacitor).
     cookieAuth:
       type: apiKey
       in: cookie
       name: acalud_sesion
       description: Token opaco de sesión (web). httpOnly, Secure, SameSite=Lax.
-    bearerAuth:
-      type: http
-      scheme: bearer
-      description: El mismo token opaco, enviado por la APK (Capacitor).
-
   parameters:
     pagina:
       name: pagina
@@ -5681,27 +5587,6 @@ components:
       name: direccion
       in: query
       schema: { type: string, enum: [asc, desc] }
-    desde:
-      name: desde
-      in: query
-      description: Fecha (ISO 8601), inclusive
-      schema: { type: string, format: date }
-    hasta:
-      name: hasta
-      in: query
-      schema: { type: string, format: date }
-    filtro_producto_id:
-      name: producto_id
-      in: query
-      schema: { type: string, format: uuid }
-    filtro_docente_id:
-      name: docente_id
-      in: query
-      schema: { type: string, format: uuid }
-    formato_export:
-      name: formato
-      in: query
-      schema: { type: string, enum: [excel, pdf], default: excel }
     product_id:
       name: product_id
       in: path
@@ -5725,18 +5610,7 @@ components:
         `acalud_sesion=<token>; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800`
         (+ `Secure` en producción).
       schema: { type: string }
-
   responses:
-    ArchivoExportado:
-      description: Archivo para descargar (`Content-Disposition` attachment con nombre fechado)
-      headers:
-        Content-Disposition:
-          schema: { type: string, examples: ['attachment; filename="Reporte_Institucional_X_2026-11-16.xlsx"'] }
-      content:
-        application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
-          schema: { type: string, format: binary }
-        application/pdf:
-          schema: { type: string, format: binary }
     Problem400:
       description: Falta un dato estructural (ej. el archivo en una subida multipart)
       content:
@@ -6836,220 +6710,6 @@ components:
                   revocada_en: { type: [string, 'null'], format: date-time }
                   revocada_por: { type: [string, 'null'] }
                   razon_revocacion: { type: [string, 'null'] }
-
-    FilaReporteJuego:
-      type: object
-      required: [producto_id, nombre_producto, total_sesiones, docentes_distintos, alumnos_alcanzados, minutos_totales, ultima_sesion, satisfaccion_promedio, tasa_reutilizacion]
-      properties:
-        producto_id: { type: string, format: uuid }
-        nombre_producto: { type: string }
-        total_sesiones: { type: integer }
-        docentes_distintos: { type: integer }
-        alumnos_alcanzados: { type: integer }
-        minutos_totales: { type: integer }
-        ultima_sesion: { type: [string, 'null'] }
-        satisfaccion_promedio: { type: number }
-        tasa_reutilizacion: { type: number, description: '% de sesiones con "lo volvería a usar" (0-100)' }
-
-    FilaReporteDocente:
-      type: object
-      required: [docente_id, nombre_docente, total_sesiones, juegos_distintos, alumnos_alcanzados, minutos_totales, satisfaccion_promedio, tasa_reutilizacion]
-      properties:
-        docente_id: { type: string, format: uuid }
-        nombre_docente: { type: string }
-        total_sesiones: { type: integer }
-        juegos_distintos: { type: integer }
-        alumnos_alcanzados: { type: integer }
-        minutos_totales: { type: integer }
-        satisfaccion_promedio: { type: number }
-        tasa_reutilizacion: { type: number }
-
-    PalabraFrecuente:
-      type: object
-      required: [palabra, frecuencia]
-      properties:
-        palabra: { type: string }
-        frecuencia: { type: integer }
-
-    DistribucionSatisfaccion:
-      type: array
-      items:
-        type: object
-        required: [estrellas, cantidad]
-        properties:
-          estrellas: { type: integer, minimum: 1, maximum: 5 }
-          cantidad: { type: integer }
-
-    ReporteInstitucional:
-      type: object
-      required: [institucion_id, corte, filtros, datos, kpis, serie_temporal, nube_palabras]
-      properties:
-        institucion_id: { type: string, format: uuid }
-        corte: { type: string, enum: [juego, docente] }
-        filtros:
-          type: object
-          properties:
-            desde: { type: string }
-            hasta: { type: string }
-            producto_id: { type: string, format: uuid }
-            docente_id: { type: string, format: uuid }
-        datos:
-          description: Filas por juego o por docente según `corte`
-          oneOf:
-            - type: array
-              items: { $ref: '#/components/schemas/FilaReporteJuego' }
-            - type: array
-              items: { $ref: '#/components/schemas/FilaReporteDocente' }
-        kpis:
-          type: object
-          required: [total_sesiones, alumnos_alcanzados, satisfaccion_promedio, juegos_en_uso]
-          properties:
-            total_sesiones: { type: integer }
-            alumnos_alcanzados: { type: integer }
-            satisfaccion_promedio: { type: number }
-            juegos_en_uso: { type: integer }
-        serie_temporal:
-          type: array
-          items:
-            type: object
-            required: [periodo, sesiones]
-            properties:
-              periodo: { type: string }
-              sesiones: { type: integer }
-        nube_palabras:
-          type: array
-          items: { $ref: '#/components/schemas/PalabraFrecuente' }
-
-    DetalleReporteJuego:
-      type: object
-      required: [producto_id, nombre_producto, total_sesiones, alumnos_alcanzados, satisfaccion_promedio, distribucion_satisfaccion, sesiones, nube_palabras]
-      properties:
-        producto_id: { type: string, format: uuid }
-        nombre_producto: { type: string }
-        total_sesiones: { type: integer }
-        alumnos_alcanzados: { type: integer }
-        satisfaccion_promedio: { type: number }
-        distribucion_satisfaccion: { $ref: '#/components/schemas/DistribucionSatisfaccion' }
-        sesiones:
-          type: array
-          items:
-            type: object
-            required: [fecha, docente_id, nombre_docente, grupo, estudiantes, duracion_minutos, satisfaccion]
-            properties:
-              fecha: { type: string }
-              docente_id: { type: string, format: uuid }
-              nombre_docente: { type: string }
-              grupo: { type: string }
-              estudiantes: { type: integer }
-              duracion_minutos: { type: integer }
-              satisfaccion: { type: integer }
-        nube_palabras:
-          type: array
-          items: { $ref: '#/components/schemas/PalabraFrecuente' }
-
-    DetalleReporteDocente:
-      type: object
-      required: [docente_id, nombre_docente, email, total_sesiones, alumnos_alcanzados, distribucion_juegos, sesiones]
-      properties:
-        docente_id: { type: string, format: uuid }
-        nombre_docente: { type: string }
-        email: { type: string, format: email }
-        total_sesiones: { type: integer }
-        alumnos_alcanzados: { type: integer }
-        distribucion_juegos:
-          type: array
-          items:
-            type: object
-            required: [producto_id, nombre_producto, sesiones]
-            properties:
-              producto_id: { type: string, format: uuid }
-              nombre_producto: { type: string }
-              sesiones: { type: integer }
-        sesiones:
-          type: array
-          items:
-            type: object
-            required: [fecha, producto_id, nombre_producto, grupo, estudiantes, duracion_minutos, satisfaccion]
-            properties:
-              fecha: { type: string }
-              producto_id: { type: string, format: uuid }
-              nombre_producto: { type: string }
-              grupo: { type: string }
-              estudiantes: { type: integer }
-              duracion_minutos: { type: integer }
-              satisfaccion: { type: integer }
-
-    KPI:
-      type: object
-      required: [valor, variacion_porcentual]
-      properties:
-        valor: { type: number }
-        variacion_porcentual: { type: [number, 'null'], description: 'vs período anterior; null solo si ambos períodos valen 0' }
-
-    DashboardPedagogico:
-      type: object
-      required: [institucion_id, rango, filtros, kpis, serie_semanal, serie_mensual, distribucion_satisfaccion, distribucion_dia_semana, top_juegos, top_docentes, nube_palabras, dificultades_frecuentes]
-      properties:
-        institucion_id: { type: string, format: uuid }
-        rango:
-          type: object
-          required: [desde, hasta]
-          properties:
-            desde: { type: string }
-            hasta: { type: string }
-        filtros:
-          type: object
-          properties:
-            producto_id: { type: string, format: uuid }
-            docente_id: { type: string, format: uuid }
-        kpis:
-          type: object
-          required: [sesiones, docentes_activos, alumnos_alcanzados, minutos_de_juego, satisfaccion_promedio, tasa_reutilizacion]
-          properties:
-            sesiones: { $ref: '#/components/schemas/KPI' }
-            docentes_activos: { $ref: '#/components/schemas/KPI' }
-            alumnos_alcanzados: { $ref: '#/components/schemas/KPI' }
-            minutos_de_juego: { $ref: '#/components/schemas/KPI' }
-            satisfaccion_promedio: { $ref: '#/components/schemas/KPI' }
-            tasa_reutilizacion: { $ref: '#/components/schemas/KPI' }
-        serie_semanal:
-          type: array
-          items:
-            type: object
-            required: [semana, sesiones]
-            properties:
-              semana: { type: string }
-              sesiones: { type: integer }
-        serie_mensual:
-          type: array
-          items:
-            type: object
-            required: [periodo, sesiones, satisfaccion_promedio]
-            properties:
-              periodo: { type: string }
-              sesiones: { type: integer }
-              satisfaccion_promedio: { type: number }
-        distribucion_satisfaccion: { $ref: '#/components/schemas/DistribucionSatisfaccion' }
-        distribucion_dia_semana:
-          type: array
-          items:
-            type: object
-            required: [dia_semana, sesiones]
-            properties:
-              dia_semana: { type: integer, minimum: 1, maximum: 7, description: ISO (1 = lunes) }
-              sesiones: { type: integer }
-        top_juegos:
-          type: array
-          items: { $ref: '#/components/schemas/FilaReporteJuego' }
-        top_docentes:
-          type: array
-          items: { $ref: '#/components/schemas/FilaReporteDocente' }
-        nube_palabras:
-          type: array
-          items: { $ref: '#/components/schemas/PalabraFrecuente' }
-        dificultades_frecuentes:
-          type: array
-          items: { $ref: '#/components/schemas/PalabraFrecuente' }
 
     ProductoAdminInput:
       type: object

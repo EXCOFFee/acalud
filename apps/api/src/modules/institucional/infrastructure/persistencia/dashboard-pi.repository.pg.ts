@@ -6,6 +6,10 @@ import type {
   FiltroDashboard,
   GraficosDashboard,
   KpisDashboard,
+  MembreteInstitucion,
+  RespuestaExportable,
+  RotacionEjemplar,
+  SesionExportable,
   OpcionesDashboard,
   OrdenTabla,
   RespuestaDeSesion,
@@ -241,5 +245,93 @@ export class DashboardPiRepositoryPg implements DashboardPiRepository {
       duracion: x.duration_minutes,
       satisfaccion: x.general_satisfaction,
     }));
+  }
+
+  async membrete(institucionId: string): Promise<MembreteInstitucion> {
+    const r = await this.client.query<{ legal_name: string; tax_id: string; management_type: 'estatal' | 'privada' | null }>(
+      `SELECT legal_name, tax_id, management_type FROM institutions WHERE id = $1`,
+      [institucionId],
+    );
+    const f = r.rows[0]!;
+    return { nombre: f.legal_name, cuit: f.tax_id, gestion: f.management_type };
+  }
+
+  async sesionesCompletas(f: FiltroDashboard): Promise<SesionExportable[]> {
+    const r = await this.client.query<{
+      id: string;
+      fecha: string;
+      docente: string | null;
+      name: string;
+      course_group: string;
+      student_count: number;
+      duration_minutes: number;
+      general_satisfaction: number;
+      version_number: number;
+    }>(
+      `SELECT gs.id, to_char(gs.session_date, 'YYYY-MM-DD') AS fecha, COALESCE(u.full_name, m.invited_email) AS docente, p.name,
+              gs.course_group, gs.student_count, gs.duration_minutes, gs.general_satisfaction, t.version_number
+         FROM game_sessions gs
+         JOIN products p ON p.id = gs.product_id
+         JOIN pi_form_templates t ON t.id = gs.template_id
+         JOIN institution_members m ON m.id = gs.teacher_member_id
+         LEFT JOIN users u ON u.id = m.user_id
+        WHERE ${SESIONES}
+        ORDER BY gs.session_date DESC, gs.created_at DESC`,
+      ps(f),
+    );
+    return r.rows.map((x) => ({
+      id: x.id,
+      fecha: x.fecha,
+      docente: x.docente,
+      titulo: x.name,
+      curso: x.course_group,
+      alumnos: x.student_count,
+      duracion: x.duration_minutes,
+      satisfaccion: x.general_satisfaction,
+      version: x.version_number,
+    }));
+  }
+
+  async respuestasPorSesion(f: FiltroDashboard): Promise<RespuestaExportable[]> {
+    const r = await this.client.query<{
+      session_id: string;
+      field_key: string;
+      field_type: TipoCampoPi;
+      value_number: string | null;
+      value_text: string | null;
+      value_boolean: boolean | null;
+      value_json: string[] | null;
+    }>(
+      `SELECT a.session_id, ff.field_key, ff.field_type, a.value_number, a.value_text, a.value_boolean, a.value_json
+         FROM session_field_answers a
+         JOIN pi_form_fields ff ON ff.id = a.field_id
+         JOIN game_sessions gs ON gs.id = a.session_id
+        WHERE ${SESIONES}`,
+      ps(f),
+    );
+    return r.rows.map((x) => ({
+      sesionId: x.session_id,
+      clave: x.field_key,
+      tipo: x.field_type,
+      numero: num(x.value_number),
+      texto: x.value_text,
+      booleano: x.value_boolean,
+      lista: x.value_json,
+    }));
+  }
+
+  async rotacionPorEjemplar(f: FiltroDashboard): Promise<RotacionEjemplar[]> {
+    // Ejemplares de la suscripción (filtrados por nivel y juego) con sus préstamos del período.
+    const r = await this.client.query<{ asset_code: string; name: string; prestamos: number; condition_status: string; location_status: string }>(
+      `SELECT pc.asset_code, p.name, pc.condition_status, pc.location_status,
+              (SELECT count(*)::int FROM physical_loans l WHERE l.physical_copy_id = pc.id AND ${PRESTAMOS}) AS prestamos
+         FROM physical_copies pc JOIN products p ON p.id = pc.product_id
+        WHERE (pc.current_subscription_id = $1 OR EXISTS (SELECT 1 FROM physical_loans l2 WHERE l2.physical_copy_id = pc.id AND l2.subscription_id = $1))
+          AND ($4::uuid IS NULL OR EXISTS (SELECT 1 FROM product_levels pl WHERE pl.product_id = pc.product_id AND pl.level_id = $4))
+          AND ($5::uuid IS NULL OR pc.product_id = $5)
+        ORDER BY lower(p.name), pc.asset_code`,
+      pp(f),
+    );
+    return r.rows.map((x) => ({ codigo: x.asset_code, titulo: x.name, prestamos: x.prestamos, condicion: x.condition_status, ubicacion: x.location_status }));
   }
 }
