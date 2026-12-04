@@ -6,6 +6,8 @@ import { AuthGuard } from '../../../../platform/auth/auth.guard';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
 import {
   ActivarSuscripcion,
+  AprobarPagoRenovacion,
+  PasarSuscripcionAMora,
   RechazarPagoSuscripcion,
   VerComprobanteAdmin,
   VerFichaSuscripcion,
@@ -14,12 +16,14 @@ import {
 import {
   EjemplaresNoDisponibles,
   FlotaInsuficienteParaActivar,
+  PagoInicialSeApruebaAlActivar,
   PagoNoRevisable,
   PagoSinComprobante,
   SeleccionNoCoincide,
   SinPagoInicialVigente,
   SuscripcionNoActivable,
   SuscripcionNoEncontrada,
+  SuscripcionNoPasaAMora,
 } from '../../domain/errores';
 
 export const PROBLEMA_EJEMPLARES_NO_DISPONIBLES = 'urn:acalud:problema:ejemplares-no-disponibles';
@@ -56,7 +60,13 @@ export function mapearErrorSuscripciones(error: unknown): never {
   if (error instanceof FlotaInsuficienteParaActivar) {
     throw new HttpException({ type: PROBLEMA_FLOTA_INSUFICIENTE_ACTIVACION, title: 'Flota insuficiente', detail: error.message }, 409); // A2
   }
-  if (error instanceof SuscripcionNoActivable || error instanceof SinPagoInicialVigente || error instanceof PagoNoRevisable) {
+  if (
+    error instanceof SuscripcionNoActivable ||
+    error instanceof SinPagoInicialVigente ||
+    error instanceof PagoNoRevisable ||
+    error instanceof PagoInicialSeApruebaAlActivar ||
+    error instanceof SuscripcionNoPasaAMora
+  ) {
     throw new HttpException({ title: 'Conflicto', detail: error.message }, 409);
   }
   if (error instanceof SeleccionNoCoincide) throw new HttpException({ title: 'Dato inválido', detail: error.message }, 422); // RN-34.2
@@ -76,6 +86,8 @@ export class AdminSuscripcionesController {
     private readonly comprobante: VerComprobanteAdmin,
     private readonly activar: ActivarSuscripcion,
     private readonly rechazarPago: RechazarPagoSuscripcion,
+    private readonly aprobarRenovacion: AprobarPagoRenovacion,
+    private readonly mora: PasarSuscripcionAMora,
   ) {}
 
   @Get()
@@ -195,6 +207,35 @@ export class AdminSuscripcionesController {
     if (req.autenticado === undefined) throw new UnauthorizedException();
     try {
       await this.rechazarPago.ejecutar({ suscripcionId: id, pagoId, adminId: req.autenticado.id, motivo: b.motivo });
+    } catch (e) {
+      mapearErrorSuscripciones(e);
+    }
+  }
+
+  /** A6: validar el comprobante de una renovación (extiende el vencimiento; sale de mora). */
+  @Post(':id/pagos/:pago_id/aprobacion')
+  @HttpCode(200)
+  async aprobarPagoRenovacion(
+    @Req() req: RequestAutenticada,
+    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string,
+    @Param('pago_id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) pagoId: string,
+  ) {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    try {
+      const r = await this.aprobarRenovacion.ejecutar({ suscripcionId: id, pagoId, adminId: req.autenticado.id });
+      return { proximo_vencimiento: r.proximoVencimiento, reactivada: r.reactivada };
+    } catch (e) {
+      mapearErrorSuscripciones(e);
+    }
+  }
+
+  /** A6: pasar a mora (past_due) vencido el período de gracia. */
+  @Post(':id/mora')
+  @HttpCode(204)
+  async pasarAMora(@Req() req: RequestAutenticada, @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 404 })) id: string): Promise<void> {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    try {
+      await this.mora.ejecutar({ suscripcionId: id, adminId: req.autenticado.id });
     } catch (e) {
       mapearErrorSuscripciones(e);
     }

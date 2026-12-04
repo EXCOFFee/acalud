@@ -4081,6 +4081,63 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '422': { $ref: '#/components/responses/Problem422' }
+  /admin/suscripciones/{suscripcion_id}/pagos/{pago_id}/aprobacion:
+    post:
+      tags: [admin-suscripciones]
+      summary: Validar el pago de una renovación (CU-34 v2, A6)
+      description: >
+        pending_review → approved; next_billing_date pasa al fin del período pagado y, si estaba en
+        past_due, la suscripción vuelve a active. El pago inicial se aprueba al activar (409).
+      operationId: aprobarPagoRenovacion
+      parameters:
+        - name: suscripcion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: pago_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Renovación acreditada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [proximo_vencimiento, reactivada]
+                properties:
+                  proximo_vencimiento: { type: string, format: date }
+                  reactivada: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Estado que no admite la operación
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /admin/suscripciones/{suscripcion_id}/mora:
+    post:
+      tags: [admin-suscripciones]
+      summary: Pasar la suscripción a mora (CU-34 v2, A6)
+      description: active → past_due (manual, decisión V1). Suspende préstamos nuevos (CU-23); las devoluciones siguen.
+      operationId: pasarSuscripcionAMora
+      parameters:
+        - name: suscripcion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Suscripción en mora }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Estado que no admite la operación
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /admin/categories:
     get:
       tags: [admin-catalogo]

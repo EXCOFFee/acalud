@@ -113,6 +113,12 @@ export interface AdminSuscripcionesRepository {
   activar(suscripcionId: string, inicio: string): Promise<string>;
   /** A2 / A6: comprobante rechazado con motivo (ck_payment_rejection_reason). */
   rechazarPago(pagoId: string, motivo: string): Promise<void>;
+  /** A6: comprobante de renovación aprobado (paid_at = ahora). */
+  aprobarPago(pagoId: string): Promise<void>;
+  /** A6: next_billing_date pasa al fin del período pagado (si es posterior) y el estado queda active. */
+  renovar(suscripcionId: string, hasta: string): Promise<string>;
+  /** A6: active → past_due. */
+  pasarAMora(suscripcionId: string): Promise<void>;
   /** A la persona que pidió la cotización: usuario (alerta) y correo. */
   contactoEncargado(suscripcionId: string): Promise<{ usuarioId: string | null; email: string | null }>;
 }

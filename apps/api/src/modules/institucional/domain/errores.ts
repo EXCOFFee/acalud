@@ -560,3 +560,19 @@ export class PagoNoRevisable extends ErrorDeDominio {
     super('Este pago ya fue revisado.');
   }
 }
+
+/** CU-34 A6: el pago inicial se aprueba al activar la suscripción (pasos 6–11), no como renovación. → 409. */
+export class PagoInicialSeApruebaAlActivar extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('El pago inicial se aprueba al activar la suscripción, asignando los ejemplares.');
+  }
+}
+
+/** CU-34 A6: solo una suscripción activa pasa a mora. → 409. */
+export class SuscripcionNoPasaAMora extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Solo una suscripción activa puede pasar a mora.');
+  }
+}

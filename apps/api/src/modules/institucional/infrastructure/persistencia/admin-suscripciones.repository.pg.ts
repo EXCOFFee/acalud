@@ -315,6 +315,23 @@ export class AdminSuscripcionesRepositoryPg implements AdminSuscripcionesReposit
     await this.client.query(`UPDATE subscription_payments SET status = 'rejected', rejection_reason = $2 WHERE id = $1`, [pagoId, motivo]);
   }
 
+  async aprobarPago(pagoId: string): Promise<void> {
+    await this.client.query(`UPDATE subscription_payments SET status = 'approved', paid_at = now() WHERE id = $1`, [pagoId]);
+  }
+
+  async renovar(suscripcionId: string, hasta: string): Promise<string> {
+    const r = await this.client.query<{ next_billing_date: string }>(
+      `UPDATE subscriptions SET status = 'active', next_billing_date = GREATEST(next_billing_date, $2::date)
+        WHERE id = $1 RETURNING ${FECHA('next_billing_date')} AS next_billing_date`,
+      [suscripcionId, hasta],
+    );
+    return r.rows[0]!.next_billing_date;
+  }
+
+  async pasarAMora(suscripcionId: string): Promise<void> {
+    await this.client.query(`UPDATE subscriptions SET status = 'past_due' WHERE id = $1`, [suscripcionId]);
+  }
+
   async contactoEncargado(suscripcionId: string): Promise<{ usuarioId: string | null; email: string | null }> {
     const r = await this.client.query<{ user_id: string | null; email: string | null }>(
       `SELECT m.user_id, COALESCE(u.email, m.invited_email) AS email

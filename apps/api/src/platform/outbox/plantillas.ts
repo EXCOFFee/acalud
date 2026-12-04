@@ -354,6 +354,33 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         ),
       };
     }
+    // CU-34 A6: renovación acreditada.
+    case 'pago_b2b_aprobado': {
+      const escuela = escaparHtml(String(payload['institucion'] ?? ''));
+      const proximo = escaparHtml(String(payload['proximo'] ?? ''));
+      return {
+        asunto: 'Pago de la suscripción acreditado',
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">Pago acreditado</h1>
+           <p style="margin:0 0 12px;">Validamos el pago de la ludoteca de <strong>${escuela}</strong>.${payload['reactivada'] === true ? ' La suscripción vuelve a estar al día.' : ''}</p>
+           <p style="margin:0 0 20px;">Próximo vencimiento: <strong>${proximo}</strong>.</p>
+           <p style="margin:0;">${boton(`${WEB}/institucion/suscripcion`, 'Ver mi suscripción')}</p>`,
+        ),
+      };
+    }
+    // CU-34 A6: paso a mora.
+    case 'suscripcion_en_mora': {
+      const escuela = escaparHtml(String(payload['institucion'] ?? ''));
+      return {
+        asunto: 'Tu suscripción tiene un pago pendiente',
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">Suscripción con pago pendiente</h1>
+           <p style="margin:0 0 12px;">No registramos el pago del último período de la ludoteca de <strong>${escuela}</strong>.</p>
+           <p style="margin:0 0 20px;">Los préstamos quedan suspendidos hasta regularizar el pago; las devoluciones siguen habilitadas.</p>
+           <p style="margin:0;">${boton(`${WEB}/institucion/suscripcion`, 'Informar el pago')}</p>`,
+        ),
+      };
+    }
     default:
       return null;
   }

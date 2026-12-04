@@ -50,6 +50,8 @@ import { SuscripcionController } from './http/suscripcion.controller';
 import { AdminSuscripcionesController } from './http/admin-suscripciones.controller';
 import {
   ActivarSuscripcion,
+  AprobarPagoRenovacion,
+  PasarSuscripcionAMora,
   RechazarPagoSuscripcion,
   VerComprobanteAdmin,
   VerFichaSuscripcion,
@@ -157,6 +159,16 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): InformarPagoSuscripcion =>
         new InformarPagoSuscripcion(uow, storage),
       inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
+    },
+    {
+      provide: AprobarPagoRenovacion,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): AprobarPagoRenovacion => new AprobarPagoRenovacion(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: PasarSuscripcionAMora,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): PasarSuscripcionAMora => new PasarSuscripcionAMora(uow),
+      inject: [UOW_INSTITUCIONAL],
     },
     {
       provide: ActivarSuscripcion,

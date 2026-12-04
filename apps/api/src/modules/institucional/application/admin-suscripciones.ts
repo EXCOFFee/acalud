@@ -2,12 +2,14 @@ import type { StorageProvider } from '../../../platform/storage/storage-provider
 import {
   EjemplaresNoDisponibles,
   FlotaInsuficienteParaActivar,
+  PagoInicialSeApruebaAlActivar,
   PagoNoRevisable,
   PagoSinComprobante,
   SeleccionNoCoincide,
   SinPagoInicialVigente,
   SuscripcionNoActivable,
   SuscripcionNoEncontrada,
+  SuscripcionNoPasaAMora,
 } from '../domain/errores';
 import type { FichaSuscripcion, FiltroSuscripciones, FilaSuscripcion } from '../domain/ports/admin-suscripciones.repository';
 import type { ReposInstitucional, UnidadDeTrabajoInstitucional } from '../domain/ports/institucion.repository';
@@ -176,6 +178,78 @@ export class RechazarPagoSuscripcion {
         titulo: 'Revisá tu comprobante de pago',
         mensaje: `Acalud no pudo validar el comprobante. Motivo: ${input.motivo}. Podés subir uno nuevo desde Suscripción y cotizaciones.`,
         payload: { institucion: s.institucion, motivo: input.motivo },
+      });
+    });
+  }
+}
+
+/**
+ * CU-34 A6 · Pago de renovación validado: el comprobante pasa a approved, next_billing_date se
+ * extiende hasta el fin del período pagado y, si estaba en past_due, la suscripción vuelve a
+ * active (se rehabilitan los préstamos, CU-23). Audita y avisa a la escuela.
+ */
+export class AprobarPagoRenovacion {
+  constructor(private readonly uow: UnidadDeTrabajoInstitucional) {}
+
+  async ejecutar(input: { suscripcionId: string; pagoId: string; adminId: string }): Promise<{ proximoVencimiento: string; reactivada: boolean }> {
+    return this.uow.transaccion(async (repos) => {
+      const s = await repos.adminSuscripciones.bloquear(input.suscripcionId);
+      if (s === null) throw new SuscripcionNoEncontrada();
+      const p = await repos.adminSuscripciones.bloquearPago(s.id, input.pagoId);
+      if (p === null) throw new SuscripcionNoEncontrada();
+      if (p.estado !== 'pending_review') throw new PagoNoRevisable();
+      if (s.estado === 'pending_payment') throw new PagoInicialSeApruebaAlActivar();
+      if (s.estado !== 'active' && s.estado !== 'past_due') throw new SuscripcionNoActivable();
+
+      await repos.adminSuscripciones.aprobarPago(p.id);
+      const proximo = await repos.adminSuscripciones.renovar(s.id, p.periodoFin);
+      const reactivada = s.estado === 'past_due';
+      await repos.auditoria.registrar({
+        tipo: 'subscription_renewal_approved',
+        modulo: 'backoffice',
+        sujetoTipo: 'subscriptions',
+        sujetoId: s.id,
+        actorId: input.adminId,
+        datos: { pago: p.id, proximo_vencimiento: proximo, sale_de_mora: reactivada },
+      });
+      await avisarEncargado(repos, s.id, {
+        tipo: 'pago_b2b_aprobado',
+        titulo: 'Pago de la suscripción acreditado',
+        mensaje: `Acalud validó el pago. Próximo vencimiento: ${fechaAr(proximo)}.${reactivada ? ' La suscripción vuelve a estar al día.' : ''}`,
+        payload: { institucion: s.institucion, proximo: fechaAr(proximo), reactivada },
+      });
+      return { proximoVencimiento: proximo, reactivada };
+    });
+  }
+}
+
+/**
+ * CU-34 A6 · Vencido el período de gracia sin pago, el Administrador pasa la suscripción a
+ * past_due (manual, decisión V1): se suspenden los préstamos nuevos (CU-23) y las devoluciones
+ * siguen habilitadas (CU-24). Audita y avisa a la escuela.
+ */
+export class PasarSuscripcionAMora {
+  constructor(private readonly uow: UnidadDeTrabajoInstitucional) {}
+
+  async ejecutar(input: { suscripcionId: string; adminId: string }): Promise<void> {
+    await this.uow.transaccion(async (repos) => {
+      const s = await repos.adminSuscripciones.bloquear(input.suscripcionId);
+      if (s === null) throw new SuscripcionNoEncontrada();
+      if (s.estado !== 'active') throw new SuscripcionNoPasaAMora();
+      await repos.adminSuscripciones.pasarAMora(s.id);
+      await repos.auditoria.registrar({
+        tipo: 'subscription_marked_past_due',
+        modulo: 'backoffice',
+        sujetoTipo: 'subscriptions',
+        sujetoId: s.id,
+        actorId: input.adminId,
+        datos: { vencimiento: s.proximoVencimiento },
+      });
+      await avisarEncargado(repos, s.id, {
+        tipo: 'suscripcion_en_mora',
+        titulo: 'Suscripción con pago pendiente',
+        mensaje: 'Los préstamos quedan suspendidos hasta regularizar el pago; las devoluciones siguen habilitadas.',
+        payload: { institucion: s.institucion, vencimiento: s.proximoVencimiento ? fechaAr(s.proximoVencimiento) : null },
       });
     });
   }

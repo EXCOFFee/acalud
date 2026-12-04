@@ -196,3 +196,60 @@ describe('CU-34 · activar la suscripción (pasos 6–11)', () => {
     expect(sinPago.body.detail).toBe('El pago inicial está rechazado: hay que esperar el nuevo comprobante de la escuela para activar la suscripción.');
   });
 });
+
+describe('CU-34 · A6 renovaciones y mora', () => {
+  const PDF = Buffer.from('%PDF-1.4\n% renovacion\n%%EOF\n');
+
+  /** Suscripción activa (pasos 6–11) con el comprobante de renovación ya informado por la escuela (CU-37). */
+  async function activaConRenovacion() {
+    const j = await b2b.juego('Renovable', 1);
+    const s = await b2b.suscripcion(admin, [{ juego: j, cantidad: 1 }]);
+    expect((await post(`/${s.suscripcionId}/activacion`, { ejemplares: await fifo(s.suscripcionId) })).status).toBe(200);
+    const inf = await ctx.request
+      .post(`/api/v1/instituciones/${s.institucionId}/suscripcion/pagos`)
+      .set(bearer(s.encargado.token))
+      .field('metodo', 'transfer')
+      .attach('comprobante', PDF, 'r.pdf');
+    expect(inf.status).toBe(201);
+    return { ...s, pagoRenovacion: inf.body.pago_id as string, finPeriodo: inf.body.periodo_fin as string };
+  }
+
+  const estadoSub = async (id: string) =>
+    (
+      await ctx.pg.query<{ status: string; next_billing_date: string }>(
+        `SELECT status, to_char(next_billing_date, 'YYYY-MM-DD') AS next_billing_date FROM subscriptions WHERE id = $1`,
+        [id],
+      )
+    ).rows[0]!;
+
+  it('aprobar la renovación extiende el vencimiento hasta el fin del período pagado', async () => {
+    const s = await activaConRenovacion();
+    const res = await post(`/${s.suscripcionId}/pagos/${s.pagoRenovacion}/aprobacion`, {});
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ proximo_vencimiento: s.finPeriodo, reactivada: false });
+    expect(await estadoSub(s.suscripcionId)).toEqual({ status: 'active', next_billing_date: s.finPeriodo });
+    expect((await ctx.pg.query(`SELECT 1 FROM audit_log WHERE action = 'subscription_renewal_approved' AND entity_id = $1`, [s.suscripcionId])).rows).toHaveLength(1);
+    expect((await post(`/${s.suscripcionId}/pagos/${s.pagoRenovacion}/aprobacion`, {})).status).toBe(409); // ya revisado
+  });
+
+  it('mora: active → past_due; al aprobar el pago vuelve a active', async () => {
+    const s = await activaConRenovacion();
+    expect((await post(`/${s.suscripcionId}/mora`, {})).status).toBe(204);
+    expect((await estadoSub(s.suscripcionId)).status).toBe('past_due');
+    expect((await ctx.pg.query(`SELECT 1 FROM outbox_emails WHERE template = 'suscripcion_en_mora' AND recipient = $1`, [s.encargado.email])).rows).toHaveLength(1);
+    expect((await post(`/${s.suscripcionId}/mora`, {})).body.detail).toBe('Solo una suscripción activa puede pasar a mora.');
+
+    const res = await post(`/${s.suscripcionId}/pagos/${s.pagoRenovacion}/aprobacion`, {});
+    expect(res.body.reactivada).toBe(true);
+    expect((await estadoSub(s.suscripcionId)).status).toBe('active');
+  });
+
+  it('el pago inicial no se aprueba como renovación: se aprueba al activar', async () => {
+    const j = await b2b.juego('Inicial', 1);
+    const s = await b2b.suscripcion(admin, [{ juego: j, cantidad: 1 }]);
+    const pago = (await get(`/${s.suscripcionId}`)).body.pagos[0] as { id: string };
+    const res = await post(`/${s.suscripcionId}/pagos/${pago.id}/aprobacion`, {});
+    expect(res.status).toBe(409);
+    expect(res.body.detail).toBe('El pago inicial se aprueba al activar la suscripción, asignando los ejemplares.');
+  });
+});
