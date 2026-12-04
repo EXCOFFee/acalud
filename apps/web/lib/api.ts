@@ -519,6 +519,72 @@ export interface LudotecaInstitucional {
 
 export const PROBLEMA_COMPROBANTE_YA_INFORMADO = 'urn:acalud:problema:comprobante-ya-informado';
 
+/** CU-31 (v2) · Compras mayoristas e inventario segregado (Backoffice). */
+export type EstadoCompra = 'ordered' | 'received' | 'cancelled';
+export type CondicionCopia = 'intact' | 'incomplete' | 'damaged' | 'retired';
+export type UbicacionCopia = 'warehouse' | 'assigned_to_school' | 'on_loan' | 'in_maintenance' | 'pending_retrieval' | 'lost' | 'transferred_to_retail';
+
+export interface CompraAdminFila {
+  id: string;
+  numero: number;
+  editorial: string;
+  /** AAAA-MM-DD. */
+  fecha: string;
+  factura: string | null;
+  estado: EstadoCompra;
+  total: number;
+  unidades: number;
+}
+
+export interface CompraAdminDetalle extends CompraAdminFila {
+  editorial_id: string;
+  marca_propia: boolean;
+  notas: string | null;
+  registrada_por: string | null;
+  items: { producto_id: string; titulo: string; sku: string | null; cantidad: number; retail: number; comodato: number; costo_unitario: number; subtotal: number }[];
+  codigos: { producto_id: string; codigo: string }[];
+}
+
+export interface RecepcionLote {
+  numero: number;
+  unidades_b2c: number;
+  ejemplares: number;
+  codigos: string[];
+}
+
+export interface CompraInput {
+  editorial_id: string;
+  factura: string | null;
+  fecha: string | null;
+  notas: string | null;
+  items: { producto_id: string; cantidad: number; retail: number; comodato: number; costo_unitario: number }[];
+  recibir_ahora: boolean;
+}
+
+export interface StockSegregado {
+  producto_id: string;
+  titulo: string;
+  sku: string | null;
+  editorial: string | null;
+  stock_b2c: number;
+  en_deposito: number;
+  en_escuelas: number;
+  en_mantenimiento: number;
+  retiro_pendiente: number;
+}
+
+export interface CopiaFlota {
+  id: string;
+  codigo: string;
+  producto_id: string;
+  titulo: string;
+  condicion: CondicionCopia;
+  ubicacion: UbicacionCopia;
+  adquirida_en: string;
+  escuela: string | null;
+  sin_prestamos: boolean;
+}
+
 /** POST /instituciones (CU-16 v2). */
 export interface RegistrarInstitucionInput {
   nombre_legal: string;
@@ -1563,6 +1629,32 @@ export const api = {
   listarPaquetesAdmin: () => pedir<{ paquetes: PaqueteBase[] }>('GET', '/admin/paquetes'),
   crearPaqueteAdmin: (d: PaqueteBaseInput) => pedir<{ paquete: PaqueteBase }>('POST', '/admin/paquetes', d),
   actualizarPaqueteAdmin: (id: string, d: PaqueteBaseInput) => pedir<{ paquete: PaqueteBase }>('PUT', `/admin/paquetes/${id}`, d),
+  // CU-31 (v2) · inventario y compras a editoriales.
+  listarComprasAdmin: (f: { editorial_id?: string | undefined; estado?: EstadoCompra | undefined; desde?: string | undefined; hasta?: string | undefined; pagina?: number; tamanio?: number } = {}) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') qs.set(k, String(v));
+    return pedir<{ datos: CompraAdminFila[]; paginacion: { pagina: number; tamanio: number; total: number } }>('GET', `/admin/inventario/compras?${qs.toString()}`);
+  },
+  verCompraAdmin: (id: string) => pedir<CompraAdminDetalle>('GET', `/admin/inventario/compras/${id}`),
+  registrarCompraAdmin: (d: CompraInput) =>
+    pedir<{ compra_id: string; numero: number; recepcion: RecepcionLote | null }>('POST', '/admin/inventario/compras', d),
+  recibirCompraAdmin: (id: string, distribucion?: { producto_id: string; retail: number; comodato: number }[]) =>
+    pedir<RecepcionLote>('POST', `/admin/inventario/compras/${id}/recepcion`, distribucion ? { distribucion } : {}),
+  cancelarCompraAdmin: (id: string, motivo: string) => pedir<{ numero: number }>('POST', `/admin/inventario/compras/${id}/cancelacion`, { motivo }),
+  stockSegregado: (f: { q?: string | undefined; editorial_id?: string | undefined } = {}) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(f)) if (v) qs.set(k, v);
+    return pedir<{ productos: StockSegregado[] }>('GET', `/admin/inventario/stock?${qs.toString()}`);
+  },
+  flotaAdmin: (f: { q?: string | undefined; condicion?: CondicionCopia | undefined; ubicacion?: UbicacionCopia | undefined; pagina?: number; tamanio?: number } = {}) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') qs.set(k, String(v));
+    return pedir<{ datos: CopiaFlota[]; paginacion: { pagina: number; tamanio: number; total: number } }>('GET', `/admin/inventario/flota?${qs.toString()}`);
+  },
+  reasignarAComodato: (producto_id: string, cantidad: number) =>
+    pedir<{ codigos: string[] }>('POST', '/admin/inventario/reasignaciones/a-comodato', { producto_id, cantidad }),
+  reasignarARetail: (copiaId: string) => pedir<{ codigo: string }>('POST', `/admin/inventario/flota/${copiaId}/a-stock`, {}),
+  darDeBajaEjemplar: (copiaId: string, motivo: string) => pedir<{ codigo: string }>('POST', `/admin/inventario/flota/${copiaId}/baja`, { motivo }),
   // CU-37 (v2) · suscripción, cotizaciones y pagos.
   misEscuelasEncargadas: () => pedir<{ escuelas: { id: string; nombre: string }[] }>('GET', '/instituciones/mine/encargado'),
   verLudoteca: (institucionId: string) => pedir<LudotecaInstitucional>('GET', `/instituciones/${institucionId}/ludoteca`),

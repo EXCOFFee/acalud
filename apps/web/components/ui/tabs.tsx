@@ -11,10 +11,12 @@ export interface DefPestana {
 interface TabsProps {
   pestanas: DefPestana[];
   inicial?: string;
+  /** Nombre accesible de la lista de solapas (Modern Web Guidance: tabs). */
+  etiqueta: string;
 }
 
 /** Tablist ARIA con navegación por flechas (roving tabindex), sin librerías externas. */
-export function Tabs({ pestanas, inicial }: TabsProps) {
+export function Tabs({ pestanas, inicial, etiqueta }: TabsProps) {
   const [activa, setActiva] = useState(inicial ?? pestanas[0]?.id ?? '');
   const base = useId();
   const refsBotones = useRef<Array<HTMLButtonElement | null>>([]);
@@ -32,7 +34,7 @@ export function Tabs({ pestanas, inicial }: TabsProps) {
 
   return (
     <div>
-      <div className="tabs__lista" role="tablist">
+      <div className="tabs__lista" role="tablist" aria-label={etiqueta}>
         {pestanas.map((p, i) => (
           <button
             key={p.id}
@@ -43,7 +45,6 @@ export function Tabs({ pestanas, inicial }: TabsProps) {
             role="tab"
             id={`${base}-tab-${p.id}`}
             aria-selected={activa === p.id}
-            aria-controls={`${base}-panel-${p.id}`}
             className="tabs__boton"
             tabIndex={activa === p.id ? 0 : -1}
             onClick={() => setActiva(p.id)}

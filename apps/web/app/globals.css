@@ -1255,6 +1255,7 @@ a {
   overflow-x: auto;
 }
 .tabs__boton {
+  flex: none; /* nunca se encogen: si no entran, la lista se desplaza (MWG: tabs) */
   font: inherit;
   font-weight: 600;
   font-size: 0.92rem;
@@ -1399,5 +1400,58 @@ a {
   .linea-presupuesto {
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
+  }
+}
+
+/* CU-31 · línea del formulario de lote: juego | total | B2C | comodato | costo | resumen; apilada en celular. */
+.linea-lote {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) repeat(4, minmax(5.5rem, 1fr));
+  gap: 0 0.6rem;
+  align-items: end;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--borde);
+}
+.linea-lote__resumen {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 48rem) {
+  .linea-lote {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .linea-lote > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* CU-31 · listado de etiquetas (asset_code). */
+.etiquetas__lista {
+  columns: 3 12rem;
+  margin: 0;
+  padding-left: 1.4rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+/* Al imprimir, solo el listado de etiquetas (paso 10, RNF-01). */
+@media print {
+  body:has(.etiquetas) * {
+    visibility: hidden;
+  }
+  .etiquetas,
+  .etiquetas * {
+    visibility: visible;
+  }
+  .etiquetas {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+  }
+  .etiquetas__acciones {
+    display: none !important;
   }
 }

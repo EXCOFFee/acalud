@@ -64,6 +64,10 @@ export default function AdminPage() {
             <Link className="boton boton--fantasma" href="/admin/cotizaciones">
               <IconoDocumento size={18} /> Cotizaciones y Presupuestos B2B
             </Link>
+            {/* CU-31 (v2) · Abastecimiento. */}
+            <Link className="boton boton--fantasma" href="/admin/inventario">
+              <IconoPaquete size={18} /> Inventario y Compras a Editoriales
+            </Link>
           </div>
         ) : null}
       </main>
