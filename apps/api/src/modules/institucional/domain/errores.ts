@@ -223,22 +223,6 @@ export class CantidadRevocacionInvalida extends ErrorDeDominio {
 }
 
 
-/** CU-29 A7: el docente no tiene asignado el producto (o cantidad > 0). → 403 / 404 (tratado como recurso inexistente/ajeno). */
-export class JuegoNoAsignado extends ErrorDeDominio {
-  readonly clase = 'BUSINESS_RULE' as const;
-  constructor() {
-    super('No tenés permisos para registrar sesiones de este juego. Contactá a tu encargado institucional');
-  }
-}
-
-/** CU-30 A9: la sesión pedida no existe o no pertenece al docente autenticado. → 404. */
-export class SesionNoEncontrada extends ErrorDeDominio {
-  readonly clase = 'BUSINESS_RULE' as const;
-  constructor() {
-    super('La sesión solicitada no existe o no te pertenece');
-  }
-}
-
 /** CU-32 PI-04: el export supera las 5000 filas; hay que acotar los filtros. → 422. */
 export class ExportExcedeLimite extends ErrorDeDominio {
   readonly clase = 'VALIDATION' as const;
@@ -778,5 +762,31 @@ export class CuestionarioSesionInvalido extends ErrorDeDominio {
   readonly clase = 'VALIDATION' as const;
   constructor() {
     super('El cuestionario de la sesión no corresponde a tu escuela. Refrescá el formulario.');
+  }
+}
+
+// ── CU-27 (v2) · Ver Mis Sesiones ─────────────────────────────────────────────────────────────
+
+/** CU-27 A1 / RN-27.1: la sesión es de otro docente o de otra escuela. */
+export class SesionDeOtroDocente extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('No tenés permisos para visualizar esta sesión.');
+  }
+}
+
+/** CU-27 A3. */
+export class RangoFechasInvertido extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor() {
+    super('La fecha inicial no puede ser posterior a la fecha final');
+  }
+}
+
+/** CU-27 paso 6: id de sesión inexistente. */
+export class SesionInexistente extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('No encontramos esa sesión.');
   }
 }

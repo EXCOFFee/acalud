@@ -1,6 +1,14 @@
 import type { PoolClient } from 'pg';
 import type { CampoSesion } from '../../domain/sesion-aulica';
-import type { PlantillaSesion, PrestamoDelDocente, PrestamoParaSesion, SesionesAulicasRepository } from '../../domain/ports/sesiones-aulicas.repository';
+import type {
+  DetalleMiSesion,
+  FiltroMisSesiones,
+  HistorialMisSesiones,
+  PlantillaSesion,
+  PrestamoDelDocente,
+  PrestamoParaSesion,
+  SesionesAulicasRepository,
+} from '../../domain/ports/sesiones-aulicas.repository';
 import type { EstadoSuscripcion } from '../../domain/ports/suscripcion.repository';
 import type { TipoCampoPi } from '../../domain/ports/cuestionario-pi.repository';
 
@@ -8,6 +16,135 @@ const FECHA_AR = (col: string) => `to_char((${col} AT TIME ZONE 'America/Argenti
 
 export class SesionesAulicasRepositoryPg implements SesionesAulicasRepository {
   constructor(private readonly client: PoolClient) {}
+
+  async historial(miembroId: string, f: FiltroMisSesiones): Promise<HistorialMisSesiones> {
+    // Mismo WHERE para el resumen y la página (paso 4: las tarjetas se recalculan con los filtros).
+    const where = `gs.teacher_member_id = $1
+         AND ($2::date IS NULL OR gs.session_date >= $2)
+         AND ($3::date IS NULL OR gs.session_date <= $3)
+         AND ($4::uuid IS NULL OR gs.product_id = $4)
+         AND ($5::text IS NULL OR gs.course_group ILIKE '%' || $5 || '%')`;
+    const params = [miembroId, f.desde, f.hasta, f.productoId, f.curso];
+    const res = await this.client.query<{ total: number; juegos: number; promedio: string | null }>(
+      `SELECT count(*)::int AS total, count(DISTINCT gs.product_id)::int AS juegos, round(avg(gs.general_satisfaction), 2) AS promedio
+         FROM game_sessions gs WHERE ${where}`,
+      params,
+    );
+    const filas = await this.client.query<{
+      id: string;
+      fecha: string;
+      product_id: string;
+      name: string;
+      course_group: string;
+      student_count: number;
+      duration_minutes: number;
+      general_satisfaction: number;
+      version_number: number;
+    }>(
+      `SELECT gs.id, to_char(gs.session_date, 'YYYY-MM-DD') AS fecha, gs.product_id, p.name, gs.course_group, gs.student_count,
+              gs.duration_minutes, gs.general_satisfaction, t.version_number
+         FROM game_sessions gs
+         JOIN products p ON p.id = gs.product_id
+         JOIN pi_form_templates t ON t.id = gs.template_id
+        WHERE ${where}
+        ORDER BY gs.session_date DESC, gs.created_at DESC
+        LIMIT $6 OFFSET $7`,
+      [...params, f.limite, (f.pagina - 1) * f.limite],
+    );
+    const r = res.rows[0]!;
+    return {
+      resumen: { total: r.total, juegos: r.juegos, satisfaccionPromedio: r.promedio === null ? null : Number(r.promedio) },
+      items: filas.rows.map((x) => ({
+        id: x.id,
+        fecha: x.fecha,
+        productoId: x.product_id,
+        titulo: x.name,
+        curso: x.course_group,
+        alumnos: x.student_count,
+        duracion: x.duration_minutes,
+        satisfaccion: x.general_satisfaction,
+        version: x.version_number,
+      })),
+    };
+  }
+
+  async juegosDeMisSesiones(miembroId: string): Promise<{ id: string; titulo: string }[]> {
+    const r = await this.client.query<{ id: string; name: string }>(
+      `SELECT DISTINCT p.id, p.name FROM game_sessions gs JOIN products p ON p.id = gs.product_id WHERE gs.teacher_member_id = $1 ORDER BY p.name`,
+      [miembroId],
+    );
+    return r.rows.map((x) => ({ id: x.id, titulo: x.name }));
+  }
+
+  async detalle(sesionId: string): Promise<DetalleMiSesion | null> {
+    const r = await this.client.query<{
+      id: string;
+      institution_id: string;
+      teacher_member_id: string;
+      fecha: string;
+      name: string;
+      course_group: string;
+      student_count: number;
+      duration_minutes: number;
+      general_satisfaction: number;
+      asset_code: string;
+      loaned_at: Date;
+      returned_at: Date | null;
+      return_condition: 'intact' | 'incomplete' | 'damaged' | null;
+      template_id: string;
+      title: string;
+      version_number: number;
+    }>(
+      `SELECT gs.id, t.institution_id, gs.teacher_member_id, to_char(gs.session_date, 'YYYY-MM-DD') AS fecha, p.name, gs.course_group,
+              gs.student_count, gs.duration_minutes, gs.general_satisfaction, pc.asset_code, l.loaned_at, l.returned_at, l.return_condition,
+              gs.template_id, t.title, t.version_number
+         FROM game_sessions gs
+         JOIN products p ON p.id = gs.product_id
+         JOIN physical_loans l ON l.id = gs.physical_loan_id
+         JOIN physical_copies pc ON pc.id = l.physical_copy_id
+         JOIN pi_form_templates t ON t.id = gs.template_id
+        WHERE gs.id = $1`,
+      [sesionId],
+    );
+    const s = r.rows[0];
+    if (s === undefined) return null;
+    // RN-05: los campos de la versión con la que se cargó, con su respuesta (o null si quedó sin responder).
+    const resp = await this.client.query<{
+      label: string;
+      field_type: TipoCampoPi;
+      options_json: string[] | null;
+      value_text: string | null;
+      value_number: string | null;
+      value_boolean: boolean | null;
+      value_json: string[] | null;
+    }>(
+      `SELECT f.label, f.field_type, f.options_json, a.value_text, a.value_number, a.value_boolean, a.value_json
+         FROM pi_form_fields f
+         LEFT JOIN session_field_answers a ON a.field_id = f.id AND a.session_id = $1
+        WHERE f.template_id = $2
+        ORDER BY f.display_order, f.field_key`,
+      [sesionId, s.template_id],
+    );
+    return {
+      id: s.id,
+      institucionId: s.institution_id,
+      docenteMiembroId: s.teacher_member_id,
+      fecha: s.fecha,
+      titulo: s.name,
+      curso: s.course_group,
+      alumnos: s.student_count,
+      duracion: s.duration_minutes,
+      satisfaccion: s.general_satisfaction,
+      prestamo: { codigo: s.asset_code, desde: s.loaned_at, devueltoEn: s.returned_at, condicionDevolucion: s.return_condition },
+      plantilla: { titulo: s.title, version: s.version_number },
+      respuestas: resp.rows.map((a) => ({
+        etiqueta: a.label,
+        tipo: a.field_type,
+        opciones: a.options_json,
+        valor: a.value_number !== null ? Number(a.value_number) : a.value_boolean !== null ? a.value_boolean : a.value_json !== null ? a.value_json : a.value_text,
+      })),
+    };
+  }
 
   async prestamosDelDocente(miembroId: string): Promise<PrestamoDelDocente[]> {
     const r = await this.client.query<{

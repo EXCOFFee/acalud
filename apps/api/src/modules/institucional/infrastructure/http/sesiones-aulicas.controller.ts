@@ -1,15 +1,18 @@
-import { Body, Controller, Get, Headers, HttpCode, HttpException, Param, Post, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, HttpException, Param, Post, Query, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
 import { AuthGuard } from '../../../../platform/auth/auth.guard';
 import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
-import { RegistrarSesionAulica, VerFormularioSesion } from '../../application/sesiones-aulicas';
+import { RegistrarSesionAulica, VerDetalleMiSesion, VerFormularioSesion, VerMisSesiones } from '../../application/sesiones-aulicas';
 import {
   CargaSesionesCerrada,
   CuestionarioSesionInvalido,
   MembresiaNoActiva,
   PlantelNoVisible,
   PrestamoNoPropio,
+  RangoFechasInvertido,
+  SesionDeOtroDocente,
+  SesionInexistente,
   SesionInvalida,
   SinPrestamosParaSesion,
 } from '../../domain/errores';
@@ -34,7 +37,21 @@ const sesionSchema = z.object({
   respuestas: z.array(z.object({ campo_id: z.string().uuid(), valor })).max(60).default([]),
 });
 
+/** CU-27 pasos 3–4: filtros y paginado. */
+const FECHA = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Usá fechas con el formato AAAA-MM-DD.');
+const historialSchema = z.object({
+  desde: FECHA.optional(),
+  hasta: FECHA.optional(),
+  producto_id: z.string().uuid().optional(),
+  curso: z.string().trim().min(1).max(80).optional(),
+  pagina: z.coerce.number().int().min(1).default(1),
+  limite: z.coerce.number().int().min(1).max(100).default(20),
+});
+
 function mapearError(error: unknown): never {
+  if (error instanceof SesionDeOtroDocente) throw new HttpException({ title: 'Sin permiso', detail: error.message }, 403); // CU-27 A1
+  if (error instanceof SesionInexistente) throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
+  if (error instanceof RangoFechasInvertido) throw new HttpException({ title: 'Dato inválido', detail: error.message }, 422); // CU-27 A3
   if (error instanceof PlantelNoVisible) throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
   if (error instanceof MembresiaNoActiva) throw new HttpException({ title: 'Sin acceso', detail: error.message }, 403); // A1
   if (error instanceof SinPrestamosParaSesion) throw new HttpException({ type: PROBLEMA_SIN_PRESTAMOS, title: 'Sin préstamos', detail: error.message }, 409); // A1
@@ -54,7 +71,47 @@ export class SesionesAulicasController {
   constructor(
     private readonly formulario: VerFormularioSesion,
     private readonly registrar: RegistrarSesionAulica,
+    private readonly historial: VerMisSesiones,
+    private readonly detalleSesion: VerDetalleMiSesion,
   ) {}
+
+  /** CU-27 pasos 1–4 (A1–A5): mis sesiones en esta escuela, con resumen recalculado por los filtros. */
+  @Get(':institucion_id/ludoteca/sesiones')
+  async misSesiones(
+    @Req() req: RequestAutenticada,
+    @Param('institucion_id') institucionId: string,
+    @Query(new ZodValidationPipe(historialSchema)) q: z.infer<typeof historialSchema>,
+  ) {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    if (!UUID_RE.test(institucionId)) mapearError(new PlantelNoVisible());
+    try {
+      const v = await this.historial.ejecutar({
+        institucionId,
+        usuarioId: req.autenticado.id,
+        filtro: { desde: q.desde ?? null, hasta: q.hasta ?? null, productoId: q.producto_id ?? null, curso: q.curso ?? null, pagina: q.pagina, limite: q.limite },
+      });
+      return {
+        resumen: { total: v.resumen.total, juegos: v.resumen.juegos, satisfaccion_promedio: v.resumen.satisfaccionPromedio },
+        items: v.items.map((x) => ({
+          id: x.id,
+          fecha: x.fecha,
+          producto_id: x.productoId,
+          titulo: x.titulo,
+          curso: x.curso,
+          alumnos: x.alumnos,
+          duracion: x.duracion,
+          satisfaccion: x.satisfaccion,
+          version: x.version,
+        })),
+        pagina: q.pagina,
+        total_paginas: Math.max(1, Math.ceil(v.resumen.total / q.limite)),
+        juegos: v.juegos,
+        carga_habilitada: v.cargaHabilitada,
+      };
+    } catch (e) {
+      mapearError(e);
+    }
+  }
 
   /** Pasos 1–4 (A1, A2, A6). */
   @Get(':institucion_id/ludoteca/sesiones/formulario')
@@ -109,6 +166,37 @@ export class SesionesAulicasController {
         clave: clave?.toLowerCase() ?? null,
       });
       return { sesion_id: r.sesionId, version_actualizada: r.versionActualizada, repetida: r.repetida };
+    } catch (e) {
+      mapearError(e);
+    }
+  }
+
+  // Después de 'sesiones/formulario': si no, "formulario" se tomaría como :sesion_id.
+  /** CU-27 pasos 5–7 (A1): detalle con la versión exacta del cuestionario (RN-05). */
+  @Get(':institucion_id/ludoteca/sesiones/:sesion_id')
+  async verDetalle(@Req() req: RequestAutenticada, @Param('institucion_id') institucionId: string, @Param('sesion_id') sesionId: string) {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    if (!UUID_RE.test(institucionId)) mapearError(new PlantelNoVisible());
+    if (!UUID_RE.test(sesionId)) mapearError(new SesionInexistente());
+    try {
+      const d = await this.detalleSesion.ejecutar({ institucionId, usuarioId: req.autenticado.id, sesionId });
+      return {
+        id: d.id,
+        fecha: d.fecha,
+        titulo: d.titulo,
+        curso: d.curso,
+        alumnos: d.alumnos,
+        duracion: d.duracion,
+        satisfaccion: d.satisfaccion,
+        prestamo: {
+          codigo: d.prestamo.codigo,
+          desde: d.prestamo.desde.toISOString(),
+          devuelto_en: d.prestamo.devueltoEn?.toISOString() ?? null,
+          condicion_devolucion: d.prestamo.condicionDevolucion,
+        },
+        plantilla: d.plantilla,
+        respuestas: d.respuestas,
+      };
     } catch (e) {
       mapearError(e);
     }

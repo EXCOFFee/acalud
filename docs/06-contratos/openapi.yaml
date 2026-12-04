@@ -2349,6 +2349,75 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
   /instituciones/{institucion_id}/ludoteca/sesiones:
+    get:
+      tags: [institucional]
+      summary: Mis sesiones en la escuela, con filtros y resumen (CU-27 v2 pasos 1–4, A1–A5)
+      description: >
+        Reemplaza GET /docentes/me/sesiones-juego (v1). Solo las sesiones propias en esta escuela
+        (RN-27.1), de la más reciente a la más antigua; el resumen se recalcula con los filtros.
+        carga_habilitada = false con la suscripción cerrada (A4).
+      operationId: verMisSesiones
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - { name: desde, in: query, required: false, schema: { type: string, format: date } }
+        - { name: hasta, in: query, required: false, schema: { type: string, format: date } }
+        - { name: producto_id, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: curso, in: query, required: false, schema: { type: string, maxLength: 80 } }
+        - { $ref: '#/components/parameters/pagina' }
+        - { name: limite, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Historial propio
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [resumen, items, pagina, total_paginas, juegos, carga_habilitada]
+                properties:
+                  resumen:
+                    type: object
+                    required: [total, juegos, satisfaccion_promedio]
+                    properties:
+                      total: { type: integer }
+                      juegos: { type: integer }
+                      satisfaccion_promedio: { type: [number, 'null'] }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, fecha, producto_id, titulo, curso, alumnos, duracion, satisfaccion, version]
+                      properties:
+                        id: { type: string, format: uuid }
+                        fecha: { type: string, format: date }
+                        producto_id: { type: string, format: uuid }
+                        titulo: { type: string }
+                        curso: { type: string }
+                        alumnos: { type: integer }
+                        duracion: { type: integer }
+                        satisfaccion: { type: integer }
+                        version: { type: integer }
+                  pagina: { type: integer }
+                  total_paginas: { type: integer }
+                  juegos:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, titulo]
+                      properties:
+                        id: { type: string, format: uuid }
+                        titulo: { type: string }
+                  carga_habilitada: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '422':
+          description: A3 fechas invertidas.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
     post:
       tags: [institucional]
       summary: Guardar una sesión áulica de uso (CU-26 v2 pasos 5–9, A3, A4, A5, A6, A7)
@@ -2423,6 +2492,74 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /instituciones/{institucion_id}/ludoteca/sesiones/{sesion_id}:
+    get:
+      tags: [institucional]
+      summary: Detalle de una sesión propia con la versión exacta del cuestionario (CU-27 v2 pasos 5–7, A1)
+      description: >
+        Reemplaza GET /docentes/me/sesiones-juego/{id} (v1). Las preguntas son las de la versión con
+        la que se cargó (RN-05); `valor` null = sin respuesta. Sesión de otro docente o de otra
+        escuela → 403 (RN-27.1).
+      operationId: verDetalleMiSesion
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: sesion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Detalle de la sesión
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, fecha, titulo, curso, alumnos, duracion, satisfaccion, prestamo, plantilla, respuestas]
+                properties:
+                  id: { type: string, format: uuid }
+                  fecha: { type: string, format: date }
+                  titulo: { type: string }
+                  curso: { type: string }
+                  alumnos: { type: integer }
+                  duracion: { type: integer }
+                  satisfaccion: { type: integer, minimum: 1, maximum: 5 }
+                  prestamo:
+                    type: object
+                    required: [codigo, desde, devuelto_en, condicion_devolucion]
+                    properties:
+                      codigo: { type: string }
+                      desde: { type: string, format: date-time }
+                      devuelto_en: { type: [string, 'null'], format: date-time }
+                      condicion_devolucion: { type: [string, 'null'], enum: [intact, incomplete, damaged, null] }
+                  plantilla:
+                    type: object
+                    required: [titulo, version]
+                    properties:
+                      titulo: { type: string }
+                      version: { type: integer, minimum: 1 }
+                  respuestas:
+                    type: array
+                    items:
+                      type: object
+                      required: [etiqueta, tipo, opciones, valor]
+                      properties:
+                        etiqueta: { type: string }
+                        tipo: { type: string, enum: [scale_1_5, single_choice, multi_choice, boolean, short_text] }
+                        opciones: { type: [array, 'null'], items: { type: string } }
+                        valor:
+                          oneOf:
+                            - type: number
+                            - type: string
+                            - type: boolean
+                            - type: array
+                              items: { type: string }
+                            - type: 'null'
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
   /instituciones/{institucion_id}/inventario:
     get:
       tags: [institucional]
@@ -2792,65 +2929,6 @@ paths:
                         ultima_sesion_en: { type: [string, 'null'], format: date-time }
         '401': { $ref: '#/components/responses/Problem401' }
 
-  /docentes/me/sesiones-juego:
-    get:
-      tags: [institucional]
-      summary: Historial de mis sesiones (CU-30)
-      description: >
-        Respuesta en camelCase. Query validada con Zod: `producto_id` uuid, `pagina` entero ≥ 1,
-        `limite` entero entre 1 y 100. Fuera de rango o no numérico → 422.
-      operationId: verMisSesiones
-      parameters:
-        - name: producto_id
-          in: query
-          schema: { type: string, format: uuid }
-        - { $ref: '#/components/parameters/pagina' }
-        - name: limite
-          in: query
-          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
-      responses:
-        '200':
-          description: Página de sesiones
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items, totalItems, totalPaginas, paginaActual]
-                properties:
-                  items:
-                    type: array
-                    items: { $ref: '#/components/schemas/SesionJuegoResumen' }
-                  totalItems: { type: integer }
-                  totalPaginas: { type: integer }
-                  paginaActual: { type: integer }
-        '401': { $ref: '#/components/responses/Problem401' }
-        '422':
-          description: Query inválida, o el docente no está vinculado a ninguna institución
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
-
-  /docentes/me/sesiones-juego/{sesion_id}:
-    get:
-      tags: [institucional]
-      summary: Detalle de una sesión propia (CU-30 A9)
-      description: Respuesta en camelCase. Un id que no es uuid responde 404.
-      operationId: verDetalleSesion
-      parameters:
-        - name: sesion_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      responses:
-        '200':
-          description: Sesión completa
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/SesionJuegoDetalle' }
-        '401': { $ref: '#/components/responses/Problem401' }
-        '404': { $ref: '#/components/responses/Problem404' }
-
-  # ───────────────────────── COMUNIDAD ─────────────────────────
   /levels:
     get:
       tags: [comunidad]
@@ -6821,16 +6899,6 @@ components:
         duracionMinutos: { type: integer }
         satisfaccion: { type: integer }
         aprendizajes: { type: string }
-
-    SesionJuegoDetalle:
-      allOf:
-        - $ref: '#/components/schemas/SesionJuegoResumen'
-        - type: object
-          required: [dificultades, reutilizaria, registradaEn]
-          properties:
-            dificultades: { type: [string, 'null'] }
-            reutilizaria: { type: boolean }
-            registradaEn: { type: string, format: date-time }
 
     ProductoAdminInput:
       type: object

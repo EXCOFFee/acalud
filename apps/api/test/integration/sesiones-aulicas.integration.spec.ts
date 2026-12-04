@@ -197,3 +197,114 @@ describe('CU-26 · cargar sesión áulica', () => {
     expect((await guardar(e, nucleo(e, f.body.plantilla.id))).status).toBe(201);
   });
 });
+
+describe('CU-27 · ver mis sesiones', () => {
+  const misSesiones = (e: Esc, qs = '', token = e.docente.token) => ctx.request.get(`/api/v1/instituciones/${e.institucionId}/ludoteca/sesiones${qs}`).set(bearer(token));
+  const detalle = (e: Esc, id: string, token = e.docente.token) => ctx.request.get(`/api/v1/instituciones/${e.institucionId}/ludoteca/sesiones/${id}`).set(bearer(token));
+  const ayer = () => new Date(Date.now() - 86_400_000).toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
+
+  /** Préstamo de ayer para poder cargar sesiones en dos fechas distintas. */
+  async function conSesiones() {
+    const e = await escenario();
+    await ctx.pg.query(`UPDATE physical_loans SET loaned_at = now() - interval '2 days' WHERE id = $1`, [e.prestamoId]);
+    const f = await formulario(e);
+    const s1 = await guardar(e, nucleo(e, f.body.plantilla.id, { fecha: ayer(), curso: '4° A', satisfaccion: 3 }));
+    const s2 = await guardar(e, nucleo(e, f.body.plantilla.id, { curso: '4° B', satisfaccion: 5 }));
+    return { e, plantillaV1: f.body.plantilla.id as string, s1: s1.body.sesion_id as string, s2: s2.body.sesion_id as string };
+  }
+
+  it('pasos 1–3: solo las propias, de la más reciente a la más antigua, con resumen y versión', async () => {
+    const { e, s1, s2 } = await conSesiones();
+    // Otro docente de la misma escuela con su propia sesión: no aparece (RN-27.1).
+    const otro = await b2b.miembro(e.institucionId);
+    const p2 = await ctx.request
+      .post(`/api/v1/instituciones/${e.institucionId}/ludoteca/prestamos`)
+      .set(bearer(e.encargado.token))
+      .send({ ejemplar_id: e.ejemplares[1], docente_miembro_id: otro.miembroId, curso: '6° A' });
+    const fo = await formulario(e, otro.token);
+    await guardar({ ...e, prestamoId: p2.body.prestamo_id }, nucleo({ ...e, prestamoId: p2.body.prestamo_id }, fo.body.plantilla.id), { token: otro.token });
+
+    const r = await misSesiones(e);
+    expect(r.status).toBe(200);
+    expect(r.body.items.map((x: { id: string }) => x.id)).toEqual([s2, s1]);
+    expect(r.body.items[0]).toMatchObject({ curso: '4° B', alumnos: 27, duracion: 40, satisfaccion: 5, version: 1, producto_id: e.juego });
+    expect(r.body.resumen).toEqual({ total: 2, juegos: 1, satisfaccion_promedio: 4 });
+    expect(r.body).toMatchObject({ pagina: 1, total_paginas: 1, carga_habilitada: true });
+    expect(r.body.juegos).toEqual([{ id: e.juego, titulo: expect.any(String) }]);
+  });
+
+  it('paso 4 / A3: filtros recalculan el resumen; fechas invertidas → 422 con el texto del CU', async () => {
+    const { e, s1 } = await conSesiones();
+    const r = await misSesiones(e, `?hasta=${ayer()}&curso=4°%20A`);
+    expect(r.body.items.map((x: { id: string }) => x.id)).toEqual([s1]);
+    expect(r.body.resumen).toEqual({ total: 1, juegos: 1, satisfaccion_promedio: 3 });
+    expect((await misSesiones(e, '?curso=9°')).body).toMatchObject({ items: [], resumen: { total: 0, satisfaccion_promedio: null } });
+    const inv = await misSesiones(e, `?desde=${hoy()}&hasta=${ayer()}`);
+    expect(inv.status).toBe(422);
+    expect(inv.body.detail).toBe('La fecha inicial no puede ser posterior a la fecha final');
+  });
+
+  it('pasos 5–7 / RN-05: el detalle usa la versión con la que se cargó, con "sin respuesta" en null', async () => {
+    const e = await escenario();
+    await publicarCuestionario(e, 1);
+    const f = await formulario(e);
+    const c = f.body.plantilla.campos as { id: string; etiqueta: string }[];
+    const g = await guardar(
+      e,
+      nucleo(e, f.body.plantilla.id, {
+        respuestas: [
+          { campo_id: c[0]!.id, valor: 4 },
+          { campo_id: c[2]!.id, valor: ['Comunicación'] },
+          { campo_id: c[3]!.id, valor: false },
+        ],
+      }),
+    );
+    await publicarCuestionario(e, 2); // la escuela cambia el cuestionario después
+    const d = await detalle(e, g.body.sesion_id);
+    expect(d.status).toBe(200);
+    expect(d.body).toMatchObject({ curso: '5° B', alumnos: 27, satisfaccion: 5, plantilla: { titulo: 'PI v2', version: 2 }, prestamo: { devuelto_en: null } });
+    expect(d.body.respuestas).toEqual([
+      { etiqueta: '¿Cómo fue el trabajo en equipo?', tipo: 'scale_1_5', opciones: null, valor: 4 },
+      { etiqueta: 'Clima del aula', tipo: 'single_choice', opciones: ['Tranquilo', 'Disperso'], valor: null },
+      { etiqueta: 'Habilidades', tipo: 'multi_choice', opciones: ['Cooperación', 'Comunicación'], valor: ['Comunicación'] },
+      { etiqueta: '¿Vínculo curricular?', tipo: 'boolean', opciones: null, valor: false },
+      { etiqueta: 'Observación breve', tipo: 'short_text', opciones: null, valor: null },
+    ]);
+  });
+
+  it('A1: la sesión de otro docente → 403 con el texto del CU; inexistente → 404', async () => {
+    const { e, s1 } = await conSesiones();
+    const otro = await b2b.miembro(e.institucionId);
+    const r = await detalle(e, s1, otro.token);
+    expect(r.status).toBe(403);
+    expect(r.body.detail).toBe('No tenés permisos para visualizar esta sesión.');
+    expect((await detalle(e, randomUUID())).status).toBe(404);
+    // Revocado: sin acceso al historial.
+    await ctx.pg.query(`UPDATE institution_members SET status = 'revoked', revoked_at = now() WHERE id = $1`, [e.docente.miembroId]);
+    expect((await misSesiones(e)).status).toBe(403);
+  });
+
+  it('A2 / A4: sin sesiones → lista vacía; con la suscripción cerrada se consulta pero sin "Cargar Nueva Sesión"', async () => {
+    const e = await escenario();
+    expect((await misSesiones(e)).body).toMatchObject({ items: [], resumen: { total: 0 }, carga_habilitada: true });
+    await ctx.request.post(`/api/v1/instituciones/${e.institucionId}/ludoteca/prestamos/${e.prestamoId}/devolucion`).set(bearer(e.encargado.token)).send({ condicion: 'intact' });
+    await ctx.pg.query(`UPDATE physical_copies SET location_status = 'warehouse', current_subscription_id = NULL WHERE current_subscription_id = $1`, [e.suscripcionId]);
+    await ctx.pg.query(`UPDATE subscriptions SET status = 'closed' WHERE id = $1`, [e.suscripcionId]);
+    const r = await misSesiones(e);
+    expect(r.status).toBe(200);
+    expect(r.body.carga_habilitada).toBe(false);
+  });
+
+  it('A5: con dos escuelas, cada una muestra solo sus sesiones', async () => {
+    const { e } = await conSesiones();
+    const otra = await escenario();
+    // El mismo usuario docente es miembro también de la otra escuela, sin sesiones allí.
+    await ctx.pg.query(
+      `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at) VALUES ($1, $2, $3, 'docente', 'active', now())`,
+      [otra.institucionId, e.docente.id, e.docente.email],
+    );
+    const r = await ctx.request.get(`/api/v1/instituciones/${otra.institucionId}/ludoteca/sesiones`).set(bearer(e.docente.token));
+    expect(r.status).toBe(200);
+    expect(r.body.items).toEqual([]);
+  });
+});

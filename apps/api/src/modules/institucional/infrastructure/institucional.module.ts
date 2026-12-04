@@ -51,7 +51,7 @@ import { LudotecaController } from './http/ludoteca.controller';
 import { PrestamosController } from './http/prestamos.controller';
 import { CuestionarioPiController } from './http/cuestionario-pi.controller';
 import { SesionesAulicasController } from './http/sesiones-aulicas.controller';
-import { RegistrarSesionAulica, VerFormularioSesion } from '../application/sesiones-aulicas';
+import { RegistrarSesionAulica, VerDetalleMiSesion, VerFormularioSesion, VerMisSesiones } from '../application/sesiones-aulicas';
 import { PublicarVersionPi, VerCuestionarioPi, VerVersionPi } from '../application/cuestionario-pi';
 import { RegistrarDevolucion, RegistrarPrestamo, VerFormularioPrestamo, VerPrestamos } from '../application/prestamos';
 import { VerCatalogoLudoteca, VerFichaLudoteca, VerMisEscuelas } from '../application/ludoteca';
@@ -92,7 +92,6 @@ import {
   RevocarMiembro,
   VerPlantel,
 } from '../application/plantel';
-import { VerHistorialSesiones } from '../application/ver-historial-sesiones';
 import { VerMisJuegosAsignados } from '../application/ver-mis-juegos-asignados';
 
 /** BC Institucional (CU-23 … CU-33). Composición propia: no reutiliza la UoW de Identidad (ADR-002). */
@@ -326,6 +325,16 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       inject: [UOW_INSTITUCIONAL],
     },
     {
+      provide: VerMisSesiones,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerMisSesiones => new VerMisSesiones(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerDetalleMiSesion,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerDetalleMiSesion => new VerDetalleMiSesion(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
       provide: VerMisEscuelas,
       useFactory: (uow: UnidadDeTrabajoInstitucional): VerMisEscuelas => new VerMisEscuelas(uow),
       inject: [UOW_INSTITUCIONAL],
@@ -481,12 +490,6 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       provide: VerDocentesAsignados,
       useFactory: (uow: UnidadDeTrabajoInstitucional): VerDocentesAsignados =>
         new VerDocentesAsignados(uow),
-      inject: [UOW_INSTITUCIONAL],
-    },
-    {
-      provide: VerHistorialSesiones,
-      useFactory: (uow: UnidadDeTrabajoInstitucional): VerHistorialSesiones =>
-        new VerHistorialSesiones(uow),
       inject: [UOW_INSTITUCIONAL],
     },
     {

@@ -92,103 +92,13 @@ async function asignarLicencia(
 // CU-26: la carga v1 se retiró; se siembra por SQL (helpers/sesion-legada.ts) hasta reescribir CU-27/28/29.
 const cargarSesion = (token: string, body: Parameters<typeof sembrarSesionLegada>[2]) => sembrarSesionLegada(ctx, token, body);
 
-const listarSesiones = (token: string) =>
-  ctx.request.get('/api/v1/docentes/me/sesiones-juego').set(bearer(token));
 
 const misAsignaciones = (token: string) =>
   ctx.request.get('/api/v1/docentes/me/asignaciones').set(bearer(token));
 
-const detalleSesion = (token: string, id: string) =>
-  ctx.request.get(`/api/v1/docentes/me/sesiones-juego/${id}`).set(bearer(token));
 
-describe('CU-029 y CU-030 · Sesiones de Juego', () => {
-  it('INS-CU029-HAPPY-001: Carga válida sobre un juego del catálogo institucional y su listado', async () => {
-    const encargado = await docente('Director Juan');
-    const institucionId = await institucionDe(encargado.token);
-    
-    // Conseguir ID del teacher encargado
-    const rEncargado = await ctx.pg.query<{ id: string }>(
-      `SELECT id FROM institution_members WHERE user_id = $1`,
-      [encargado.id]
-    );
-    const encargadoTeacherId = rEncargado.rows[0]!.id;
-
-    const productoId = await producto('Juego Fracciones');
-    await inventario(institucionId, productoId, 10, 1);
-
-    const profe = await docenteVinculado(institucionId, 'Laura Profe');
-    await asignarLicencia(institucionId, productoId, profe.teacherId, encargadoTeacherId);
-
-    // Cargar sesión CU-029
-    const res = await cargarSesion(profe.token, {
-      producto_id: productoId,
-      fecha_uso: new Date().toISOString(),
-      grupo: '4°B',
-      cantidad_estudiantes: 28,
-      duracion_minutos: 45,
-      satisfaccion_docente: 5,
-      aprendizajes_clave: 'Aprendimos a sumar fracciones con distinto denominador.',
-      reutilizaria: true
-    });
-
-    expect(res.status).toBe(201);
-
-    // CU-030: Ver listado
-    const lista = await listarSesiones(profe.token);
-    expect(lista.status).toBe(200);
-    expect(lista.body.items).toHaveLength(1);
-    expect(lista.body.items[0].estudiantes).toBe(28);
-    expect(lista.body.items[0].grupo).toBe('4°B');
-    expect(lista.body.items[0].productoId).toBe(productoId);
-    expect(lista.body.items[0].nombreProducto).toBe('Juego Fracciones');
-
-    // CU-030 A9: detalle completo de esa sesión
-    const sesionId = lista.body.items[0].id as string;
-    const detalle = await detalleSesion(profe.token, sesionId);
-    expect(detalle.status).toBe(200);
-    expect(detalle.body.nombreProducto).toBe('Juego Fracciones');
-    expect(detalle.body.aprendizajes).toBe('Aprendimos a sumar fracciones con distinto denominador.');
-    expect(detalle.body.reutilizaria).toBe(true);
-    expect(detalle.body.dificultades).toBeNull();
-    expect(detalle.body.registradaEn).toBeTruthy();
-  });
-
-  it('INS-CU030-EXC-001: detalle de una sesión ajena o inexistente → 404', async () => {
-    const encargado = await docente('Director Roberto');
-    const institucionId = await institucionDe(encargado.token);
-    const rEncargado = await ctx.pg.query<{ id: string }>(
-      `SELECT id FROM institution_members WHERE user_id = $1`,
-      [encargado.id],
-    );
-    const productoId = await producto('Juego Historia');
-    await inventario(institucionId, productoId, 5, 1);
-    const profeA = await docenteVinculado(institucionId, 'Profe A');
-    const profeB = await docenteVinculado(institucionId, 'Profe B');
-    await asignarLicencia(institucionId, productoId, profeA.teacherId, rEncargado.rows[0]!.id);
-
-    const res = await cargarSesion(profeA.token, {
-      producto_id: productoId,
-      fecha_uso: new Date().toISOString(),
-      grupo: '2°A',
-      cantidad_estudiantes: 15,
-      duracion_minutos: 20,
-      satisfaccion_docente: 3,
-      aprendizajes_clave: 'Línea de tiempo de próceres argentinos del siglo XIX.',
-      reutilizaria: false,
-    });
-    const sesionId = res.body.sessionId as string;
-
-    // profeB intenta ver el detalle de la sesión de profeA → ajena, 404
-    const ajena = await detalleSesion(profeB.token, sesionId);
-    expect(ajena.status).toBe(404);
-
-    // ID inexistente → también 404
-    const inexistente = await detalleSesion(profeA.token, randomUUID());
-    expect(inexistente.status).toBe(404);
-  });
-  // INS-CU029-EXC-001 (rechazo de la carga v1 por juego no asignado) se retiró con la carga v1:
-  // CU-26 v2 exige un préstamo físico propio (sesiones-aulicas.integration.spec.ts).
-});
+// CU-029/CU-030 v1 (carga e historial de sesiones) se retiraron: los cubren CU-26/27 v2
+// en sesiones-aulicas.integration.spec.ts.
 
 describe('CU-029 paso 2 / CU-030 · GET /docentes/me/asignaciones', () => {
   it('INS-CU029-ASIG-001: lista los juegos asignados al docente con su conteo de sesiones', async () => {
@@ -241,47 +151,5 @@ describe('CU-029 paso 2 / CU-030 · GET /docentes/me/asignaciones', () => {
   it('INS-CU029-ASIG-003: sin sesión → 401', async () => {
     const res = await ctx.request.get('/api/v1/docentes/me/asignaciones');
     expect(res.status).toBe(401);
-  });
-});
-
-describe('CU-030 · validación de entrada del historial (borde HTTP)', () => {
-  async function profeVinculado(): Promise<string> {
-    const encargado = await docente('Directora Validación');
-    const institucionId = await institucionDe(encargado.token);
-    return (await docenteVinculado(institucionId, 'Profe Validación')).token;
-  }
-  const listar = (token: string, qs: string) =>
-    ctx.request.get(`/api/v1/docentes/me/sesiones-juego?${qs}`).set(bearer(token));
-
-  it('producto_id que no es uuid → 422 (no 500)', async () => {
-    const token = await profeVinculado();
-    expect((await listar(token, 'producto_id=no-es-un-uuid')).status).toBe(422);
-  });
-
-  it('limite por encima de 100 → 422 (sin tope se podía pedir cualquier cantidad de filas)', async () => {
-    const token = await profeVinculado();
-    expect((await listar(token, 'limite=1000000')).status).toBe(422);
-    expect((await listar(token, 'limite=0')).status).toBe(422);
-  });
-
-  it('pagina o limite no numéricos → 422 (antes caían en silencio al valor por defecto)', async () => {
-    const token = await profeVinculado();
-    expect((await listar(token, 'pagina=abc')).status).toBe(422);
-    expect((await listar(token, 'limite=muchos')).status).toBe(422);
-  });
-
-  it('valores válidos siguen funcionando, con los defaults de siempre', async () => {
-    const token = await profeVinculado();
-    const res = await listar(token, 'pagina=1&limite=100');
-    expect(res.status).toBe(200);
-    expect(res.body.paginaActual).toBe(1);
-    const sinParams = await listar(token, '');
-    expect(sinParams.status).toBe(200);
-    expect(sinParams.body.paginaActual).toBe(1);
-  });
-
-  it('detalle con un id que no es uuid → 404 (no 500)', async () => {
-    const token = await profeVinculado();
-    expect((await detalleSesion(token, 'no-es-un-uuid')).status).toBe(404);
   });
 });

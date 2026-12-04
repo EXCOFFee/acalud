@@ -3,21 +3,17 @@ import { tokenizarAprendizajes } from '../../domain/nube-de-palabras';
 import type {
   DetalleReporteDocente,
   DetalleReporteJuego,
-  DetalleSesion,
   FilaDistribucionDiaSemana,
   FilaReporteDocente,
   FilaReporteJuego,
   FilaSerieTemporal,
   FiltroDashboard,
   FiltroReporte,
-  FiltroSesiones,
-  HistorialSesion,
   ItemDistribucionJuego,
   ItemDistribucionSatisfaccion,
   KpisReporte,
   MetricasDashboard,
   PalabraFrecuente,
-  ResultadoPaginado,
   SesionDelDocente,
   SesionDelJuego,
   SesionesRepository,
@@ -30,119 +26,6 @@ const LIMITE_NUBE_PALABRAS_DETALLE = 30;
 export class SesionesRepositoryPg implements SesionesRepository {
   constructor(private readonly client: PoolClient) {}
 
-  async listar(usuarioId: string, filtro: FiltroSesiones): Promise<ResultadoPaginado<HistorialSesion>> {
-    const page = filtro.pagina && filtro.pagina > 0 ? filtro.pagina : 1;
-    const limit = filtro.limite && filtro.limite > 0 ? filtro.limite : 20;
-    const offset = (page - 1) * limit;
-
-    const values: unknown[] = [usuarioId];
-    let where = 'WHERE it.user_id = $1';
-
-    if (filtro.productoId) {
-      values.push(filtro.productoId);
-      where += ` AND gs.product_id = $${values.length}`;
-    }
-
-    const countQuery = `
-      SELECT COUNT(*)::int as total 
-      FROM game_sessions gs
-      JOIN institution_members it ON it.id = gs.teacher_member_id
-      ${where}
-    `;
-    const countResult = await this.client.query<{ total: number }>(countQuery, values);
-    const totalItems = countResult.rows[0]?.total ?? 0;
-    const totalPaginas = Math.ceil(totalItems / limit);
-
-    const dataQuery = `
-      SELECT gs.id, gs.session_date, gs.product_id, p.name AS product_name, gs.course_group AS group_name,
-             gs.student_count, gs.duration_minutes, gs.general_satisfaction AS teacher_satisfaction, gs.key_learnings
-      FROM game_sessions gs
-      JOIN institution_members it ON it.id = gs.teacher_member_id
-      JOIN products p ON p.id = gs.product_id
-      ${where}
-      ORDER BY gs.session_date DESC, gs.created_at DESC
-      LIMIT $${values.length + 1} OFFSET $${values.length + 2}
-    `;
-    const dataValues = [...values, limit, offset];
-    const dataResult = await this.client.query<{
-      id: string;
-      session_date: Date;
-      product_id: string;
-      product_name: string;
-      group_name: string;
-      student_count: number;
-      duration_minutes: number;
-      teacher_satisfaction: number;
-      key_learnings: string;
-    }>(dataQuery, dataValues);
-
-    const items: HistorialSesion[] = dataResult.rows.map(row => ({
-      id: row.id,
-      fecha: row.session_date,
-      productoId: row.product_id,
-      nombreProducto: row.product_name,
-      grupo: row.group_name,
-      estudiantes: row.student_count,
-      duracionMinutos: row.duration_minutes,
-      satisfaccion: row.teacher_satisfaction,
-      aprendizajes: row.key_learnings
-    }));
-
-    return {
-      items,
-      totalItems,
-      totalPaginas,
-      paginaActual: page,
-    };
-  }
-
-  /** CU-30 A9: detalle completo de una sesión propia. */
-  async detalle(usuarioId: string, sesionId: string): Promise<DetalleSesion | null> {
-    const r = await this.client.query<{
-      id: string;
-      session_date: Date;
-      product_id: string;
-      product_name: string;
-      group_name: string;
-      student_count: number;
-      duration_minutes: number;
-      teacher_satisfaction: number;
-      key_learnings: string;
-      difficulties: string | null;
-      would_reuse: boolean;
-      created_at: Date;
-    }>(
-      `SELECT gs.id, gs.session_date, gs.product_id, p.name AS product_name, gs.course_group AS group_name,
-              gs.student_count, gs.duration_minutes, gs.general_satisfaction AS teacher_satisfaction, gs.key_learnings,
-              gs.difficulties, gs.would_reuse, gs.created_at
-         FROM game_sessions gs
-         JOIN institution_members it ON it.id = gs.teacher_member_id
-         JOIN products p ON p.id = gs.product_id
-        WHERE it.user_id = $1 AND gs.id = $2`,
-      [usuarioId, sesionId],
-    );
-    const fila = r.rows[0];
-    if (!fila) return null; // A9: sesión ajena o inexistente → 404
-
-    return {
-      id: fila.id,
-      fecha: fila.session_date,
-      productoId: fila.product_id,
-      nombreProducto: fila.product_name,
-      grupo: fila.group_name,
-      estudiantes: fila.student_count,
-      duracionMinutos: fila.duration_minutes,
-      satisfaccion: fila.teacher_satisfaction,
-      aprendizajes: fila.key_learnings,
-      dificultades: fila.difficulties,
-      reutilizaria: fila.would_reuse,
-      registradaEn: fila.created_at,
-    };
-  }
-
-  // ─── CU-31: Reportes de uso institucional ──────────────────────────────────
-
-  /** CU-31 corte "por juego": Σ sesiones, docentes distintos, alumnos, minutos, última sesión. */
   async reportePorJuego(institucionId: string, filtro: FiltroReporte): Promise<FilaReporteJuego[]> {
     const { where, params } = this.construirFiltroReporte(institucionId, filtro);
 
