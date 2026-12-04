@@ -310,6 +310,20 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         ),
       };
     }
+    // CU-37 paso 9: acuse del comprobante de un período de la suscripción.
+    case 'pago_b2b_informado': {
+      const escuela = escaparHtml(String(payload['institucion'] ?? ''));
+      const periodo = escaparHtml(String(payload['periodo'] ?? ''));
+      return {
+        asunto: 'Recibimos tu comprobante de pago',
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">Recibimos tu comprobante</h1>
+           <p style="margin:0 0 12px;">Registramos el comprobante de <strong>${escuela}</strong> para el período ${periodo}.</p>
+           <p style="margin:0 0 20px;">Acalud lo va a validar y te avisaremos por correo.</p>
+           <p style="margin:0;">${boton(`${WEB}/institucion/suscripcion`, 'Ver mi suscripción')}</p>`,
+        ),
+      };
+    }
     default:
       return null;
   }

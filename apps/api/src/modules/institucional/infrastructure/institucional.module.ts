@@ -47,7 +47,7 @@ import { IniciarPagoMercadoPagoB2B, ProcesarPagoMercadoPagoB2B } from '../applic
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../../../platform/pagos/payment-provider.port';
 import { WebhookMercadoPagoB2BController } from './http/webhook-mp-b2b.controller';
 import { SuscripcionController } from './http/suscripcion.controller';
-import { VerComprobantePago, VerEscuelasEncargadas, VerLudoteca } from '../application/suscripcion';
+import { InformarPagoSuscripcion, VerComprobantePago, VerEscuelasEncargadas, VerLudoteca } from '../application/suscripcion';
 import { STORAGE_PROVIDER, type StorageProvider } from '../../../platform/storage/storage-provider.port';
 import { AdminCotizacionesController } from './http/admin-cotizaciones.controller';
 import {
@@ -142,6 +142,12 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       provide: DescargarPresupuestoEncargado,
       useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): DescargarPresupuestoEncargado =>
         new DescargarPresupuestoEncargado(uow, storage),
+      inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
+    },
+    {
+      provide: InformarPagoSuscripcion,
+      useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): InformarPagoSuscripcion =>
+        new InformarPagoSuscripcion(uow, storage),
       inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
     },
     {

@@ -202,3 +202,123 @@ describe('CU-37 · visor seguro del comprobante', () => {
     expect(res.body.detail).toBe('Este pago no tiene un comprobante adjunto.');
   });
 });
+
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
+
+function informar(
+  e: Escuela,
+  campos: { metodo?: string; reemplaza_pago_id?: string } = {},
+  archivo: { contenido: Buffer; nombre: string } | null = { contenido: PDF, nombre: 'renovacion.pdf' },
+  token = e.encargado.token,
+) {
+  let req = ctx.request.post(`/api/v1/instituciones/${e.id}/suscripcion/pagos`).set(bearer(token));
+  for (const [k, v] of Object.entries({ metodo: 'transfer', ...campos })) if (v !== undefined) req = req.field(k, v);
+  if (archivo) req = req.attach('comprobante', archivo.contenido, archivo.nombre);
+  return req;
+}
+
+const pagosDe = async (suscripcionId: string) =>
+  (
+    await ctx.pg.query<{ status: string; period_start: string; period_end: string; amount: string; payment_method: string }>(
+      `SELECT status, to_char(period_start, 'YYYY-MM-DD') AS period_start, to_char(period_end, 'YYYY-MM-DD') AS period_end, amount, payment_method
+         FROM subscription_payments WHERE subscription_id = $1 ORDER BY created_at`,
+      [suscripcionId],
+    )
+  ).rows;
+
+describe('CU-37 · informar el pago de renovación (pasos 4–10)', () => {
+  it('active: crea el pago del próximo período en revisión; audita, avisa a Acalud y no cambia la suscripción', async () => {
+    const e = await suscripta();
+    const proximo = await activar(e.suscripcionId);
+    const res = await informar(e, { metodo: 'purchase_order' }, { contenido: PNG, nombre: 'oc.png' });
+    expect(res.status).toBe(201);
+    const fin = (await ctx.pg.query<{ d: string }>(`SELECT to_char($1::date + interval '1 month', 'YYYY-MM-DD') AS d`, [proximo])).rows[0]!.d;
+    expect(res.body).toEqual({ pago_id: expect.any(String), periodo_inicio: proximo, periodo_fin: fin });
+    const pagos = await pagosDe(e.suscripcionId);
+    expect(pagos[1]).toEqual({ status: 'pending_review', period_start: proximo, period_end: fin, amount: '30000.00', payment_method: 'purchase_order' });
+
+    const s = await ctx.pg.query<{ status: string; next_billing_date: string }>(
+      `SELECT status, to_char(next_billing_date, 'YYYY-MM-DD') AS next_billing_date FROM subscriptions WHERE id = $1`,
+      [e.suscripcionId],
+    );
+    expect(s.rows[0]).toEqual({ status: 'active', next_billing_date: proximo }); // RN-37.4
+    const audit = await ctx.pg.query<{ module: string; entity_type: string }>(
+      `SELECT module, entity_type FROM audit_log WHERE action = 'renewal_payment_submitted' AND entity_id = $1`,
+      [res.body.pago_id],
+    );
+    expect(audit.rows).toEqual([{ module: 'b2b', entity_type: 'subscription_payments' }]);
+    expect((await ctx.pg.query(`SELECT 1 FROM notifications WHERE type = 'pago_b2b_informado' AND related_entity_id = $1`, [e.suscripcionId])).rows.length).toBeGreaterThan(0);
+    expect((await ctx.pg.query(`SELECT 1 FROM outbox_emails WHERE template = 'pago_b2b_informado' AND recipient = $1`, [e.encargado.email])).rows).toHaveLength(1);
+    expect((await ver(e)).body.puede_informar_renovacion).toBe(false);
+  });
+
+  it('A4 / RN-37.2: doble envío y envíos simultáneos dejan UN solo comprobante del período', async () => {
+    const e = await suscripta();
+    await activar(e.suscripcionId);
+    const [r1, r2] = await Promise.all([informar(e), informar(e)]);
+    expect([r1.status, r2.status].sort()).toEqual([201, 409]);
+    const perdedor = r1.status === 409 ? r1 : r2;
+    expect(perdedor.body.type).toBe('urn:acalud:problema:comprobante-ya-informado');
+    expect(perdedor.body.detail).toBe('Ya informaste un comprobante para este período y está en revisión.');
+    expect(await pagosDe(e.suscripcionId)).toHaveLength(2);
+  });
+
+  it('A6: en pending_payment no se informa una renovación', async () => {
+    const e = await suscripta();
+    const res = await informar(e);
+    expect(res.status).toBe(409);
+    expect(res.body.detail).toBe('Tu suscripción está esperando la validación del pago inicial por Acalud: todavía no corresponde informar una renovación.');
+    const sin = await escuela();
+    expect((await informar(sin)).body.detail).toBe('Tu institución no tiene una suscripción.');
+  });
+
+  it('A3: sin archivo, con un tipo no permitido o un medio inválido → 422', async () => {
+    const e = await suscripta();
+    await activar(e.suscripcionId);
+    expect((await informar(e, {}, null)).body.detail).toBe('Adjuntá el comprobante de la transferencia.');
+    expect((await informar(e, {}, { contenido: Buffer.from('MZ ejecutable'), nombre: 'x.pdf' })).body.detail).toBe('El comprobante debe ser un PDF, JPG o PNG.');
+    expect((await informar(e, { metodo: 'mercado_pago' })).status).toBe(422); // N1: renovaciones sin MP
+    expect(await pagosDe(e.suscripcionId)).toHaveLength(1);
+  });
+});
+
+describe('CU-37 · A5 reemplazar un comprobante rechazado', () => {
+  it('pago inicial rechazado en pending_payment: nuevo comprobante del mismo período; el rechazado queda', async () => {
+    const e = await suscripta();
+    await ctx.pg.query(`UPDATE subscription_payments SET status = 'rejected', rejection_reason = 'Ilegible' WHERE subscription_id = $1`, [e.suscripcionId]);
+    const rechazado = (await ver(e)).body.pagos[0] as { id: string; periodo_inicio: string };
+    const res = await informar(e, { reemplaza_pago_id: rechazado.id });
+    expect(res.status).toBe(201);
+    expect(res.body.periodo_inicio).toBe(rechazado.periodo_inicio);
+    const pagos = await pagosDe(e.suscripcionId);
+    expect(pagos.map((p) => p.status)).toEqual(['rejected', 'pending_review']); // RN-37.3
+    expect(pagos[1]!.period_end).toBe(pagos[0]!.period_end);
+    const s = await ctx.pg.query<{ status: string }>(`SELECT status FROM subscriptions WHERE id = $1`, [e.suscripcionId]);
+    expect(s.rows[0]!.status).toBe('pending_payment');
+    // Ya no es reemplazable, y un segundo reemplazo choca con el vigente (A4).
+    expect(((await ver(e)).body.pagos as { id: string; reemplazable: boolean }[]).find((p) => p.id === rechazado.id)!.reemplazable).toBe(false);
+    expect((await informar(e, { reemplaza_pago_id: rechazado.id })).status).toBe(409);
+  });
+
+  it('solo se reemplaza un rechazado (409); un pago de otra escuela → 404', async () => {
+    const e = await suscripta();
+    const vigente = (await ver(e)).body.pagos[0] as { id: string };
+    const res = await informar(e, { reemplaza_pago_id: vigente.id });
+    expect(res.status).toBe(409);
+    expect(res.body.detail).toBe('Solo se puede reemplazar un comprobante rechazado.');
+    const otra = await suscripta();
+    expect((await informar(otra, { reemplaza_pago_id: vigente.id })).status).toBe(404);
+  });
+
+  it('A8: si falla el almacenamiento, 503 y no se registra nada', async () => {
+    const e = await suscripta();
+    await activar(e.suscripcionId);
+    ctx.fallarSubidas(true);
+    try {
+      expect((await informar(e)).status).toBe(503);
+    } finally {
+      ctx.fallarSubidas(false);
+    }
+    expect(await pagosDe(e.suscripcionId)).toHaveLength(1);
+  });
+});

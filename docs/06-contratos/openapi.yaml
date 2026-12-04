@@ -1734,6 +1734,61 @@ paths:
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
+  /instituciones/{institucion_id}/suscripcion/pagos:
+    post:
+      tags: [institucional]
+      summary: Informar el comprobante de renovación o reemplazar uno rechazado (CU-37 v2, pasos 4–10, A3–A6, A8)
+      description: >
+        Renovación (sin reemplaza_pago_id): suscripción active o past_due; período desde
+        next_billing_date (+1 mes/año), importe acordado. Reemplazo (A5): mismo período e importe del
+        pago rechazado, también en pending_payment; el rechazado queda como historial (RN-37.3).
+        Crea el pago pending_review con la suscripción bloqueada; nunca cambia la suscripción
+        (RN-37.4). Comprobante PDF/JPG/PNG real hasta 5 MB. Solo transferencia u orden de compra (N1).
+      operationId: informarPagoSuscripcion
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [metodo, comprobante]
+              properties:
+                metodo: { type: string, enum: [transfer, purchase_order] }
+                reemplaza_pago_id: { type: string, format: uuid }
+                comprobante: { type: string, format: binary }
+      responses:
+        '201':
+          description: Comprobante registrado (en revisión)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [pago_id, periodo_inicio, periodo_fin]
+                properties:
+                  pago_id: { type: string, format: uuid }
+                  periodo_inicio: { type: string, format: date }
+                  periodo_fin: { type: string, format: date }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: >
+            A4: ya hay un comprobante vigente del período (type urn:acalud:problema:comprobante-ya-informado).
+            A6: la suscripción no admite pagos. A5: el pago a reemplazar no está rechazado.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+        '503':
+          description: 'A8: no se pudo guardar el comprobante; nada cambió'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /instituciones/{institucion_id}/inventario:
     get:
       tags: [institucional]

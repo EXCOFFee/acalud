@@ -97,6 +97,23 @@ export class VerPresupuestoEncargado {
 }
 
 /**
+ * CU-18 A4 / CU-37 A3: comprobante presente, PDF/JPG/PNG REAL (RNF-02: por su firma, no por la
+ * extensión) y hasta 5 MB, con el error específico de cada caso.
+ */
+export function validarComprobante(
+  comprobante: Buffer | null,
+  metodo: 'transfer' | 'purchase_order',
+): { tipo: string; extension: string } {
+  if (comprobante === null || comprobante.length === 0) {
+    throw new ComprobanteInvalido(metodo === 'purchase_order' ? 'Adjuntá la orden de compra.' : 'Adjuntá el comprobante de la transferencia.');
+  }
+  if (comprobante.length > TAMANIO_MAXIMO_COMPROBANTE) throw new ComprobanteInvalido('El comprobante no puede superar los 5 MB.');
+  const tipo = detectarTipoReal(comprobante);
+  if (tipo === null) throw new ComprobanteInvalido('El comprobante debe ser un PDF, JPG o PNG.');
+  return tipo;
+}
+
+/**
  * Pasos 2 y 9 (A2, A5, RN-18.1, RN-18.2): sobre la fila ya bloqueada, ¿se puede aprobar?
  * Una cotización de otra escuela responde 404, sin revelar que existe.
  */
@@ -133,12 +150,7 @@ export class AprobarPresupuestoConComprobante {
   }): Promise<{ suscripcionId: string; numero: number }> {
     // Paso 8 / A4: validaciones del envío, con el error específico de cada caso.
     if (!input.aceptaComodato) throw new ComodatoNoAceptado();
-    if (input.comprobante === null || input.comprobante.length === 0) {
-      throw new ComprobanteInvalido(input.metodo === 'purchase_order' ? 'Adjuntá la orden de compra.' : 'Adjuntá el comprobante de la transferencia.');
-    }
-    if (input.comprobante.length > TAMANIO_MAXIMO_COMPROBANTE) throw new ComprobanteInvalido('El comprobante no puede superar los 5 MB.');
-    const tipo = detectarTipoReal(input.comprobante); // RNF-02: por contenido, no por extensión
-    if (tipo === null) throw new ComprobanteInvalido('El comprobante debe ser un PDF, JPG o PNG.');
+    const tipo = validarComprobante(input.comprobante, input.metodo);
 
     // A2: si venció, queda expired aunque la aprobación se rechace (transacción aparte).
     await this.uow.transaccion(async (repos) => {

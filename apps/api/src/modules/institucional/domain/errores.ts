@@ -466,3 +466,34 @@ export class PagoSinComprobante extends ErrorDeDominio {
     super('Este pago no tiene un comprobante adjunto.');
   }
 }
+
+/** CU-37 A6: el estado de la suscripción no admite informar pagos. → 409. */
+export class SuscripcionNoAdmitePagos extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly estado: string | null) {
+    const porEstado: Record<string, string> = {
+      pending_payment: 'Tu suscripción está esperando la validación del pago inicial por Acalud: todavía no corresponde informar una renovación.',
+      cancellation_requested: 'La baja de la suscripción está en curso: no corresponde informar pagos.',
+      retrieving: 'La baja de la suscripción está en curso: no corresponde informar pagos.',
+      closed: 'La suscripción está finalizada: no corresponde informar pagos.',
+      cancelled: 'La suscripción está finalizada: no corresponde informar pagos.',
+    };
+    super(estado === null ? 'Tu institución no tiene una suscripción.' : (porEstado[estado] ?? 'La suscripción no admite informar pagos en este momento.'));
+  }
+}
+
+/** CU-37 A4 / RN-37.2: ya hay un comprobante vigente para ese período (ej. doble envío). → 409. */
+export class ComprobanteYaInformado extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly estado: 'pending_review' | 'approved') {
+    super(`Ya informaste un comprobante para este período y está ${estado === 'approved' ? 'aprobado' : 'en revisión'}.`);
+  }
+}
+
+/** CU-37 A5: solo se reemplazan comprobantes rechazados. → 409. */
+export class PagoNoReemplazable extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Solo se puede reemplazar un comprobante rechazado.');
+  }
+}

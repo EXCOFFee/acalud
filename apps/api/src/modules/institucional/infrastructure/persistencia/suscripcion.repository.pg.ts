@@ -7,6 +7,7 @@ import type {
   EstadoPago,
   EstadoSuscripcion,
   PagoVista,
+  SuscripcionBloqueada,
   SuscripcionRepository,
   SuscripcionVista,
 } from '../../domain/ports/suscripcion.repository';
@@ -134,5 +135,68 @@ export class SuscripcionRepositoryPg implements SuscripcionRepository {
       [pagoId, institucionId],
     );
     return r.rows[0] ? { ruta: r.rows[0].receipt_url } : null;
+  }
+
+  async bloquearActual(institucionId: string): Promise<SuscripcionBloqueada | null> {
+    const r = await this.client.query<{
+      id: string;
+      status: EstadoSuscripcion;
+      billing_cycle: CicloFacturacion;
+      agreed_price: string;
+      next_billing_date: string | null;
+    }>(
+      `SELECT id, status, billing_cycle, agreed_price, ${FECHA('next_billing_date')} AS next_billing_date
+         FROM subscriptions WHERE institution_id = $1
+        ORDER BY created_at DESC LIMIT 1
+        FOR UPDATE`,
+      [institucionId],
+    );
+    const f = r.rows[0];
+    return f
+      ? { id: f.id, estado: f.status, ciclo: f.billing_cycle, precio: Number(f.agreed_price), proximoVencimiento: f.next_billing_date }
+      : null;
+  }
+
+  async pago(
+    suscripcionId: string,
+    pagoId: string,
+  ): Promise<{ estado: EstadoPago; periodoInicio: string; periodoFin: string; importe: number } | null> {
+    const r = await this.client.query<{ status: EstadoPago; period_start: string; period_end: string; amount: string }>(
+      `SELECT status, ${FECHA('period_start')} AS period_start, ${FECHA('period_end')} AS period_end, amount
+         FROM subscription_payments WHERE id = $1 AND subscription_id = $2`,
+      [pagoId, suscripcionId],
+    );
+    const f = r.rows[0];
+    return f ? { estado: f.status, periodoInicio: f.period_start, periodoFin: f.period_end, importe: Number(f.amount) } : null;
+  }
+
+  async vigenteDelPeriodo(suscripcionId: string, periodoInicio: string): Promise<'pending_review' | 'approved' | null> {
+    const r = await this.client.query<{ status: 'pending_review' | 'approved' }>(
+      `SELECT status FROM subscription_payments
+        WHERE subscription_id = $1 AND period_start = $2::date AND status IN ('pending_review', 'approved')
+        LIMIT 1`,
+      [suscripcionId, periodoInicio],
+    );
+    return r.rows[0]?.status ?? null;
+  }
+
+  async registrarPago(p: {
+    suscripcionId: string;
+    periodoInicio: string;
+    periodoFin: string | null;
+    ciclo: CicloFacturacion;
+    importe: number;
+    metodo: 'transfer' | 'purchase_order';
+    comprobante: string;
+  }): Promise<{ id: string; periodoFin: string }> {
+    const r = await this.client.query<{ id: string; period_end: string }>(
+      `INSERT INTO subscription_payments (subscription_id, period_start, period_end, amount, payment_method, receipt_url, status)
+       VALUES ($1, $2::date,
+               COALESCE($3::date, ($2::date + CASE WHEN $4::varchar = 'annual' THEN interval '1 year' ELSE interval '1 month' END)::date),
+               $5, $6, $7, 'pending_review')
+       RETURNING id, ${FECHA('period_end')} AS period_end`,
+      [p.suscripcionId, p.periodoInicio, p.periodoFin, p.ciclo, p.importe, p.metodo, p.comprobante],
+    );
+    return { id: r.rows[0]!.id, periodoFin: r.rows[0]!.period_end };
   }
 }
