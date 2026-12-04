@@ -58,3 +58,33 @@ export async function abrirPdf(obtener: () => Promise<string | Blob>): Promise<v
     throw e;
   }
 }
+
+/** CU-34 · Etiquetas de estado de suscripciones, tickets y pagos (Backoffice). */
+export const ESTADOS_SUSCRIPCION: Record<string, { etiqueta: string; variante: 'marca' | 'neutra' | 'ok' | 'off' }> = {
+  pending_payment: { etiqueta: 'Pendiente de activación', variante: 'marca' },
+  active: { etiqueta: 'Activa', variante: 'ok' },
+  past_due: { etiqueta: 'En mora', variante: 'off' },
+  cancellation_requested: { etiqueta: 'Baja solicitada', variante: 'neutra' },
+  retrieving: { etiqueta: 'En retiro', variante: 'neutra' },
+  closed: { etiqueta: 'Cerrada', variante: 'off' },
+  cancelled: { etiqueta: 'Cancelada', variante: 'off' },
+};
+export const ESTADOS_TICKET: Record<string, { etiqueta: string; variante: 'marca' | 'neutra' | 'ok' | 'off' }> = {
+  open: { etiqueta: 'Abierto', variante: 'marca' },
+  scheduled: { etiqueta: 'Agendado', variante: 'neutra' },
+  in_progress: { etiqueta: 'En curso', variante: 'neutra' },
+  resolved: { etiqueta: 'Resuelto', variante: 'ok' },
+  closed: { etiqueta: 'Cerrado', variante: 'off' },
+};
+export const TIPOS_TICKET: Record<string, string> = {
+  maintenance: 'Mantenimiento',
+  replacement: 'Reposición',
+  special_workshop: 'Jornada especial',
+  retrieval: 'Recupero',
+};
+export const ESTADOS_PAGO: Record<string, { etiqueta: string; variante: 'marca' | 'ok' | 'off' }> = {
+  pending_review: { etiqueta: 'Por revisar', variante: 'marca' },
+  approved: { etiqueta: 'Aprobado', variante: 'ok' },
+  rejected: { etiqueta: 'Rechazado', variante: 'off' },
+};
+export const METODOS_PAGO: Record<string, string> = { transfer: 'Transferencia', purchase_order: 'Orden de compra', mercado_pago: 'Mercado Pago' };

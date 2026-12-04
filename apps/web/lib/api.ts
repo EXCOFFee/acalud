@@ -585,6 +585,98 @@ export interface CopiaFlota {
   sin_prestamos: boolean;
 }
 
+/** CU-34 (v2) · Suscripciones, tickets y acta de recupero (Backoffice). */
+export interface SuscripcionAdminFila {
+  id: string;
+  numero_presupuesto: number;
+  institucion: string;
+  estado: EstadoSuscripcion;
+  ciclo: 'monthly' | 'annual';
+  precio: number;
+  inicio: string | null;
+  proximo_vencimiento: string | null;
+  pagos_por_revisar: number;
+  alerta: 'activar' | 'pago_por_revisar' | 'vence_pronto' | null;
+}
+
+export interface FichaSuscripcionAdmin {
+  id: string;
+  numero_presupuesto: number;
+  estado: EstadoSuscripcion;
+  ciclo: 'monthly' | 'annual';
+  precio: number;
+  inicio: string | null;
+  proximo_vencimiento: string | null;
+  jornadas_incluidas: number;
+  institucion: { id: string; razon_social: string; cuit: string; entidad_facturacion: string | null };
+  pagos: {
+    id: string;
+    periodo_inicio: string;
+    periodo_fin: string;
+    importe: number;
+    metodo: 'transfer' | 'purchase_order' | 'mercado_pago';
+    estado: EstadoPagoSuscripcion;
+    motivo_rechazo: string | null;
+    acreditado_en: string | null;
+    tiene_comprobante: boolean;
+  }[];
+  items: { producto_id: string; titulo: string; sku: string | null; cantidad: number; disponibles: { id: string; codigo: string; adquirida_en: string }[] }[];
+  asignados: { id: string; codigo: string; titulo: string; ubicacion: string; condicion: string }[];
+}
+
+export type TipoTicket = 'maintenance' | 'replacement' | 'special_workshop' | 'retrieval';
+export type EstadoTicket = 'open' | 'scheduled' | 'in_progress' | 'resolved' | 'closed';
+
+export interface TicketAdmin {
+  id: string;
+  tipo: TipoTicket;
+  estado: EstadoTicket;
+  institucion: string;
+  suscripcion_id: string;
+  codigo_ejemplar: string | null;
+  titulo_ejemplar: string | null;
+  descripcion: string;
+  fecha_agendada: string | null;
+  fuera_de_cupo: boolean;
+  creado_en: string;
+}
+
+export interface TicketAdminDetalle extends TicketAdmin {
+  notas_resolucion: string | null;
+  ejemplar: { id: string; codigo: string; producto_id: string; titulo: string; ubicacion: string; condicion: string; en_la_escuela: boolean } | null;
+  reemplazos_disponibles: { id: string; codigo: string }[];
+}
+
+export interface RecuperoFila {
+  ticket_id: string;
+  suscripcion_id: string;
+  institucion: string;
+  estado_ticket: EstadoTicket;
+  estado_suscripcion: EstadoSuscripcion;
+  fecha_retiro: string | null;
+  verificados: number;
+  total: number;
+}
+
+export interface RecuperoDetalle extends RecuperoFila {
+  numero_presupuesto: number;
+  ejemplares_vinculados: number;
+  items: {
+    id: string;
+    ejemplar_id: string;
+    codigo: string;
+    titulo: string;
+    condicion_recibida: 'intact' | 'incomplete' | 'damaged' | 'missing' | null;
+    cargo: number;
+    notas: string | null;
+    verificado_en: string | null;
+  }[];
+}
+
+export const PROBLEMA_FLOTA_INSUFICIENTE_ACTIVACION = 'urn:acalud:problema:flota-insuficiente-activacion';
+export const PROBLEMA_EJEMPLARES_NO_DISPONIBLES = 'urn:acalud:problema:ejemplares-no-disponibles';
+export const PROBLEMA_ACTA_INCOMPLETA = 'urn:acalud:problema:acta-incompleta';
+
 /** POST /instituciones (CU-16 v2). */
 export interface RegistrarInstitucionInput {
   nombre_legal: string;
@@ -1629,6 +1721,47 @@ export const api = {
   listarPaquetesAdmin: () => pedir<{ paquetes: PaqueteBase[] }>('GET', '/admin/paquetes'),
   crearPaqueteAdmin: (d: PaqueteBaseInput) => pedir<{ paquete: PaqueteBase }>('POST', '/admin/paquetes', d),
   actualizarPaqueteAdmin: (id: string, d: PaqueteBaseInput) => pedir<{ paquete: PaqueteBase }>('PUT', `/admin/paquetes/${id}`, d),
+  // CU-34 (v2) · suscripciones, tickets y acta de recupero.
+  listarSuscripcionesAdmin: (f: { estado?: EstadoSuscripcion | undefined; institucion?: string | undefined; pagina?: number; tamanio?: number } = {}) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') qs.set(k, String(v));
+    return pedir<{ datos: SuscripcionAdminFila[]; paginacion: { pagina: number; tamanio: number; total: number } }>('GET', `/admin/suscripciones?${qs.toString()}`);
+  },
+  verFichaSuscripcion: (id: string) => pedir<FichaSuscripcionAdmin>('GET', `/admin/suscripciones/${id}`),
+  comprobanteSuscripcionAdmin: (id: string, pagoId: string) =>
+    pedir<{ url: string; expira_en_segundos: number }>('GET', `/admin/suscripciones/${id}/pagos/${pagoId}/comprobante`),
+  activarSuscripcion: (id: string, ejemplares: string[], inicio: string | null) =>
+    pedir<{ numero_presupuesto: number; institucion: string; ejemplares: number; codigos: string[]; proximo_vencimiento: string }>(
+      'POST',
+      `/admin/suscripciones/${id}/activacion`,
+      { ejemplares, inicio },
+    ),
+  rechazarPagoSuscripcion: (id: string, pagoId: string, motivo: string) => pedir<void>('POST', `/admin/suscripciones/${id}/pagos/${pagoId}/rechazo`, { motivo }),
+  aprobarPagoRenovacion: (id: string, pagoId: string) =>
+    pedir<{ proximo_vencimiento: string; reactivada: boolean }>('POST', `/admin/suscripciones/${id}/pagos/${pagoId}/aprobacion`, {}),
+  pasarSuscripcionAMora: (id: string) => pedir<void>('POST', `/admin/suscripciones/${id}/mora`, {}),
+  listarTicketsAdmin: (f: { tipo?: TipoTicket | undefined; estado?: EstadoTicket | undefined; pagina?: number; tamanio?: number } = {}) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(f)) if (v !== undefined) qs.set(k, String(v));
+    return pedir<{ datos: TicketAdmin[]; paginacion: { pagina: number; tamanio: number; total: number } }>('GET', `/admin/tickets?${qs.toString()}`);
+  },
+  verTicketAdmin: (id: string) => pedir<TicketAdminDetalle>('GET', `/admin/tickets/${id}`),
+  agendarTicket: (id: string, fecha: string) => pedir<void>('POST', `/admin/tickets/${id}/agenda`, { fecha }),
+  iniciarTicket: (id: string) => pedir<void>('POST', `/admin/tickets/${id}/en-curso`, {}),
+  resolverTicket: (id: string, estado: 'resolved' | 'closed', notas: string) => pedir<void>('POST', `/admin/tickets/${id}/resolucion`, { estado, notas }),
+  retirarEjemplarTicket: (id: string) => pedir<{ codigo: string }>('POST', `/admin/tickets/${id}/retiro-ejemplar`, {}),
+  reemplazarEjemplarTicket: (id: string, ejemplar_id: string) => pedir<{ codigo: string }>('POST', `/admin/tickets/${id}/reemplazo`, { ejemplar_id }),
+  reingresarEjemplarTicket: (id: string) => pedir<{ codigo: string }>('POST', `/admin/tickets/${id}/reingreso`, {}),
+  listarRecuperos: (f: { estado?: EstadoTicket | undefined; pagina?: number; tamanio?: number } = {}) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(f)) if (v !== undefined) qs.set(k, String(v));
+    return pedir<{ datos: RecuperoFila[]; paginacion: { pagina: number; tamanio: number; total: number } }>('GET', `/admin/recuperos?${qs.toString()}`);
+  },
+  verRecupero: (id: string) => pedir<RecuperoDetalle>('GET', `/admin/recuperos/${id}`),
+  coordinarRetiro: (id: string, fecha: string) => pedir<void>('POST', `/admin/recuperos/${id}/coordinacion`, { fecha }),
+  verificarItemActa: (id: string, itemId: string, d: { condicion: 'intact' | 'incomplete' | 'damaged' | 'missing'; cargo: number; notas: string | null }) =>
+    pedir<void>('POST', `/admin/recuperos/${id}/items/${itemId}`, d),
+  cerrarSuscripcionConActa: (id: string) => pedir<{ ejemplares: number; cargo_total: number }>('POST', `/admin/recuperos/${id}/cierre`, {}),
   // CU-31 (v2) · inventario y compras a editoriales.
   listarComprasAdmin: (f: { editorial_id?: string | undefined; estado?: EstadoCompra | undefined; desde?: string | undefined; hasta?: string | undefined; pagina?: number; tamanio?: number } = {}) => {
     const qs = new URLSearchParams();

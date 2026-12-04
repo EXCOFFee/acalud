@@ -1455,3 +1455,10 @@ a {
     display: none !important;
   }
 }
+
+/* CU-34 · checklist de ejemplares a asignar: varias columnas en pantallas anchas. */
+.checklist-ejemplares {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: 0.2rem 1rem;
+}
