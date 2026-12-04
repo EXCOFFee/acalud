@@ -94,5 +94,34 @@ export function escenariosB2B(ctx: CtxApp) {
     };
   }
 
-  return { cuenta, dia, juego, suscripcion };
+  /** CU-34: activa la suscripción asignando los ejemplares más antiguos de cada juego (FIFO). */
+  async function activar(admin: string, suscripcionId: string): Promise<string[]> {
+    const ficha = (await ctx.request.get(`/api/v1/admin/suscripciones/${suscripcionId}`).set(bearer(admin))).body as {
+      items: { cantidad: number; disponibles: { id: string }[] }[];
+    };
+    const ids = ficha.items.flatMap((i) => i.disponibles.slice(0, i.cantidad).map((d) => d.id));
+    const res = await ctx.request.post(`/api/v1/admin/suscripciones/${suscripcionId}/activacion`).set(bearer(admin)).send({ ejemplares: ids });
+    if (res.status !== 200) throw new Error(`activación: ${res.status} ${JSON.stringify(res.body)}`);
+    return ids;
+  }
+
+  /** Miembro de la escuela (el alta real es CU-21): docente con el estado dado. */
+  async function miembro(institucionId: string, estado: 'active' | 'invited' | 'revoked' = 'active'): Promise<Cuenta & { miembroId: string }> {
+    const c = await cuenta();
+    const m = (
+      await ctx.pg.query<{ id: string }>(
+        `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at)
+         VALUES ($1, $2, $3, 'docente', $4::varchar, CASE WHEN $4::varchar = 'active' THEN now() END) RETURNING id`,
+        [institucionId, c.id, c.email, estado],
+      )
+    ).rows[0]!.id;
+    return { ...c, miembroId: m };
+  }
+
+  /** Miembro (institution_members.id) del Encargado de la escuela. */
+  async function encargadoDe(institucionId: string): Promise<string> {
+    return (await ctx.pg.query<{ id: string }>(`SELECT id FROM institution_members WHERE institution_id = $1 AND role = 'encargado'`, [institucionId])).rows[0]!.id;
+  }
+
+  return { cuenta, dia, juego, suscripcion, activar, miembro, encargadoDe };
 }

@@ -616,3 +616,51 @@ export class MembresiaNoActiva extends ErrorDeDominio {
     );
   }
 }
+
+/** CU-23 A1 / RN-04: solo el Encargado de Ludoteca registra salidas físicas. → 403. */
+export class SoloEncargadoPresta extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Solo el Encargado de Ludoteca puede registrar salidas físicas.');
+  }
+}
+
+/** CU-23 A1: la suscripción no está activa (informa el estado vigente). → 409. */
+export class PrestamosSuspendidos extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly estado: string | null) {
+    const porEstado: Record<string, string> = {
+      pending_payment: 'la suscripción todavía está pendiente de activación',
+      past_due: 'la suscripción está en mora',
+      cancellation_requested: 'la baja de la suscripción está en curso',
+      retrieving: 'se están retirando los ejemplares',
+      closed: 'la suscripción está cerrada',
+      cancelled: 'la suscripción está cancelada',
+    };
+    super(`No se pueden registrar préstamos: ${estado === null ? 'la escuela no tiene una ludoteca activa' : (porEstado[estado] ?? 'la suscripción no está activa')}.`);
+  }
+}
+
+/** CU-23 A4: el docente elegido no tiene acceso activo. Mensaje literal del CU. → 422. */
+export class DocenteSinAccesoActivo extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor() {
+    super('El docente seleccionado no posee acceso activo en la institución. Verificá su estado en el Plantel Docente.');
+  }
+}
+
+/** CU-23 A3 / RN-04 / RN-23.1: el ejemplar ya no está en estantería. Mensaje literal del CU. → 409. */
+export class EjemplarNoDisponibleParaPrestamo extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('El ejemplar seleccionado ya no se encuentra disponible en estantería. Elegí otra copia disponible.');
+  }
+}
+
+/** CU-23 A2: ejemplar con faltante menor; requiere confirmación explícita. → 409. */
+export class EjemplarIncompleto extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly nota: string | null) {
+    super(`El ejemplar tiene un faltante menor${nota ? `: ${nota}` : ''}. ¿Lo entregás igual o elegís otro ejemplar íntegro del mismo título?`);
+  }
+}

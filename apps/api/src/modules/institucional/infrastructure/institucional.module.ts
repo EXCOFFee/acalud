@@ -48,6 +48,8 @@ import { PAYMENT_PROVIDER, type PaymentProvider } from '../../../platform/pagos/
 import { WebhookMercadoPagoB2BController } from './http/webhook-mp-b2b.controller';
 import { SuscripcionController } from './http/suscripcion.controller';
 import { LudotecaController } from './http/ludoteca.controller';
+import { PrestamosController } from './http/prestamos.controller';
+import { RegistrarPrestamo, VerFormularioPrestamo, VerPrestamosAbiertos } from '../application/prestamos';
 import { VerCatalogoLudoteca, VerFichaLudoteca, VerMisEscuelas } from '../application/ludoteca';
 import { AdminSuscripcionesController } from './http/admin-suscripciones.controller';
 import { AdminTicketsController } from './http/admin-tickets.controller';
@@ -117,7 +119,7 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
 }
 
 @Module({
-  controllers: [SuscripcionController, LudotecaController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController, AdminTicketsController, AdminRecuperosController],
+  controllers: [SuscripcionController, LudotecaController, PrestamosController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController, AdminTicketsController, AdminRecuperosController],
   providers: [
     {
       provide: UOW_INSTITUCIONAL,
@@ -274,6 +276,21 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       provide: VerComprobanteAdmin,
       useFactory: (uow: UnidadDeTrabajoInstitucional, storage: StorageProvider): VerComprobanteAdmin => new VerComprobanteAdmin(uow, storage),
       inject: [UOW_INSTITUCIONAL, STORAGE_PROVIDER],
+    },
+    {
+      provide: VerFormularioPrestamo,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerFormularioPrestamo => new VerFormularioPrestamo(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: RegistrarPrestamo,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): RegistrarPrestamo => new RegistrarPrestamo(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerPrestamosAbiertos,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerPrestamosAbiertos => new VerPrestamosAbiertos(uow),
+      inject: [UOW_INSTITUCIONAL],
     },
     {
       provide: VerMisEscuelas,

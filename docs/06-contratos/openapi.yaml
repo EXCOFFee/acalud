@@ -1942,6 +1942,140 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '404': { $ref: '#/components/responses/Problem404' }
+  /instituciones/{institucion_id}/ludoteca/prestamos/formulario:
+    get:
+      tags: [institucional]
+      summary: Datos para registrar un préstamo físico (CU-23 v2, pasos 1–3)
+      description: Ejemplares en estantería (intactos o incompletos, con la última nota) y miembros activos. Solo el Encargado.
+      operationId: verFormularioPrestamo
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Formulario
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [estado_suscripcion, prestamos_habilitados, ejemplares, docentes]
+                properties:
+                  estado_suscripcion: { type: [string, 'null'] }
+                  prestamos_habilitados: { type: boolean }
+                  ejemplares:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, codigo, producto_id, titulo, condicion, ultima_nota]
+                      properties:
+                        id: { type: string, format: uuid }
+                        codigo: { type: string }
+                        producto_id: { type: string, format: uuid }
+                        titulo: { type: string }
+                        condicion: { type: string, enum: [intact, incomplete] }
+                        ultima_nota: { type: [string, 'null'] }
+                  docentes:
+                    type: array
+                    items:
+                      type: object
+                      required: [miembro_id, nombre, email, rol]
+                      properties:
+                        miembro_id: { type: string, format: uuid }
+                        nombre: { type: [string, 'null'] }
+                        email: { type: string }
+                        rol: { type: string, enum: [encargado, docente] }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+  /instituciones/{institucion_id}/ludoteca/prestamos:
+    get:
+      tags: [institucional]
+      summary: Préstamos abiertos de la ludoteca (CU-23 v2 paso 10 / CU-24 paso 1)
+      operationId: verPrestamosAbiertos
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Préstamos abiertos
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [prestamos]
+                properties:
+                  prestamos:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, ejemplar_id, codigo, titulo, docente, docente_miembro_id, curso, desde]
+                      properties:
+                        id: { type: string, format: uuid }
+                        ejemplar_id: { type: string, format: uuid }
+                        codigo: { type: string }
+                        titulo: { type: string }
+                        docente: { type: [string, 'null'] }
+                        docente_miembro_id: { type: string, format: uuid }
+                        curso: { type: string }
+                        desde: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+    post:
+      tags: [institucional]
+      summary: Registrar la salida física de un ejemplar (CU-23 v2, pasos 4–10, A1–A4)
+      description: >
+        Con el ejemplar bloqueado revalida suscripción activa, docente activo y ejemplar en
+        estantería ni dañado ni retirado (RN-04); el trigger y el índice único de préstamo abierto
+        (RN-23.1) son la última barrera. Curso sin datos de alumnos (RN-02). Audita
+        physical_loan_created y avisa al docente.
+      operationId: registrarPrestamo
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ejemplar_id, docente_miembro_id, curso]
+              properties:
+                ejemplar_id: { type: string, format: uuid }
+                docente_miembro_id: { type: string, format: uuid }
+                curso: { type: string, minLength: 1, maxLength: 80 }
+                confirmar_incompleto: { type: boolean, default: false, description: 'A2' }
+      responses:
+        '201':
+          description: Préstamo registrado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [prestamo_id, titulo, codigo, docente, curso]
+                properties:
+                  prestamo_id: { type: string, format: uuid }
+                  titulo: { type: string }
+                  codigo: { type: string }
+                  docente: { type: string }
+                  curso: { type: string }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: >
+            A1 préstamos suspendidos; A2 ejemplar incompleto (type urn:acalud:problema:ejemplar-incompleto);
+            A3 ejemplar no disponible (type urn:acalud:problema:ejemplar-no-disponible).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
   /instituciones/{institucion_id}/inventario:
     get:
       tags: [institucional]

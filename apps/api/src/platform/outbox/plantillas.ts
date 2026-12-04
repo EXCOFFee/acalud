@@ -425,6 +425,22 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         ),
       };
     }
+    // CU-23 paso 8: el docente retiró un juego de la ludoteca (habilita CU-26).
+    case 'prestamo_registrado': {
+      const escuela = escaparHtml(String(payload['institucion'] ?? ''));
+      const titulo = escaparHtml(String(payload['titulo'] ?? ''));
+      const codigo = escaparHtml(String(payload['codigo'] ?? ''));
+      const curso = escaparHtml(String(payload['curso'] ?? ''));
+      return {
+        asunto: `Retiraste ${enLinea(String(payload['titulo'] ?? 'un juego'))} de la ludoteca`,
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">Préstamo registrado</h1>
+           <p style="margin:0 0 12px;">Retiraste <strong>${titulo}</strong> (${codigo}) de la ludoteca de ${escuela} para <strong>${curso}</strong>.</p>
+           <p style="margin:0 0 20px;">Después de usarlo en clase, cargá la sesión áulica para el Proyecto Institucional.</p>
+           <p style="margin:0;">${boton(`${WEB}/institucion/ludoteca`, 'Ir a la ludoteca')}</p>`,
+        ),
+      };
+    }
     default:
       return null;
   }
