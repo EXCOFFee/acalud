@@ -441,6 +441,21 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         ),
       };
     }
+    // CU-24 paso 10: recordatorio para cargar la sesión del PI de un préstamo devuelto.
+    case 'recordatorio_sesion': {
+      const escuela = escaparHtml(String(payload['institucion'] ?? ''));
+      const titulo = escaparHtml(String(payload['titulo'] ?? ''));
+      const codigo = escaparHtml(String(payload['codigo'] ?? ''));
+      return {
+        asunto: `Cargá la sesión de ${enLinea(String(payload['titulo'] ?? 'tu clase'))}`,
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">¿Cómo fue la clase?</h1>
+           <p style="margin:0 0 12px;">Devolviste <strong>${titulo}</strong> (${codigo}) a la ludoteca de ${escuela}.</p>
+           <p style="margin:0 0 20px;">Cargá la sesión áulica para el Proyecto Institucional: te lleva un par de minutos.</p>
+           <p style="margin:0;">${boton(`${WEB}/institucion/ludoteca`, 'Cargar la sesión')}</p>`,
+        ),
+      };
+    }
     default:
       return null;
   }

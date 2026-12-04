@@ -116,3 +116,87 @@ describe('CU-23 · registrar préstamo físico (pasos 1–10)', () => {
     expect(mora.body.detail).toBe('No se pueden registrar préstamos: la suscripción está en mora.');
   });
 });
+
+describe('CU-24 · registrar la devolución física', () => {
+  /** Escuela con un préstamo abierto del primer ejemplar. */
+  async function conPrestamo() {
+    const e = await escuela();
+    const p = await prestar(e, {});
+    expect(p.status).toBe(201);
+    return { ...e, prestamoId: p.body.prestamo_id as string };
+  }
+  const devolver = (e: Awaited<ReturnType<typeof conPrestamo>>, body: Record<string, unknown>, token = e.encargado.token) =>
+    ctx.request.post(`/api/v1/instituciones/${e.institucionId}/ludoteca/prestamos/${e.prestamoId}/devolucion`).set(bearer(token)).send(body);
+  const ejemplar = async (id: string) =>
+    (await ctx.pg.query<{ location_status: string; condition_status: string }>(`SELECT location_status, condition_status FROM physical_copies WHERE id = $1`, [id])).rows[0]!;
+
+  it('íntegro: cierra el préstamo, vuelve a la estantería disponible y audita', async () => {
+    const e = await conPrestamo();
+    const res = await devolver(e, { condicion: 'intact' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ condicion: 'intact', ejemplar_id: e.ejemplares[0] });
+    expect(await ejemplar(e.ejemplares[0]!)).toEqual({ location_status: 'assigned_to_school', condition_status: 'intact' });
+    const l = await ctx.pg.query<{ return_condition: string; returned_at: Date | null }>(`SELECT return_condition, returned_at FROM physical_loans WHERE id = $1`, [e.prestamoId]);
+    expect(l.rows[0]!.return_condition).toBe('intact');
+    expect(l.rows[0]!.returned_at).not.toBeNull();
+    expect((await ctx.pg.query(`SELECT 1 FROM audit_log WHERE action = 'physical_loan_returned' AND entity_id = $1 AND module = 'b2b'`, [e.prestamoId])).rows).toHaveLength(1);
+    const cat = await ctx.request.get(`/api/v1/instituciones/${e.institucionId}/ludoteca/catalogo`).set(bearer(e.docente.token));
+    expect(cat.body.juegos[0]).toMatchObject({ disponibles: 2, prestados: 0 });
+  });
+
+  it('dañado: queda fuera de préstamo (RN-04) y la nota sirve de última nota (CU-23 A2)', async () => {
+    const e = await conPrestamo();
+    expect((await devolver(e, { condicion: 'damaged', notas: 'Tablero partido al medio' })).status).toBe(200);
+    expect(await ejemplar(e.ejemplares[0]!)).toEqual({ location_status: 'assigned_to_school', condition_status: 'damaged' });
+    expect((await prestar(e, {})).body.type).toBe('urn:acalud:problema:ejemplar-no-disponible');
+  });
+
+  it('A4: incompleto o dañado sin observaciones de 10+ caracteres → 422 con el mensaje del CU', async () => {
+    const e = await conPrestamo();
+    for (const body of [{ condicion: 'incomplete' }, { condicion: 'damaged', notas: 'roto' }]) {
+      const res = await devolver(e, body);
+      expect(res.status).toBe(422);
+      expect(res.body.detail).toBe('Detallá qué piezas faltan o qué daño presenta el ejemplar para el seguimiento patrimonial.');
+    }
+    expect((await ejemplar(e.ejemplares[0]!)).location_status).toBe('on_loan');
+    expect((await devolver(e, { condicion: 'incomplete', notas: 'Faltan 3 cartas del mazo azul' })).status).toBe(200);
+  });
+
+  it('A3: doble envío → 409 con la fecha', async () => {
+    const e = await conPrestamo();
+    const [r1, r2] = await Promise.all([devolver(e, { condicion: 'intact' }), devolver(e, { condicion: 'intact' })]);
+    expect([r1.status, r2.status].sort()).toEqual([200, 409]);
+    const perdedor = r1.status === 409 ? r1 : r2;
+    expect(perdedor.body.detail).toMatch(/^Este préstamo ya fue registrado como devuelto el \d{2}\/\d{2}\/\d{4}\.$/);
+  });
+
+  it('RN-24.2: sin sesiones no bloquea; con recordatorio avisa al docente', async () => {
+    const e = await conPrestamo();
+    const abiertos = await ctx.request.get(`/api/v1/instituciones/${e.institucionId}/ludoteca/prestamos`).set(bearer(e.encargado.token));
+    expect(abiertos.body.prestamos[0]).toMatchObject({ id: e.prestamoId, sesiones: 0 });
+    expect((await devolver(e, { condicion: 'intact', recordar_sesion: true })).status).toBe(200);
+    expect((await ctx.pg.query(`SELECT 1 FROM outbox_emails WHERE template = 'recordatorio_sesion' AND recipient = $1`, [e.docente.email])).rows).toHaveLength(1);
+  });
+
+  it('RN-24.3: en mora la devolución sigue habilitada; historial y filtros (A6)', async () => {
+    const e = await conPrestamo();
+    await ctx.pg.query(`UPDATE subscriptions SET status = 'past_due' WHERE id = $1`, [e.suscripcionId]);
+    expect((await devolver(e, { condicion: 'intact', notas: 'ok' })).status).toBe(200);
+    const historial = await ctx.request.get(`/api/v1/instituciones/${e.institucionId}/ludoteca/prestamos`).query({ estado: 'cerrados', docente_miembro_id: e.docente.miembroId }).set(bearer(e.encargado.token));
+    expect(historial.body.prestamos).toEqual([expect.objectContaining({ id: e.prestamoId, condicion_devolucion: 'intact', notas_devolucion: 'ok', devuelto_en: expect.any(String) })]);
+    expect((await ctx.request.get(`/api/v1/instituciones/${e.institucionId}/ludoteca/prestamos`).set(bearer(e.encargado.token))).body.prestamos).toEqual([]);
+  });
+
+  it('A1: un docente no registra devoluciones; un préstamo de otra escuela → 404', async () => {
+    const e = await conPrestamo();
+    const res = await devolver(e, { condicion: 'intact' }, e.docente.token);
+    expect(res.status).toBe(403);
+    expect(res.body.detail).toBe('Solo el Encargado de Ludoteca puede registrar devoluciones físicas.');
+    const otra = await conPrestamo();
+    const cruzado = await ctx.request
+      .post(`/api/v1/instituciones/${e.institucionId}/ludoteca/prestamos/${otra.prestamoId}/devolucion`)
+      .set(bearer(e.encargado.token))
+      .send({ condicion: 'intact' });
+    expect(cruzado.status).toBe(404);
+  });
+});

@@ -1992,16 +1992,29 @@ paths:
   /instituciones/{institucion_id}/ludoteca/prestamos:
     get:
       tags: [institucional]
-      summary: Préstamos abiertos de la ludoteca (CU-23 v2 paso 10 / CU-24 paso 1)
-      operationId: verPrestamosAbiertos
+      summary: Préstamos de la ludoteca, abiertos o historial (CU-23 v2 paso 10 / CU-24 v2 pasos 1–3, A6)
+      operationId: verPrestamos
       parameters:
         - name: institucion_id
           in: path
           required: true
           schema: { type: string, format: uuid }
+        - name: estado
+          in: query
+          required: false
+          schema: { type: string, enum: [abiertos, cerrados], default: abiertos }
+        - name: docente_miembro_id
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: q
+          in: query
+          required: false
+          description: Juego o código de inventario.
+          schema: { type: string, minLength: 1, maxLength: 100 }
       responses:
         '200':
-          description: Préstamos abiertos
+          description: Préstamos (abiertos por antigüedad; el historial, los devueltos más recientes primero)
           content:
             application/json:
               schema:
@@ -2012,7 +2025,7 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [id, ejemplar_id, codigo, titulo, docente, docente_miembro_id, curso, desde]
+                      required: [id, ejemplar_id, codigo, titulo, docente, docente_miembro_id, curso, desde, sesiones, devuelto_en, condicion_devolucion, notas_devolucion]
                       properties:
                         id: { type: string, format: uuid }
                         ejemplar_id: { type: string, format: uuid }
@@ -2022,6 +2035,10 @@ paths:
                         docente_miembro_id: { type: string, format: uuid }
                         curso: { type: string }
                         desde: { type: string, format: date-time }
+                        sesiones: { type: integer, minimum: 0, description: 'CU-24 paso 3: sesiones del PI cargadas para el préstamo' }
+                        devuelto_en: { type: [string, 'null'], format: date-time }
+                        condicion_devolucion: { type: [string, 'null'], enum: [intact, incomplete, damaged, null] }
+                        notas_devolucion: { type: [string, 'null'] }
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
@@ -2072,6 +2089,60 @@ paths:
           description: >
             A1 préstamos suspendidos; A2 ejemplar incompleto (type urn:acalud:problema:ejemplar-incompleto);
             A3 ejemplar no disponible (type urn:acalud:problema:ejemplar-no-disponible).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /instituciones/{institucion_id}/ludoteca/prestamos/{prestamo_id}/devolucion:
+    post:
+      tags: [institucional]
+      summary: Registrar la devolución física de un ejemplar (CU-24 v2, pasos 4–11, A1–A4)
+      description: >
+        Con el préstamo bloqueado cierra el préstamo (returned_at, condición y observaciones) y el
+        ejemplar vuelve a la estantería con la condición constatada; si es damaged queda fuera de
+        préstamo (RN-04). Incompleto o dañado exige observaciones de 10+ caracteres (A4). Habilitado
+        en cualquier estado de la suscripción (RN-24.3). Sin sesiones cargadas no bloquea; con
+        recordar_sesion avisa al docente (RN-24.2). Audita physical_loan_returned.
+      operationId: registrarDevolucion
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: prestamo_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [condicion]
+              properties:
+                condicion: { type: string, enum: [intact, incomplete, damaged] }
+                notas: { type: [string, 'null'], maxLength: 2000 }
+                recordar_sesion: { type: boolean, default: false }
+      responses:
+        '200':
+          description: Devolución registrada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [titulo, codigo, ejemplar_id, condicion, notas]
+                properties:
+                  titulo: { type: string }
+                  codigo: { type: string }
+                  ejemplar_id: { type: string, format: uuid }
+                  condicion: { type: string, enum: [intact, incomplete, damaged] }
+                  notas: { type: [string, 'null'] }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: A3 préstamo ya devuelto (type urn:acalud:problema:prestamo-ya-devuelto).
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }

@@ -49,7 +49,7 @@ import { WebhookMercadoPagoB2BController } from './http/webhook-mp-b2b.controlle
 import { SuscripcionController } from './http/suscripcion.controller';
 import { LudotecaController } from './http/ludoteca.controller';
 import { PrestamosController } from './http/prestamos.controller';
-import { RegistrarPrestamo, VerFormularioPrestamo, VerPrestamosAbiertos } from '../application/prestamos';
+import { RegistrarDevolucion, RegistrarPrestamo, VerFormularioPrestamo, VerPrestamos } from '../application/prestamos';
 import { VerCatalogoLudoteca, VerFichaLudoteca, VerMisEscuelas } from '../application/ludoteca';
 import { AdminSuscripcionesController } from './http/admin-suscripciones.controller';
 import { AdminTicketsController } from './http/admin-tickets.controller';
@@ -288,8 +288,13 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
       inject: [UOW_INSTITUCIONAL],
     },
     {
-      provide: VerPrestamosAbiertos,
-      useFactory: (uow: UnidadDeTrabajoInstitucional): VerPrestamosAbiertos => new VerPrestamosAbiertos(uow),
+      provide: VerPrestamos,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerPrestamos => new VerPrestamos(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: RegistrarDevolucion,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): RegistrarDevolucion => new RegistrarDevolucion(uow),
       inject: [UOW_INSTITUCIONAL],
     },
     {

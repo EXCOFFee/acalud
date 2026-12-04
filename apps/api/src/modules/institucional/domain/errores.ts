@@ -664,3 +664,27 @@ export class EjemplarIncompleto extends ErrorDeDominio {
     super(`El ejemplar tiene un faltante menor${nota ? `: ${nota}` : ''}. ¿Lo entregás igual o elegís otro ejemplar íntegro del mismo título?`);
   }
 }
+
+/** CU-24 A1 / RN-04: solo el Encargado de Ludoteca registra devoluciones físicas. → 403. */
+export class SoloEncargadoRecibeDevoluciones extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Solo el Encargado de Ludoteca puede registrar devoluciones físicas.');
+  }
+}
+
+/** CU-24 A3: el préstamo ya estaba devuelto (doble envío). Mensaje literal del CU. → 409. */
+export class PrestamoYaDevuelto extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly fecha: string) {
+    super(`Este préstamo ya fue registrado como devuelto el ${fecha}.`);
+  }
+}
+
+/** CU-24 A4: con faltantes o daño, las observaciones son obligatorias (10+ caracteres). Literal. → 422. */
+export class ObservacionesDevolucionFaltantes extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor() {
+    super('Detallá qué piezas faltan o qué daño presenta el ejemplar para el seguimiento patrimonial.');
+  }
+}
