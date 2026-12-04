@@ -35,14 +35,15 @@ export class SuscripcionRepositoryPg implements SuscripcionRepository {
       agreed_price: string;
       start_date: string | null;
       next_billing_date: string | null;
+      quote_number: string;
       informado: boolean;
     }>(
       `SELECT s.id, s.status, s.billing_cycle, s.agreed_price, ${FECHA('s.start_date')} AS start_date,
-              ${FECHA('s.next_billing_date')} AS next_billing_date,
+              ${FECHA('s.next_billing_date')} AS next_billing_date, q.quote_number,
               EXISTS (SELECT 1 FROM subscription_payments p
                        WHERE p.subscription_id = s.id AND p.period_start = s.next_billing_date
                          AND p.status IN ('pending_review', 'approved')) AS informado
-         FROM subscriptions s
+         FROM subscriptions s JOIN b2b_quotes q ON q.id = s.quote_id
         WHERE s.institution_id = $1
         ORDER BY s.created_at DESC LIMIT 1`,
       [institucionId],
@@ -56,6 +57,7 @@ export class SuscripcionRepositoryPg implements SuscripcionRepository {
       precio: Number(f.agreed_price),
       inicio: f.start_date,
       proximoVencimiento: f.next_billing_date,
+      numeroPresupuesto: Number(f.quote_number),
       proximoPeriodoInformado: f.informado,
     };
   }

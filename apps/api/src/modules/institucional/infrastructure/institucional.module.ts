@@ -157,7 +157,7 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
     },
     {
       provide: VerLudoteca,
-      useFactory: (uow: UnidadDeTrabajoInstitucional): VerLudoteca => new VerLudoteca(uow),
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerLudoteca => new VerLudoteca(uow, leerTransferenciaAcalud()),
       inject: [UOW_INSTITUCIONAL],
     },
     {

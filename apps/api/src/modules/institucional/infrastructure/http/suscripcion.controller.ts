@@ -90,6 +90,7 @@ export class SuscripcionController {
           precio: s.precio,
           inicio: s.inicio,
           proximo_vencimiento: s.proximoVencimiento,
+          numero_presupuesto: s.numeroPresupuesto,
         },
         puede_informar_renovacion: v.puedeInformarRenovacion,
         cotizaciones: v.cotizaciones.map((c) => ({
@@ -114,6 +115,7 @@ export class SuscripcionController {
           tiene_comprobante: p.tieneComprobante,
           reemplazable: p.reemplazable,
         })),
+        transferencia: v.transferencia,
       };
     } catch (e) {
       mapearError(e);

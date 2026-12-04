@@ -25,6 +25,8 @@ export interface SuscripcionVista {
   /** AAAA-MM-DD; null hasta que CU-34 la active. */
   inicio: string | null;
   proximoVencimiento: string | null;
+  /** Número del presupuesto que la originó (referencia para transferir, paso 5). */
+  numeroPresupuesto: number;
   /** RN-37.2: ¿ya hay un comprobante vigente (en revisión o aprobado) para el próximo período? */
   proximoPeriodoInformado: boolean;
 }

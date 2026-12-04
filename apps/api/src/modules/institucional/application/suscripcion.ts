@@ -8,6 +8,7 @@ import {
   SoloEncargadoVeSuscripcion,
   SuscripcionNoAdmitePagos,
 } from '../domain/errores';
+import type { DatosTransferenciaAcalud } from '../domain/ports/aprobacion.repository';
 import type { ReposInstitucional, UnidadDeTrabajoInstitucional } from '../domain/ports/institucion.repository';
 import type {
   CotizacionVista,
@@ -41,6 +42,8 @@ export interface VistaLudoteca {
   puedeInformarRenovacion: boolean;
   cotizaciones: CotizacionVista[];
   pagos: PagoVista[];
+  /** Paso 5: datos para transferir, solo si hay algo para pagar (renovación o reemplazo). */
+  transferencia: (DatosTransferenciaAcalud & { referencia: string }) | null;
 }
 
 /**
@@ -49,22 +52,32 @@ export interface VistaLudoteca {
  * misma que en CU-18 A2: los presupuestos enviados con vigencia vencida se muestran ya como vencidos.
  */
 export class VerLudoteca {
-  constructor(private readonly uow: UnidadDeTrabajoInstitucional) {}
+  constructor(
+    private readonly uow: UnidadDeTrabajoInstitucional,
+    private readonly transferencia: DatosTransferenciaAcalud,
+  ) {}
 
   async ejecutar(input: { institucionId: string; usuarioId: string }): Promise<VistaLudoteca> {
     return this.uow.transaccion(async (repos) => {
       await autorizarVistaSuscripcion(repos, input.institucionId, input.usuarioId);
       await repos.aprobacion.vencerPresupuestos(input.institucionId);
       const suscripcion = await repos.suscripcion.suscripcionActual(input.institucionId);
+      const puedeInformarRenovacion =
+        suscripcion !== null &&
+        (suscripcion.estado === 'active' || suscripcion.estado === 'past_due') &&
+        suscripcion.proximoVencimiento !== null &&
+        !suscripcion.proximoPeriodoInformado;
+      const pagos = await repos.suscripcion.pagos(input.institucionId);
+      const hayQuePagar = puedeInformarRenovacion || pagos.some((p) => p.reemplazable);
       return {
         suscripcion,
-        puedeInformarRenovacion:
-          suscripcion !== null &&
-          (suscripcion.estado === 'active' || suscripcion.estado === 'past_due') &&
-          suscripcion.proximoVencimiento !== null &&
-          !suscripcion.proximoPeriodoInformado,
+        puedeInformarRenovacion,
         cotizaciones: await repos.suscripcion.cotizaciones(input.institucionId),
-        pagos: await repos.suscripcion.pagos(input.institucionId),
+        pagos,
+        transferencia:
+          hayQuePagar && suscripcion !== null
+            ? { ...this.transferencia, referencia: `Suscripción · Presupuesto #${suscripcion.numeroPresupuesto}` }
+            : null,
       };
     });
   }

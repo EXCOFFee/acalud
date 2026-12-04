@@ -101,14 +101,15 @@ describe('CU-37 · ver suscripción, cotizaciones y pagos (pasos 1–3)', () => 
     const e = await escuela();
     const res = await ver(e);
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ suscripcion: null, puede_informar_renovacion: false, cotizaciones: [], pagos: [] });
+    expect(res.body).toEqual({ suscripcion: null, puede_informar_renovacion: false, cotizaciones: [], pagos: [], transferencia: null });
   });
 
   it('pending_payment: muestra la suscripción, la cotización aprobada y el pago en revisión; no admite renovar (A6)', async () => {
     const e = await suscripta();
     const res = await ver(e);
     expect(res.status).toBe(200);
-    expect(res.body.suscripcion).toEqual({ id: e.suscripcionId, estado: 'pending_payment', ciclo: 'monthly', precio: 30000, inicio: null, proximo_vencimiento: null });
+    expect(res.body.suscripcion).toEqual({ id: e.suscripcionId, estado: 'pending_payment', ciclo: 'monthly', precio: 30000, inicio: null, proximo_vencimiento: null, numero_presupuesto: e.numero });
+    expect(res.body.transferencia).toBeNull(); // nada para pagar todavía
     expect(res.body.puede_informar_renovacion).toBe(false);
     expect(res.body.cotizaciones).toEqual([
       expect.objectContaining({ id: e.cotizacionId, numero: e.numero, estado: 'approved', precio: 30000, tiene_pdf: true, valida_hasta: await dia(10) }),
@@ -126,6 +127,8 @@ describe('CU-37 · ver suscripción, cotizaciones y pagos (pasos 1–3)', () => 
     let res = await ver(e);
     expect(res.body.suscripcion).toMatchObject({ estado: 'active', inicio: await dia(0), proximo_vencimiento: proximo });
     expect(res.body.puede_informar_renovacion).toBe(true);
+    // Paso 5: datos para transferir con la referencia de la suscripción (CBU/alias sin configurar → null).
+    expect(res.body.transferencia).toEqual({ cbu: null, alias: null, cuit: null, referencia: `Suscripción · Presupuesto #${e.numero}` });
     await ctx.pg.query(
       `INSERT INTO subscription_payments (subscription_id, period_start, period_end, amount, payment_method, receipt_url, status)
        VALUES ($1, $2::date, ($2::date + interval '1 month')::date, 30000, 'transfer', 'x/y.pdf', 'pending_review')`,

@@ -4535,12 +4535,22 @@ components:
             referencia: { type: string }
     LudotecaInstitucional:
       type: object
-      required: [suscripcion, puede_informar_renovacion, cotizaciones, pagos]
+      required: [suscripcion, puede_informar_renovacion, cotizaciones, pagos, transferencia]
       properties:
+        transferencia:
+          type: [object, 'null']
+          description: Paso 5. Solo si hay algo para pagar (renovación o reemplazo); valores de configuración, pueden ser null.
+          required: [cbu, alias, cuit, referencia]
+          properties:
+            cbu: { type: [string, 'null'] }
+            alias: { type: [string, 'null'] }
+            cuit: { type: [string, 'null'] }
+            referencia: { type: string }
         suscripcion:
           type: [object, 'null']
-          required: [id, estado, ciclo, precio, inicio, proximo_vencimiento]
+          required: [id, estado, ciclo, precio, inicio, proximo_vencimiento, numero_presupuesto]
           properties:
+            numero_presupuesto: { type: integer }
             id: { type: string, format: uuid }
             estado: { type: string, enum: [pending_payment, active, past_due, cancellation_requested, retrieving, closed, cancelled] }
             ciclo: { type: string, enum: [monthly, annual] }
