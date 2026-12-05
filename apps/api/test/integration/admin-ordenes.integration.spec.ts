@@ -38,12 +38,12 @@ async function orden(opciones: { estado?: string; medio?: 'mercado_pago' | 'bank
     await ctx.pg.query<{ id: string }>(
       `INSERT INTO orders (order_number, order_type, user_id, status, shipping_method, shipping_cost, total_amount, payment_method, transfer_receipt_url,
                            shipping_street, shipping_number, shipping_city, shipping_province, shipping_postal_code)
-       VALUES ($1, 'b2c', $2, $3::order_status, 'home_delivery', 1500, 19498, $4, $5, 'Av. Siempreviva', '742', 'Rosario', 'Santa Fe', '2000') RETURNING id`,
+       VALUES ($1, 'b2c', $2, $3::order_status, 'home_delivery', 1500, 19500, $4, $5, 'Av. Siempreviva', '742', 'Rosario', 'Santa Fe', '2000') RETURNING id`,
       [numero, comprador.id, opciones.estado ?? 'pending', medio, medio === 'bank_transfer' ? (opciones.comprobante === undefined ? 'ordenes/c.pdf' : opciones.comprobante) : null],
     )
   ).rows[0]!.id;
   await ctx.pg.query(
-    `INSERT INTO order_items (order_id, product_id, product_name_snapshot, quantity, unit_price, discount_applied) VALUES ($1, $2, 'Fracciones Locas', 2, 9999, 10)`,
+    `INSERT INTO order_items (order_id, product_id, product_name_snapshot, quantity, unit_price, discount_applied) VALUES ($1, $2, 'Fracciones Locas', 2, 9000, 10)`,
     [id, producto],
   );
   if (opciones.vendida) {
@@ -59,7 +59,7 @@ describe('CU-32 · bandeja y ficha', () => {
     await orden({ estado: 'paid', vendida: true });
     const b = await api('get', '', { q: t.numero });
     expect(b.status).toBe(200);
-    expect(b.body.datos).toEqual([expect.objectContaining({ id: t.id, numero: t.numero, medio: 'bank_transfer', estado: 'pending', tiene_comprobante: true, total: 19498 })]);
+    expect(b.body.datos).toEqual([expect.objectContaining({ id: t.id, numero: t.numero, medio: 'bank_transfer', estado: 'pending', tiene_comprobante: true, total: 19500 })]);
     expect(b.body.contadores.transferencias_por_revisar).toBeGreaterThanOrEqual(1);
     expect(b.body.contadores.pagadas).toBeGreaterThanOrEqual(1);
     const pagadas = await api('get', '', { estado: 'paid', medio: 'mercado_pago', tamanio: 1 });
@@ -77,11 +77,11 @@ describe('CU-32 · bandeja y ficha', () => {
       estado: 'pending',
       comprador: { email: comprador.email },
       entrega: { calle: 'Av. Siempreviva', codigo_postal: '2000', servicio: 'home_delivery' },
-      totales: { subtotal: 19998, descuento: 1999.8, envio: 1500, total: 19498 },
+      totales: { subtotal: 20000, descuento: 2000, envio: 1500, total: 19500 },
       pago: { medio: 'bank_transfer', tiene_comprobante: true },
       acciones: ['confirmar_pago', 'cancelar'],
     });
-    expect(f.body.lineas).toEqual([expect.objectContaining({ titulo: 'Fracciones Locas', cantidad: 2, descuento_pct: 10, subtotal: 17998.2, sku: expect.any(String) })]);
+    expect(f.body.lineas).toEqual([expect.objectContaining({ titulo: 'Fracciones Locas', cantidad: 2, precio_unitario: 10000, descuento_pct: 10, subtotal: 18000, sku: expect.any(String) })]);
     expect((await api('get', `/${randomUUID()}`)).status).toBe(404);
   });
 });

@@ -38,8 +38,9 @@ describe('CU-32 · motivo, reembolso y totales', () => {
   it('reembolso solo si ya había cobrado', () => {
     expect([cobrada('pending'), cobrada('paid'), cobrada('preparing'), cobrada('under_review')]).toEqual([false, true, true, true]);
   });
-  it('línea con descuento por volumen', () => {
-    expect(totalesLinea(10000, 3, 10)).toEqual({ bruto: 30000, descuento: 3000, neto: 27000 });
-    expect(totalesLinea(999.99, 1, 0)).toEqual({ bruto: 999.99, descuento: 0, neto: 999.99 });
+  it('línea con descuento por volumen: unit_price ya viene descontado (lo cobrado)', () => {
+    expect(totalesLinea(9000, 3, 10)).toEqual({ lista: 10000, bruto: 30000, descuento: 3000, neto: 27000 });
+    expect(totalesLinea(999.99, 1, 0)).toEqual({ lista: 999.99, bruto: 999.99, descuento: 0, neto: 999.99 });
+    expect(totalesLinea(0, 2, 100)).toEqual({ lista: 0, bruto: 0, descuento: 0, neto: 0 });
   });
 });

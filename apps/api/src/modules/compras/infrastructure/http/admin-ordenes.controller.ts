@@ -98,7 +98,7 @@ export class AdminOrdenesController {
         estado: d.estado,
         comprador: d.comprador,
         entrega: { calle: d.entrega.calle, numero: d.entrega.numero, localidad: d.entrega.localidad, provincia: d.entrega.provincia, codigo_postal: d.entrega.codigoPostal, servicio: d.entrega.servicio },
-        lineas: lineas.map((l) => ({ sku: l.sku, titulo: l.titulo, cantidad: l.cantidad, precio_unitario: l.precioUnitario, descuento_pct: l.descuentoPct, subtotal: l.neto })),
+        lineas: lineas.map((l) => ({ sku: l.sku, titulo: l.titulo, cantidad: l.cantidad, precio_unitario: l.lista, descuento_pct: l.descuentoPct, subtotal: l.neto })),
         totales: {
           subtotal: r2(lineas.reduce((n, l) => n + l.bruto, 0)),
           descuento: r2(lineas.reduce((n, l) => n + l.descuento, 0)),

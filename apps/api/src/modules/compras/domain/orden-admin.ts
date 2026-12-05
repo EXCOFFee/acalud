@@ -56,10 +56,15 @@ export function validarMotivo(motivo: string): string | null {
 /** A4: la orden ya había cobrado → el correo al comprador menciona el reembolso. */
 export const cobrada = (estado: EstadoPedido): boolean => estado === 'paid' || estado === 'preparing' || estado === 'under_review';
 
-/** Paso 5: totales derivados de las líneas (el esquema guarda precio de lista y % por línea). */
-export function totalesLinea(precioUnitario: number, cantidad: number, descuentoPct: number): { bruto: number; descuento: number; neto: number } {
+/**
+ * Paso 5: totales derivados de las líneas. `order_items.unit_price` guarda el precio unitario YA
+ * descontado (lo que se cobró, `calcularCarrito`), junto al % aplicado; el precio de lista se
+ * reconstruye. Con 100 % de descuento el precio de lista no es recuperable y se informa igual al neto.
+ */
+export function totalesLinea(precioUnitarioCobrado: number, cantidad: number, descuentoPct: number): { lista: number; bruto: number; descuento: number; neto: number } {
   const r2 = (n: number) => Math.round(n * 100) / 100;
-  const bruto = r2(precioUnitario * cantidad);
-  const descuento = r2((bruto * descuentoPct) / 100);
-  return { bruto, descuento, neto: r2(bruto - descuento) };
+  const neto = r2(precioUnitarioCobrado * cantidad);
+  const lista = descuentoPct > 0 && descuentoPct < 100 ? r2(precioUnitarioCobrado / (1 - descuentoPct / 100)) : precioUnitarioCobrado;
+  const bruto = r2(lista * cantidad);
+  return { lista, bruto, descuento: r2(bruto - neto), neto };
 }
