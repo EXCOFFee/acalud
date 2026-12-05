@@ -53,6 +53,10 @@ tags:
     description: >
       CU-31 (v2) · Inventario y Compras a Editoriales: lotes mayoristas y de producción propia,
       stock B2C vs. flota en comodato y ejemplares serializados. Solo `role = admin`.
+  - name: admin-metricas
+    description: >
+      CU-36 (v2) · Métricas Comerciales Internas: ventas y margen B2C, reposición, cartera B2B,
+      flota en comodato y exportación auditada del resumen.
   - name: admin-resenas
     description: >
       CU-35 (v2) · Moderar Reseñas Pedagógicas: bandeja priorizada, ficha con trazabilidad,
@@ -5513,6 +5517,80 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '422': { $ref: '#/components/responses/Problem422' }
+  /admin/metricas:
+    get:
+      tags: [admin-metricas]
+      summary: Tablero comercial interno (CU-36 v2, pasos 3–7, A2, A3, A5, A6)
+      description: >
+        Solo lectura. Ventas y margen B2C (RN-36.1, RN-36.2: costo promedio ponderado de lotes
+        recibidos; sin lote, costo estimado con el margen referencial como margen sobre venta, V32),
+        alertas de stock con días de cobertura (V31, V34), cartera B2B y flota en comodato. Por
+        defecto, los últimos 30 días en hora argentina (V30). Los filtros gestion y
+        estado_suscripcion solo afectan a la cartera y la flota (V33). Porcentajes null = "N/D" (A2).
+      operationId: verMetricasAdmin
+      parameters:
+        - { name: desde, in: query, schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+        - name: editorial
+          in: query
+          description: Id de una editorial, "propia" (toda la marca propia) o "aliadas".
+          schema: { type: string }
+        - { name: producto_id, in: query, schema: { type: string, format: uuid } }
+        - { name: gestion, in: query, schema: { type: string, enum: [estatal, privada] } }
+        - { name: estado_suscripcion, in: query, schema: { type: string, enum: [pending_payment, active, past_due, cancellation_requested, retrieving, closed, cancelled] } }
+        - { name: umbral, in: query, schema: { type: integer, minimum: 0, maximum: 10000, default: 5 } }
+      responses:
+        '200':
+          description: Tablero consolidado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TableroMetricas' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '422':
+          description: A5 rango inválido (urn:acalud:problema:rango-fechas-invalido) o parámetros inválidos, con `errores`.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503':
+          description: A6 timeout o error de base de datos (urn:acalud:problema:metricas-no-disponibles).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /admin/metricas/exportar:
+    get:
+      tags: [admin-metricas]
+      summary: Exportar el resumen comercial (CU-36 v2, A4)
+      description: >
+        Mismos filtros que el tablero. Excel (6 hojas) o CSV (";" y coma decimal, BOM UTF-8, V36),
+        con los textos neutralizados contra inyección de fórmulas. Registra
+        commercial_report_exported en audit_log (módulo backoffice, RNF-06).
+      operationId: exportarMetricasAdmin
+      parameters:
+        - { name: formato, in: query, required: true, schema: { type: string, enum: [xlsx, csv] } }
+        - { name: desde, in: query, schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+        - { name: editorial, in: query, schema: { type: string } }
+        - { name: producto_id, in: query, schema: { type: string, format: uuid } }
+        - { name: gestion, in: query, schema: { type: string, enum: [estatal, privada] } }
+        - { name: estado_suscripcion, in: query, schema: { type: string, enum: [pending_payment, active, past_due, cancellation_requested, retrieving, closed, cancelled] } }
+        - { name: umbral, in: query, schema: { type: integer, minimum: 0, maximum: 10000, default: 5 } }
+      responses:
+        '200':
+          description: Archivo Acalud_Metricas_Comerciales_{desde}_a_{hasta}.xlsx|csv
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+            text/csv:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '422': { $ref: '#/components/responses/Problem422' }
+        '503':
+          description: A6 (urn:acalud:problema:metricas-no-disponibles).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /admin/suscripciones:
     get:
       tags: [admin-suscripciones]
@@ -6521,6 +6599,144 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
 
   schemas:
+    TableroMetricas:
+      type: object
+      description: CU-36 (v2) · tablero comercial interno. Montos en ARS; porcentajes null = "N/D".
+      required: [periodo, kpis, editoriales, productos, alertas_stock, cartera, flota]
+      properties:
+        periodo:
+          type: object
+          required: [desde, hasta, dias]
+          properties:
+            desde: { type: string, format: date }
+            hasta: { type: string, format: date }
+            dias: { type: integer }
+        kpis:
+          type: object
+          required: [ingresos_b2c, unidades, descuentos_volumen, margen, ingresos_b2b, conversion_b2b, ordenes_no_confirmadas]
+          properties:
+            ingresos_b2c:
+              type: object
+              description: Con filtro de editorial o producto, ordenes, total_con_envio y envio vienen en null (el envío no se imputa a juegos).
+              required: [ordenes, total_con_envio, envio, neto_productos]
+              properties:
+                ordenes: { type: [integer, 'null'] }
+                total_con_envio: { type: [number, 'null'] }
+                envio: { type: [number, 'null'] }
+                neto_productos: { type: number }
+            unidades: { type: integer }
+            descuentos_volumen: { type: number }
+            margen:
+              type: object
+              required: [monto, pct, productos_estimados, productos_sin_dato]
+              properties:
+                monto: { type: number }
+                pct: { type: [number, 'null'] }
+                productos_estimados: { type: integer }
+                productos_sin_dato: { type: integer }
+            ingresos_b2b:
+              type: object
+              required: [cobrado, recurrente_mensual]
+              properties:
+                cobrado: { type: number }
+                recurrente_mensual: { type: number, description: 'Suscripciones activas en equivalente mensual (V35)' }
+            conversion_b2b:
+              type: object
+              required: [emitidas, aprobadas, pct]
+              properties:
+                emitidas: { type: integer }
+                aprobadas: { type: integer }
+                pct: { type: [number, 'null'] }
+            ordenes_no_confirmadas:
+              type: object
+              required: [pendientes, canceladas]
+              properties:
+                pendientes: { type: integer }
+                canceladas: { type: integer }
+        editoriales:
+          type: array
+          items:
+            type: object
+            required: [id, nombre, propia, unidades, ventas, costo, margen, margen_pct, margen_referencial_pct, desvio_pp, con_estimados, con_sin_dato]
+            properties:
+              id: { type: [string, 'null'], format: uuid }
+              nombre: { type: string }
+              propia: { type: boolean }
+              unidades: { type: integer }
+              ventas: { type: number }
+              costo: { type: number }
+              margen: { type: number }
+              margen_pct: { type: [number, 'null'] }
+              margen_referencial_pct: { type: [number, 'null'] }
+              desvio_pp: { type: [number, 'null'] }
+              con_estimados: { type: boolean }
+              con_sin_dato: { type: boolean }
+        productos:
+          type: array
+          items:
+            type: object
+            required: [id, titulo, sku, editorial, unidades, ventas, descuento_volumen, costo, margen, margen_pct, origen_costo]
+            properties:
+              id: { type: string, format: uuid }
+              titulo: { type: string }
+              sku: { type: [string, 'null'] }
+              editorial: { type: [string, 'null'] }
+              unidades: { type: integer }
+              ventas: { type: number }
+              descuento_volumen: { type: number }
+              costo: { type: [number, 'null'] }
+              margen: { type: [number, 'null'] }
+              margen_pct: { type: [number, 'null'] }
+              origen_costo: { type: string, enum: [real, estimado, sin_dato] }
+        alertas_stock:
+          type: object
+          required: [umbral, datos]
+          properties:
+            umbral: { type: integer }
+            datos:
+              type: array
+              items:
+                type: object
+                required: [id, titulo, sku, editorial, stock, ultimo_costo, vendidas_periodo, cobertura_dias]
+                properties:
+                  id: { type: string, format: uuid }
+                  titulo: { type: string }
+                  sku: { type: [string, 'null'] }
+                  editorial: { type: [string, 'null'] }
+                  stock: { type: integer }
+                  ultimo_costo: { type: [number, 'null'] }
+                  vendidas_periodo: { type: integer }
+                  cobertura_dias: { type: [number, 'null'] }
+        cartera:
+          type: object
+          required: [por_estado, alertas]
+          properties:
+            por_estado: { type: object, additionalProperties: { type: integer } }
+            alertas:
+              type: array
+              items:
+                type: object
+                required: [id, numero_presupuesto, institucion, estado, proximo_vencimiento, precio, ciclo]
+                properties:
+                  id: { type: string, format: uuid }
+                  numero_presupuesto: { type: [integer, 'null'] }
+                  institucion: { type: string }
+                  estado: { type: string }
+                  proximo_vencimiento: { type: [string, 'null'], format: date }
+                  precio: { type: number }
+                  ciclo: { type: string, enum: [monthly, annual] }
+        flota:
+          type: object
+          required: [por_ubicacion, por_condicion, copias_activas, inversion, ingresos_b2b_acumulados, tickets_abiertos, tasa_tickets_pct, cargos_recupero]
+          properties:
+            por_ubicacion: { type: object, additionalProperties: { type: integer } }
+            por_condicion: { type: object, additionalProperties: { type: integer } }
+            copias_activas: { type: integer }
+            inversion: { type: number }
+            ingresos_b2b_acumulados: { type: number }
+            tickets_abiertos: { type: integer }
+            tasa_tickets_pct: { type: [number, 'null'] }
+            cargos_recupero: { type: number }
     Problem:
       type: object
       description: RFC 9457 Problem Details (platform/http/problem-details.filter.ts)

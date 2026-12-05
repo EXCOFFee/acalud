@@ -635,6 +635,74 @@ export interface FiltroOrdenesAdmin {
   tamanio?: number;
 }
 export const PROBLEMA_TRANSICION_ORDEN = 'urn:acalud:problema:transicion-orden-invalida';
+// CU-36 (v2) · Métricas Comerciales Internas.
+export interface FiltroMetricas {
+  desde?: string | undefined;
+  hasta?: string | undefined;
+  /** Id de editorial, "propia" o "aliadas". */
+  editorial?: string | undefined;
+  producto_id?: string | undefined;
+  gestion?: 'estatal' | 'privada' | undefined;
+  estado_suscripcion?: EstadoSuscripcion | undefined;
+  umbral?: number | undefined;
+}
+export interface TableroMetricas {
+  periodo: { desde: string; hasta: string; dias: number };
+  kpis: {
+    ingresos_b2c: { ordenes: number | null; total_con_envio: number | null; envio: number | null; neto_productos: number };
+    unidades: number;
+    descuentos_volumen: number;
+    margen: { monto: number; pct: number | null; productos_estimados: number; productos_sin_dato: number };
+    ingresos_b2b: { cobrado: number; recurrente_mensual: number };
+    conversion_b2b: { emitidas: number; aprobadas: number; pct: number | null };
+    ordenes_no_confirmadas: { pendientes: number; canceladas: number };
+  };
+  editoriales: {
+    id: string | null;
+    nombre: string;
+    propia: boolean;
+    unidades: number;
+    ventas: number;
+    costo: number;
+    margen: number;
+    margen_pct: number | null;
+    margen_referencial_pct: number | null;
+    desvio_pp: number | null;
+    con_estimados: boolean;
+    con_sin_dato: boolean;
+  }[];
+  productos: {
+    id: string;
+    titulo: string;
+    sku: string | null;
+    editorial: string | null;
+    unidades: number;
+    ventas: number;
+    descuento_volumen: number;
+    costo: number | null;
+    margen: number | null;
+    margen_pct: number | null;
+    origen_costo: 'real' | 'estimado' | 'sin_dato';
+  }[];
+  alertas_stock: {
+    umbral: number;
+    datos: { id: string; titulo: string; sku: string | null; editorial: string | null; stock: number; ultimo_costo: number | null; vendidas_periodo: number; cobertura_dias: number | null }[];
+  };
+  cartera: {
+    por_estado: Partial<Record<EstadoSuscripcion, number>>;
+    alertas: { id: string; numero_presupuesto: number | null; institucion: string; estado: EstadoSuscripcion; proximo_vencimiento: string | null; precio: number; ciclo: 'monthly' | 'annual' }[];
+  };
+  flota: {
+    por_ubicacion: Record<string, number>;
+    por_condicion: Record<string, number>;
+    copias_activas: number;
+    inversion: number;
+    ingresos_b2b_acumulados: number;
+    tickets_abiertos: number;
+    tasa_tickets_pct: number | null;
+    cargos_recupero: number;
+  };
+}
 // CU-35 (v2) · Moderar Reseñas Pedagógicas.
 export type EstadoModeracion = 'flagged' | 'published' | 'hidden';
 export type FuenteVerificacion = 'b2c_order' | 'b2b_ludoteca';
@@ -1861,6 +1929,39 @@ export const api = {
   cancelarOrdenAdmin: (id: string, motivo: string) => pedir<{ numero: string; estado: 'cancelled'; unidades_restituidas: number }>('POST', `/admin/ordenes/${id}/cancelacion`, { motivo }),
   corregirTrackingOrdenAdmin: (id: string, tracking_code: string, motivo: string) =>
     pedir<{ numero: string; tracking_code: string }>('POST', `/admin/ordenes/${id}/tracking`, { tracking_code, motivo }),
+  // CU-36 (v2) · tablero comercial interno.
+  verMetricasAdmin: (f: FiltroMetricas = {}) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') qs.set(k, String(v));
+    return pedir<TableroMetricas>('GET', `/admin/metricas?${qs.toString()}`);
+  },
+  /** A4: la planilla llega como archivo (no JSON), así que no pasa por `pedir`. */
+  exportarMetricasAdmin: async (f: FiltroMetricas, formato: 'xlsx' | 'csv'): Promise<void> => {
+    const headers: Record<string, string> = {};
+    const token = tokenActual();
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const qs = new URLSearchParams({ formato });
+    for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') qs.set(k, String(v));
+    const res = await fetch(`${BASE}/api/v1/admin/metricas/exportar?${qs.toString()}`, { method: 'GET', credentials: 'include', headers });
+    if (!res.ok) {
+      let problema: ProblemDetails = {};
+      try {
+        problema = (await res.json()) as ProblemDetails;
+      } catch {
+        /* respuesta sin cuerpo */
+      }
+      throw new ApiError(res.status, problema);
+    }
+    const nombre = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `Acalud_Metricas_Comerciales_${f.desde ?? ''}_a_${f.hasta ?? ''}.${formato}`;
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nombre;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
   // CU-35 (v2) · moderación de reseñas.
   listarResenasAdmin: (f: FiltroResenasAdmin = {}) => {
     const qs = new URLSearchParams();

@@ -10,12 +10,15 @@ export function BarraHorizontal({
   valor,
   maximo,
   sufijo = '',
+  texto,
   onClick,
 }: {
   etiqueta: string;
   valor: number;
   maximo: number;
   sufijo?: string;
+  /** Valor ya formateado (p. ej. moneda); si falta, se muestra `valor` + `sufijo`. */
+  texto?: string | undefined;
   onClick?: () => void;
 }) {
   const porcentaje = maximo > 0 ? Math.max(4, Math.round((valor / maximo) * 100)) : 0;
@@ -24,8 +27,12 @@ export function BarraHorizontal({
       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: '0.2rem' }}>
         <span>{etiqueta}</span>
         <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
-          {valor}
-          {sufijo}
+          {texto ?? (
+            <>
+              {valor}
+              {sufijo}
+            </>
+          )}
         </span>
       </div>
       <div style={{ background: 'var(--superficie-2)', borderRadius: '999px', height: '0.6rem', overflow: 'hidden' }}>

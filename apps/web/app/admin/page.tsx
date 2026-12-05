@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Alerta, EstadoCarga, IconoCarpeta, IconoCarrito, IconoDado, IconoDocumento, IconoEscuela, IconoFavorito, IconoLibro, IconoPaquete } from '@/components/ui';
+import { Alerta, EstadoCarga, IconoCarpeta, IconoCarrito, IconoDado, IconoDocumento, IconoEscuela, IconoFavorito, IconoGraficoBarras, IconoLibro, IconoPaquete } from '@/components/ui';
 import { SiteNav } from '@/components/site-nav';
 import { api, ApiError } from '@/lib/api';
 
@@ -79,6 +79,10 @@ export default function AdminPage() {
             {/* CU-35 (v2) · moderación de reseñas. */}
             <Link className="boton boton--fantasma" href="/admin/resenas">
               <IconoFavorito size={18} /> Moderación de Reseñas Pedagógicas
+            </Link>
+            {/* CU-36 (v2) · tablero comercial interno. */}
+            <Link className="boton boton--fantasma" href="/admin/metricas">
+              <IconoGraficoBarras size={18} /> Métricas Comerciales Internas
             </Link>
           </div>
         ) : null}
