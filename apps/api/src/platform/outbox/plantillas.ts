@@ -397,6 +397,25 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         ),
       };
     }
+    // CU-20 paso 10: constancia de la baja al Encargado, con el inventario a restituir.
+    case 'baja_solicitada': {
+      const escuela = escaparHtml(String(payload['institucion'] ?? ''));
+      const numero = escaparHtml(String(payload['numero'] ?? ''));
+      const fecha = String(payload['fecha'] ?? '');
+      const fechaAr = /^\d{4}-\d{2}-\d{2}$/.test(fecha) ? `${fecha.slice(8, 10)}/${fecha.slice(5, 7)}/${fecha.slice(0, 4)}` : '';
+      const lista = Array.isArray(payload['ejemplares']) ? (payload['ejemplares'] as unknown[]).map((e) => `<li>${escaparHtml(String(e))}</li>`).join('') : '';
+      return {
+        asunto: enLinea(`Solicitud de cancelación registrada (Ticket #${String(payload['numero'] ?? '')})`),
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">Solicitud de cancelación #${numero}</h1>
+           <p style="margin:0 0 12px;">Registramos la baja del servicio de ludoteca de <strong>${escuela}</strong>. Desde ahora no se pueden registrar nuevos préstamos.</p>
+           ${fechaAr ? `<p style="margin:0 0 12px;">Fecha sugerida para el retiro: <strong>${escaparHtml(fechaAr)}</strong>.</p>` : ''}
+           ${lista ? `<p style="margin:0 0 8px;">Ejemplares a restituir:</p><ul style="margin:0 0 16px;padding-left:20px;">${lista}</ul>` : '<p style="margin:0 0 16px;">La escuela no tiene ejemplares asignados para restituir.</p>'}
+           <p style="margin:0 0 20px;">Acalud se pondrá en contacto para confirmar el retiro y emitir el acta de cierre.</p>
+           <p style="margin:0;">${boton(`${WEB}/institucion/suscripcion/cancelacion`, 'Ver el estado de la baja')}</p>`,
+        ),
+      };
+    }
     case 'ticket_actualizado': {
       const escuela = escaparHtml(String(payload['institucion'] ?? ''));
       const titulo = escaparHtml(String(payload['titulo'] ?? 'Novedades de tu solicitud'));

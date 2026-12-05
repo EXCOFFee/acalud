@@ -881,3 +881,69 @@ export class SolicitudInvalida extends ErrorDeDominio {
     super(errores.map((e) => e.mensaje).join(' '));
   }
 }
+
+// ── CU-20 (v2) · Solicitar Cancelación de Suscripción ─────────────────────────────────────────
+
+/** CU-20 A1. */
+export class SoloEncargadoCancela extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Solo el Encargado Institucional puede solicitar la cancelación del servicio.');
+  }
+}
+
+/** CU-20 precondición: la escuela no tiene suscripción. */
+export class SinSuscripcionParaCancelar extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('La escuela no tiene una suscripción para cancelar.');
+  }
+}
+
+/** CU-20 A2: ya hay un proceso de baja en curso. */
+export class BajaEnCurso extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly numero: number | null) {
+    super(`Ya existe un proceso de baja en curso${numero ? ` (Ticket #${numero})` : ''}.`);
+  }
+}
+
+/** CU-20 A2: la suscripción ya fue finalizada. */
+export class SuscripcionFinalizada extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('La suscripción ya fue finalizada.');
+  }
+}
+
+/** CU-20 A2: pendiente de pago → se ofrece cancelar el alta, sin acta. */
+export class AltaPendienteNoSeCancelaConActa extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('La suscripción todavía está pendiente de pago y no tiene ejemplares asignados: podés cancelar el alta pendiente sin acta de recupero.');
+  }
+}
+
+/** CU-20 A2: cancelar el alta solo aplica a una suscripción pendiente de pago. */
+export class NoEsAltaPendiente extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Solo se puede cancelar el alta de una suscripción pendiente de pago.');
+  }
+}
+
+/** CU-20 A3 / RN-20.1. */
+export class PrestamosAbiertosImpidenBaja extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Para iniciar la cancelación primero debés registrar la devolución física de todos los ejemplares prestados a docentes');
+  }
+}
+
+/** CU-20 A5: datos incompletos o fecha inválida, con el error de cada campo. */
+export class CancelacionInvalida extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(readonly errores: { campo: string; mensaje: string }[]) {
+    super(errores.map((e) => e.mensaje).join(' '));
+  }
+}

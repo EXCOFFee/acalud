@@ -101,6 +101,7 @@ import type { CuestionarioPiRepository } from './cuestionario-pi.repository';
 import type { SesionesAulicasRepository } from './sesiones-aulicas.repository';
 import type { DashboardPiRepository } from './dashboard-pi.repository';
 import type { SolicitudesServicioRepository } from './solicitudes-servicio.repository';
+import type { CancelacionRepository } from './cancelacion.repository';
 
 export interface ReposInstitucional {
   instituciones: InstitucionRepository;
@@ -124,6 +125,7 @@ export interface ReposInstitucional {
   sesionesAulicas: SesionesAulicasRepository;
   dashboardPi: DashboardPiRepository;
   solicitudesServicio: SolicitudesServicioRepository;
+  cancelacion: CancelacionRepository;
 }
 
 /** Unit of Work de este bounded context: commit total o rollback total (ADR-002). */

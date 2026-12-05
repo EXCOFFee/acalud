@@ -294,6 +294,18 @@ export default function SuscripcionPage() {
                     </Boton>
                   </div>
                 ) : null}
+                {/* CU-20 paso 1 / A2: baja del servicio o seguimiento de la baja en curso. */}
+                {s.estado !== 'closed' && s.estado !== 'cancelled' ? (
+                  <p style={{ margin: '1rem 0 0' }}>
+                    <Link className="boton boton--fantasma" href={`/institucion/suscripcion/cancelacion?institucion=${escuela}`}>
+                      {s.estado === 'cancellation_requested' || s.estado === 'retrieving'
+                        ? 'Ver el estado de la baja'
+                        : s.estado === 'pending_payment'
+                          ? 'Cancelar alta pendiente'
+                          : 'Solicitar Cancelación del Servicio'}
+                    </Link>
+                  </p>
+                ) : null}
               </section>
             ) : null}
 

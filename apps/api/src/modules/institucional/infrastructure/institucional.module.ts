@@ -47,6 +47,8 @@ import { CuestionarioPiController } from './http/cuestionario-pi.controller';
 import { SesionesAulicasController } from './http/sesiones-aulicas.controller';
 import { DashboardPiController } from './http/dashboard-pi.controller';
 import { SolicitudesServicioController } from './http/solicitudes-servicio.controller';
+import { CancelacionController } from './http/cancelacion.controller';
+import { CancelarAltaPendiente, SolicitarCancelacion, VerCancelacion } from '../application/cancelacion';
 import { CrearSolicitudServicio, VerFormularioSolicitud, VerSolicitudesServicio } from '../application/solicitudes-servicio';
 import { VerDashboardPi, VerSesionDashboard } from '../application/dashboard-pi';
 import { ExportarReportePi } from '../application/exportar-reporte-pi';
@@ -120,7 +122,7 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
 }
 
 @Module({
-  controllers: [SuscripcionController, LudotecaController, PrestamosController, CuestionarioPiController, SesionesAulicasController, DashboardPiController, SolicitudesServicioController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController, AdminTicketsController, AdminRecuperosController],
+  controllers: [SuscripcionController, LudotecaController, PrestamosController, CuestionarioPiController, SesionesAulicasController, DashboardPiController, SolicitudesServicioController, CancelacionController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController, AdminTicketsController, AdminRecuperosController],
   providers: [
     {
       provide: UOW_INSTITUCIONAL,
@@ -336,6 +338,21 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
     {
       provide: VerSolicitudesServicio,
       useFactory: (uow: UnidadDeTrabajoInstitucional): VerSolicitudesServicio => new VerSolicitudesServicio(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerCancelacion,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerCancelacion => new VerCancelacion(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: SolicitarCancelacion,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): SolicitarCancelacion => new SolicitarCancelacion(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: CancelarAltaPendiente,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): CancelarAltaPendiente => new CancelarAltaPendiente(uow),
       inject: [UOW_INSTITUCIONAL],
     },
     {

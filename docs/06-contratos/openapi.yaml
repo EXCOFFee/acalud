@@ -2936,6 +2936,158 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /instituciones/{institucion_id}/suscripcion/cancelacion:
+    get:
+      tags: [institucional]
+      summary: Inventario a restituir y estado de la baja (CU-20 v2 pasos 1–4, A1–A3)
+      description: >
+        Solo el Encargado activo. Devuelve la suscripción más reciente, los ejemplares asignados (acta),
+        los préstamos a docentes sin devolver (A3), el último ticket de retiro con el progreso del acta
+        (A2) y los motivos predefinidos (decisión V23).
+      operationId: verCancelacion
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Vista de la cancelación
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [suscripcion, ejemplares, prestamos_abiertos, retiro, motivos]
+                properties:
+                  suscripcion:
+                    oneOf:
+                      - type: 'null'
+                      - type: object
+                        required: [id, estado, ciclo, proximo_vencimiento, numero_presupuesto]
+                        properties:
+                          id: { type: string, format: uuid }
+                          estado: { type: string, enum: [pending_payment, active, past_due, cancellation_requested, retrieving, closed, cancelled] }
+                          ciclo: { type: string, enum: [monthly, annual] }
+                          proximo_vencimiento: { type: [string, 'null'], format: date }
+                          numero_presupuesto: { type: integer }
+                  ejemplares:
+                    type: array
+                    items:
+                      type: object
+                      required: [titulo, codigo, condicion]
+                      properties:
+                        titulo: { type: string }
+                        codigo: { type: string }
+                        condicion: { type: string }
+                  prestamos_abiertos:
+                    type: array
+                    items:
+                      type: object
+                      required: [titulo, codigo, docente, desde]
+                      properties:
+                        titulo: { type: string }
+                        codigo: { type: string }
+                        docente: { type: [string, 'null'] }
+                        desde: { type: string, format: date-time }
+                  retiro:
+                    oneOf:
+                      - type: 'null'
+                      - type: object
+                        required: [numero, estado, fecha, total, verificados]
+                        properties:
+                          numero: { type: integer }
+                          estado: { type: string, enum: [open, scheduled, in_progress, resolved, closed] }
+                          fecha: { type: [string, 'null'], format: date }
+                          total: { type: integer }
+                          verificados: { type: integer }
+                  motivos:
+                    type: array
+                    items:
+                      type: object
+                      required: [valor, texto]
+                      properties:
+                        valor: { type: string }
+                        texto: { type: string }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+    post:
+      tags: [institucional]
+      summary: Confirmar la solicitud de cancelación (CU-20 v2 pasos 5–11, A1–A7)
+      description: >
+        Con la suscripción bloqueada: revalida el estado (A2) y que no haya préstamos abiertos (A3,
+        RN-20.1). Pasa la suscripción a cancellation_requested, abre el ticket de retiro con el motivo,
+        la fecha sugerida, el horario y el contacto, precarga el acta con el 100 % de los ejemplares
+        asignados (RN-11) y los deja en pending_retrieval (bloquea préstamos, RN-04). Audita
+        subscription_cancellation_requested, avisa a Acalud y envía la constancia al Encargado.
+      operationId: solicitarCancelacion
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo, fecha, horario, contacto, confirmacion]
+              properties:
+                motivo: { type: string, enum: [presupuesto, bajo_uso, cambio_pi, insatisfaccion, otro_proveedor, otro] }
+                detalle: { type: string, maxLength: 2000, default: '', description: 'Obligatorio (10+ caracteres) si el motivo es otro' }
+                fecha: { type: string, format: date, description: 'Fecha sugerida para el retiro; hoy o posterior' }
+                horario: { type: string, maxLength: 120 }
+                contacto: { type: string, maxLength: 200 }
+                confirmacion: { type: boolean, description: 'Casilla "Confirmo que todos los ejemplares listados se encuentran reunidos…"' }
+      responses:
+        '201':
+          description: Baja registrada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [numero, ejemplares]
+                properties:
+                  numero: { type: integer, description: Número del ticket de retiro }
+                  ejemplares: { type: integer, description: Ejemplares incluidos en el acta }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: >
+            A2 baja en curso (urn:acalud:problema:baja-en-curso), suscripción finalizada o alta
+            pendiente de pago (urn:acalud:problema:alta-pendiente); A3 préstamos abiertos
+            (urn:acalud:problema:prestamos-abiertos).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: A5 (urn:acalud:problema:cancelacion-invalida) con `errores` por campo.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /instituciones/{institucion_id}/suscripcion/cancelacion-alta:
+    post:
+      tags: [institucional]
+      summary: Cancelar el alta pendiente de pago (CU-20 v2 A2, pending_payment)
+      description: Sin ejemplares asignados no hay acta ni retiro; la suscripción pasa a cancelled y se avisa a Acalud.
+      operationId: cancelarAltaPendiente
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204': { description: Alta cancelada }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: La suscripción no está pendiente de pago.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /instituciones/{institucion_id}/inventario:
     get:
       tags: [institucional]

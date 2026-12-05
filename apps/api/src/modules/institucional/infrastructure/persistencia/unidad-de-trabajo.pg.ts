@@ -24,6 +24,7 @@ import { CuestionarioPiRepositoryPg } from './cuestionario-pi.repository.pg';
 import { SesionesAulicasRepositoryPg } from './sesiones-aulicas.repository.pg';
 import { DashboardPiRepositoryPg } from './dashboard-pi.repository.pg';
 import { SolicitudesServicioRepositoryPg } from './solicitudes-servicio.repository.pg';
+import { CancelacionRepositoryPg } from './cancelacion.repository.pg';
 import { PrestamosRepositoryPg } from './prestamos.repository.pg';
 
 /**
@@ -59,6 +60,7 @@ export class UnidadDeTrabajoInstitucionalPg implements UnidadDeTrabajoInstitucio
         sesionesAulicas: new SesionesAulicasRepositoryPg(client),
         dashboardPi: new DashboardPiRepositoryPg(client),
         solicitudesServicio: new SolicitudesServicioRepositoryPg(client),
+        cancelacion: new CancelacionRepositoryPg(client),
       });
       await client.query('COMMIT');
       return resultado;

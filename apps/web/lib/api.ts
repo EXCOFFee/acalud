@@ -982,6 +982,25 @@ export interface SolicitudServicio {
   notas_resolucion: string | null;
   creada: string;
 }
+// CU-20 (v2): solicitud de cancelación de la suscripción.
+export interface VistaCancelacion {
+  suscripcion: { id: string; estado: EstadoSuscripcion; ciclo: 'monthly' | 'annual'; proximo_vencimiento: string | null; numero_presupuesto: number } | null;
+  ejemplares: { titulo: string; codigo: string; condicion: string }[];
+  prestamos_abiertos: { titulo: string; codigo: string; docente: string | null; desde: string }[];
+  retiro: { numero: number; estado: EstadoTicket; fecha: string | null; total: number; verificados: number } | null;
+  motivos: { valor: string; texto: string }[];
+}
+export interface PedidoCancelacion {
+  motivo: string;
+  detalle: string;
+  fecha: string;
+  horario: string;
+  contacto: string;
+  confirmacion: boolean;
+}
+export const PROBLEMA_BAJA_EN_CURSO = 'urn:acalud:problema:baja-en-curso';
+export const PROBLEMA_PRESTAMOS_ABIERTOS = 'urn:acalud:problema:prestamos-abiertos';
+export const PROBLEMA_ALTA_PENDIENTE = 'urn:acalud:problema:alta-pendiente';
 export const PROBLEMA_EJEMPLAR_PRESTADO = 'urn:acalud:problema:ejemplar-prestado';
 export const PROBLEMA_TICKET_EXISTENTE = 'urn:acalud:problema:ticket-existente';
 export const PROBLEMA_CUPO_AGOTADO = 'urn:acalud:problema:cupo-jornadas-agotado';
@@ -1564,6 +1583,10 @@ export const api = {
     institucionId: string,
     d: { tipo: TipoSolicitud; ejemplar_id: string | null; severidad: 'incomplete' | 'damaged' | null; descripcion: string; fecha: string | null; confirmar_fuera_de_cupo: boolean },
   ) => pedir<{ numero: number }>('POST', `/instituciones/${institucionId}/ludoteca/servicios`, d),
+  verCancelacion: (institucionId: string) => pedir<VistaCancelacion>('GET', `/instituciones/${institucionId}/suscripcion/cancelacion`),
+  solicitarCancelacion: (institucionId: string, d: PedidoCancelacion) =>
+    pedir<{ numero: number; ejemplares: number }>('POST', `/instituciones/${institucionId}/suscripcion/cancelacion`, d),
+  cancelarAltaPendiente: (institucionId: string) => pedir<void>('POST', `/instituciones/${institucionId}/suscripcion/cancelacion-alta`),
   // CU-28 (v2): panel unificado del PI y respuestas de cualquier sesión de la escuela.
   dashboardPi: (institucionId: string, filtro: FiltroDashboardPi = {}) => {
     const qs = new URLSearchParams();

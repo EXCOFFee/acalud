@@ -4,7 +4,7 @@ import { type CtxApp, levantarApp } from './helpers/app';
 import { bearer, escenariosB2B } from './helpers/b2b';
 
 // CU-34 (v2) A5 · Retiro, conciliación del Acta de Recupero (RN-11) y cierre — Backoffice.
-// La baja (cancellation_requested) y el acta precargada los crea CU-20 (todavía no implementado): por SQL.
+// La baja y el acta las crea CU-20; acá se preparan por SQL para aislar el Backoffice (el encadenado real está en cancelacion.integration.spec.ts).
 let ctx: CtxApp;
 let b2b: ReturnType<typeof escenariosB2B>;
 let admin: string;
