@@ -27,6 +27,7 @@ export default function PrestamosPage() {
   const [curso, setCurso] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [exito, setExito] = useState<string | null>(null);
+  const [servicio, setServicio] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [confirmarIncompleto, setConfirmarIncompleto] = useState<string | null>(null);
 
@@ -98,6 +99,7 @@ export default function PrestamosPage() {
       const r = await api.registrarPrestamo(escuela, { ejemplar_id: ejemplar, docente_miembro_id: docente, curso: curso.trim(), confirmar_incompleto: confirmar });
       setConfirmarIncompleto(null);
       // Paso 10, texto del CU.
+      setServicio(null);
       setExito(`Préstamo registrado: ${r.titulo} (${r.codigo}) entregado a ${r.docente} para ${r.curso}`);
       setEjemplar('');
       setCurso('');
@@ -133,7 +135,19 @@ export default function PrestamosPage() {
         {estado === 'cargando' ? <EstadoCarga>Cargando…</EstadoCarga> : null}
         {estado === 'error' ? <EstadoError titulo="No pudimos cargar los préstamos" /> : null}
         {estado === 'sin-permiso' ? <Alerta tipo="aviso">{aviso}</Alerta> : null}
-        {exito ? <Alerta tipo="ok">{exito}</Alerta> : null}
+        {exito ? (
+          <Alerta tipo="ok">
+            {exito}
+            {servicio ? (
+              <>
+                {' '}
+                <Boton variante="primario" href={servicio}>
+                  Solicitar Mantenimiento / Reposición a Acalud
+                </Boton>
+              </>
+            ) : null}
+          </Alerta>
+        ) : null}
 
         {estado === 'ok' && form ? (
           !form.prestamos_habilitados ? (
@@ -200,8 +214,9 @@ export default function PrestamosPage() {
             ejemplarADevolver={devolver}
             recargar={() => cargar(escuela)}
             alExpirar={alExpirar}
-            onExito={(m) => {
+            onExito={(m, s) => {
               setExito(m);
+              setServicio(s ?? null);
               window.scrollTo({ top: 0 });
             }}
           />

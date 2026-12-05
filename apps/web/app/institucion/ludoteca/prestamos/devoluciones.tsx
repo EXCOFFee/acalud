@@ -32,7 +32,8 @@ interface Props {
   ejemplarADevolver: string | null;
   recargar: () => Promise<void>;
   alExpirar: (err: unknown) => boolean;
-  onExito: (mensaje: string) => void;
+  /** `servicio`: CU-24 A2, enlace a CU-19 con el ejemplar y las observaciones precargados. */
+  onExito: (mensaje: string, servicio?: string) => void;
 }
 
 /** CU-24 (v2) · Préstamos activos, historial de devoluciones y registro de la devolución física. */
@@ -117,13 +118,17 @@ export function GestionPrestamos({ escuela, abiertos, cerrados, ejemplarADevolve
         recordar_sesion: elegido.sesiones === 0 && recordar,
       });
       setElegido(null);
-      // Paso 11 / A2: textos del CU. El botón a CU-19 se suma cuando exista ese caso de uso.
+      // Paso 11 / A2: textos del CU y, si volvió incompleto o dañado, el acceso a CU-19.
       onExito(
         r.condicion === 'intact'
           ? `Devolución registrada. ${r.titulo} (${r.codigo}) ya se encuentra disponible nuevamente en la ludoteca.`
           : r.condicion === 'damaged'
             ? 'Devolución registrada. El ejemplar quedó bloqueado automáticamente para nuevos préstamos por daño.'
             : 'Devolución registrada con advertencia de piezas faltantes.',
+        // A2: botón destacado a CU-19 con physical_copy_id y la descripción (return_notes) precargados.
+        r.condicion === 'intact'
+          ? undefined
+          : `/institucion/ludoteca/servicios/nueva?institucion=${escuela}&ejemplar=${r.ejemplar_id}&descripcion=${encodeURIComponent(r.notas ?? '')}`,
       );
       await recargar();
     } catch (err) {

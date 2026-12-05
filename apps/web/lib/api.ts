@@ -962,6 +962,30 @@ export interface MiJuegoAsignado {
   ultima_sesion_en: string | null;
 }
 
+/** CU-19 (v2) · Soporte y Servicios de Ludoteca. */
+export type TipoSolicitud = 'maintenance' | 'replacement' | 'special_workshop';
+export interface FormularioSolicitud {
+  estado_suscripcion: EstadoSuscripcion | null;
+  habilitado: boolean;
+  ejemplares: { id: string; codigo: string; titulo: string; condicion: string; ubicacion: string; ticket_activo: { numero: number; estado: EstadoTicket } | null }[];
+  cupo: { incluidas: number; usadas: number; periodo: { desde: string; hasta: string } } | null;
+}
+export interface SolicitudServicio {
+  id: string;
+  numero: number;
+  tipo: TipoSolicitud | 'retrieval';
+  estado: EstadoTicket;
+  descripcion: string;
+  fecha: string | null;
+  fuera_de_cupo: boolean;
+  ejemplar: { codigo: string; titulo: string } | null;
+  notas_resolucion: string | null;
+  creada: string;
+}
+export const PROBLEMA_EJEMPLAR_PRESTADO = 'urn:acalud:problema:ejemplar-prestado';
+export const PROBLEMA_TICKET_EXISTENTE = 'urn:acalud:problema:ticket-existente';
+export const PROBLEMA_CUPO_AGOTADO = 'urn:acalud:problema:cupo-jornadas-agotado';
+
 /** CU-28 (v2) · Dashboard y Reportes del PI. */
 export interface FiltroDashboardPi {
   suscripcion_id?: string | undefined;
@@ -1533,6 +1557,13 @@ export const api = {
     const cola = qs.toString() ? `?${qs.toString()}` : '';
     return pedir<MisSesiones>('GET', `/instituciones/${institucionId}/ludoteca/sesiones${cola}`);
   },
+  // CU-19 (v2): solicitudes de mantenimiento, reposición y jornadas especiales.
+  formularioSolicitud: (institucionId: string) => pedir<FormularioSolicitud>('GET', `/instituciones/${institucionId}/ludoteca/servicios/formulario`),
+  solicitudesServicio: (institucionId: string) => pedir<{ solicitudes: SolicitudServicio[] }>('GET', `/instituciones/${institucionId}/ludoteca/servicios`),
+  crearSolicitudServicio: (
+    institucionId: string,
+    d: { tipo: TipoSolicitud; ejemplar_id: string | null; severidad: 'incomplete' | 'damaged' | null; descripcion: string; fecha: string | null; confirmar_fuera_de_cupo: boolean },
+  ) => pedir<{ numero: number }>('POST', `/instituciones/${institucionId}/ludoteca/servicios`, d),
   // CU-28 (v2): panel unificado del PI y respuestas de cualquier sesión de la escuela.
   dashboardPi: (institucionId: string, filtro: FiltroDashboardPi = {}) => {
     const qs = new URLSearchParams();

@@ -134,6 +134,10 @@ export default function LudotecaPage() {
             <Link className="boton boton--fantasma" href={`/institucion/dashboard?institucion=${escuela}`}>
               Dashboard y Reportes del PI
             </Link>
+            {/* CU-19 paso 1 */}
+            <Link className="boton boton--fantasma" href={`/institucion/ludoteca/servicios?institucion=${escuela}`}>
+              Soporte y Servicios
+            </Link>
           </p>
         ) : null}
 
