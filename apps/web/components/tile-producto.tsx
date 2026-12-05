@@ -31,9 +31,9 @@ export function TileProducto({ semilla }: { semilla: string }) {
   return (
     <svg viewBox="0 0 100 100" width="46%" height="46%" style={{ opacity: 0.85 }} aria-hidden="true">
       <g transform={`rotate(${rotacion} ${centro} ${centro})`}>
-        <rect x="6" y="6" width="88" height="88" rx="16" fill="none" stroke="#fff" strokeWidth="4" opacity="0.9" />
+        <rect x="6" y="6" width="88" height="88" rx="16" fill="none" stroke="currentColor" strokeWidth="4" opacity="0.9" />
         {POSICIONES.slice(0, cantidad).map(([cx, cy], i) => (
-          <circle key={i} cx={cx} cy={cy} r="7.5" fill="#fff" />
+          <circle key={i} cx={cx} cy={cy} r="7.5" fill="currentColor" />
         ))}
       </g>
     </svg>

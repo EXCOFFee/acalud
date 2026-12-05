@@ -5,18 +5,18 @@ export interface Plantilla {
 
 function base(contenido: string): string {
   // Estilos inline: los clientes de email ignoran <style>.
-  return `<!doctype html><html lang="es"><body style="margin:0;background:#f3f1ea;padding:24px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#22302d;">
+  return `<!doctype html><html lang="es"><body style="margin:0;background:#f6f3f2;padding:24px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1c1b1b;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
-    <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="background:#fffdf8;border:1px solid #e4dfd1;border-radius:16px;overflow:hidden;">
-      <tr><td style="background:#234a43;padding:18px 28px;color:#fbf7ee;font-weight:700;font-size:18px;">Acalud</td></tr>
+    <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid #d2c1d5;border-radius:16px;overflow:hidden;">
+      <tr><td style="background:#670092;padding:18px 28px;color:#ffffff;font-weight:700;font-size:18px;">Acalud</td></tr>
       <tr><td style="padding:28px;line-height:1.55;">${contenido}</td></tr>
     </table>
-    <p style="color:#8a938c;font-size:12px;margin:16px 0 0;">Acalud · juegos educativos</p>
+    <p style="color:#4f4253;font-size:12px;margin:16px 0 0;">Acalud · juegos educativos</p>
   </td></tr></table></body></html>`;
 }
 
 function boton(href: string, texto: string): string {
-  return `<a href="${href}" style="display:inline-block;background:#2f5d54;color:#fff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:9px;">${texto}</a>`;
+  return `<a href="${href}" style="display:inline-block;background:#8a00c2;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:9px;">${texto}</a>`;
 }
 
 const WEB = process.env.WEB_BASE_URL ?? 'http://localhost:3001';
@@ -52,7 +52,7 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
           `<h1 style="font-size:22px;margin:0 0 12px;">Bienvenido/a a Acalud</h1>
            <p style="margin:0 0 20px;">Confirmá tu email para activar tu cuenta de docente.</p>
            <p style="margin:0 0 20px;">${boton(link, 'Verificar mi cuenta')}</p>
-           <p style="color:#566661;font-size:13px;margin:0;">Si el botón no anda, pegá este enlace en el navegador:<br>${link}</p>`,
+           <p style="color:#4f4253;font-size:13px;margin:0;">Si el botón no anda, pegá este enlace en el navegador:<br>${link}</p>`,
         ),
       };
     }
@@ -65,7 +65,7 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
           `<h1 style="font-size:22px;margin:0 0 12px;">Restablecer contraseña</h1>
            <p style="margin:0 0 20px;">Pediste recuperar el acceso a tu cuenta. El enlace vence en 30 minutos y se usa una sola vez.</p>
            <p style="margin:0 0 20px;">${boton(link, 'Elegir una contraseña nueva')}</p>
-           <p style="color:#566661;font-size:13px;margin:0;">Si no fuiste vos, ignorá este mail: tu contraseña sigue igual.<br>Enlace directo:<br>${link}</p>`,
+           <p style="color:#4f4253;font-size:13px;margin:0;">Si no fuiste vos, ignorá este mail: tu contraseña sigue igual.<br>Enlace directo:<br>${link}</p>`,
         ),
       };
     }
@@ -76,7 +76,7 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
           `<h1 style="font-size:22px;margin:0 0 12px;">Contraseña actualizada</h1>
            <p style="margin:0 0 20px;">Tu contraseña se cambió correctamente y se cerraron todas las sesiones abiertas.</p>
            <p style="margin:0;">${boton(`${WEB}/login`, 'Ingresar')}</p>
-           <p style="color:#566661;font-size:13px;margin:16px 0 0;">Si no fuiste vos, recuperá el acceso de inmediato y avisanos.</p>`,
+           <p style="color:#4f4253;font-size:13px;margin:16px 0 0;">Si no fuiste vos, recuperá el acceso de inmediato y avisanos.</p>`,
         ),
       };
     case 'confirmacion_compra': {
@@ -180,7 +180,7 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
           `<h1 style="font-size:22px;margin:0 0 12px;">Confirmá tu nuevo correo</h1>
            <p style="margin:0 0 20px;">Pediste cambiar el correo de tu cuenta de Acalud a esta dirección. El enlace vence en 24 horas y se usa una sola vez.</p>
            <p style="margin:0 0 20px;">${boton(link, 'Confirmar mi nuevo correo')}</p>
-           <p style="color:#566661;font-size:13px;margin:0;">Si no fuiste vos, ignorá este mail: tu correo actual sigue igual.<br>Enlace directo:<br>${link}</p>`,
+           <p style="color:#4f4253;font-size:13px;margin:0;">Si no fuiste vos, ignorá este mail: tu correo actual sigue igual.<br>Enlace directo:<br>${link}</p>`,
         ),
       };
     }
@@ -225,7 +225,7 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
           `<h1 style="font-size:22px;margin:0 0 12px;">Te invitaron a una ludoteca escolar</h1>
            <p style="margin:0 0 20px;"><strong>${escuela}</strong> te invitó a sumarte a su ludoteca como <strong>${rol}</strong>.</p>
            <p style="margin:0 0 20px;">${boton(link, 'Aceptar o rechazar la invitación')}</p>
-           <p style="color:#566661;font-size:13px;margin:0;">Vas a tener que iniciar sesión. Sumarte no afecta las otras escuelas donde ya participás.</p>`,
+           <p style="color:#4f4253;font-size:13px;margin:0;">Vas a tener que iniciar sesión. Sumarte no afecta las otras escuelas donde ya participás.</p>`,
         ),
       };
     }
@@ -240,7 +240,7 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
           `<h1 style="font-size:22px;margin:0 0 12px;">Te invitaron a una ludoteca escolar</h1>
            <p style="margin:0 0 20px;"><strong>${escuela}</strong> te invitó a sumarte a su ludoteca en Acalud. Primero creá tu cuenta con este mismo correo.</p>
            <p style="margin:0 0 20px;">${boton(link, 'Crear mi cuenta')}</p>
-           <p style="color:#566661;font-size:13px;margin:0;">Cuando verifiques tu correo, vas a ver la invitación en Acalud para aceptarla.</p>`,
+           <p style="color:#4f4253;font-size:13px;margin:0;">Cuando verifiques tu correo, vas a ver la invitación en Acalud para aceptarla.</p>`,
         ),
       };
     }

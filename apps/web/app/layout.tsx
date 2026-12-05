@@ -1,28 +1,19 @@
 import type { ReactNode } from 'react';
-import { Fraunces, IBM_Plex_Mono, Public_Sans } from 'next/font/google';
+import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import { ToastProvider } from '@/components/ui/toast';
 import './globals.css';
 
-// Fuentes variables self-hosted por next/font → funcionan offline en la APK (Capacitor).
-// Fraunces: serif cálida de contraste suave, para momentos de firma (hero, títulos grandes) —
-// deliberadamente no una serif de alto contraste ni una grotesque genérica.
-const display = Fraunces({
+// Identidad v2 (decisión 4, DESIGN.md de los mockups): Plus Jakarta Sans para títulos e Inter para
+// el cuerpo y las cifras. Self-hosted por next/font → funcionan offline en la APK (Capacitor).
+const display = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  axes: ['opsz', 'SOFT', 'WONK'],
+  weight: ['600', '700'],
   variable: '--fuente-display',
   display: 'swap',
 });
-const body = Public_Sans({
+const body = Inter({
   subsets: ['latin'],
   variable: '--fuente-body',
-  display: 'swap',
-});
-// Utilitaria: precios, KPIs, puntajes — la marca es "se mide en el aula", los números se leen
-// como datos, no como prosa.
-const utilitaria = IBM_Plex_Mono({
-  subsets: ['latin'],
-  weight: ['500', '600'],
-  variable: '--fuente-utilitaria',
   display: 'swap',
 });
 
@@ -33,7 +24,7 @@ export const metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="es-AR" className={`${display.variable} ${body.variable} ${utilitaria.variable}`}>
+    <html lang="es-AR" className={`${display.variable} ${body.variable}`}>
       <head>
         <script
           /* eslint-disable-next-line no-restricted-syntax */

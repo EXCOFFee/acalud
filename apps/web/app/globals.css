@@ -5,83 +5,93 @@
    ========================================================================== */
 
 :root {
-  --bg: #eef0e5;
-  --superficie: #f9faf4;
-  --superficie-2: #e6e8da;
-  --tinta: #22302d;
-  --tinta-suave: #566661;
-  --marca: #2f5d54;
-  --marca-fuerte: #234a43;
-  --acento: #c9801d;
-  --acento-suave: #f4e7cd;
-  /* Rojo ficha: tercer acento, deliberadamente distinto del rojo de error (más vívido, más
-     anaranjado) — solo para momentos de firma (pista de tablero, pips de dado), nunca semántico. */
-  --ficha: #e34a33;
-  --ficha-suave: #fbe2da;
-  --borde: #dcdfcd;
-  --error: #a53a2d;
-  --error-bg: #f7e5e1;
-  --ok: #2f6d4f;
-  --ok-bg: #e3f0e7;
+  /* Identidad v2 (decisión 4): paleta del DESIGN.md de los mockups (violeta #8A00C2 / #670092,
+     Plus Jakarta Sans + Inter). Modo oscuro derivado al estilo Material 3; todo par texto/fondo
+     verificado con contraste AA (≥ 4,5:1) y el anillo de foco ≥ 3:1. */
+  --bg: #fcf9f8;
+  --superficie: #ffffff;
+  --superficie-2: #f0eded;
+  --tinta: #1c1b1b;
+  --tinta-suave: #4f4253;
+  --marca: #8a00c2;
+  --marca-fuerte: #670092;
+  /* Texto sobre la marca y sobre el error: blanco en claro, tono muy oscuro en oscuro (Material 3). */
+  --sobre-marca: #ffffff;
+  --sobre-error: #ffffff;
+  --acento: #725000;
+  --acento-suave: #ffdea8;
+  /* Ficha: acento decorativo de firma (pista de tablero, pips), nunca semántico. */
+  --ficha: #ffba20;
+  --ficha-suave: #ffdea8;
+  --borde: #d2c1d5;
+  --error: #ba1a1a;
+  --error-bg: #ffdad6;
+  --ok: #006b54;
+  --ok-bg: #d7f3e9;
 
-  --font-display: var(--fuente-display, 'Fraunces', ui-serif, serif);
-  --font-body: var(--fuente-body, 'Public Sans', system-ui, sans-serif);
-  --font-utilitaria: var(--fuente-utilitaria, 'IBM Plex Mono', ui-monospace, monospace);
+  --font-display: var(--fuente-display, 'Plus Jakarta Sans', system-ui, sans-serif);
+  --font-body: var(--fuente-body, 'Inter', system-ui, sans-serif);
+  /* Cifras (precios, KPIs, puntajes): la misma Inter con números tabulares. */
+  --font-utilitaria: var(--fuente-body, 'Inter', system-ui, sans-serif);
 
-  --r-sm: 9px;
-  --r: 14px;
-  --r-lg: 22px;
-  --sombra: 0 1px 2px rgba(34, 48, 45, 0.04), 0 8px 24px -12px rgba(34, 48, 45, 0.18);
-  --sombra-suave: 0 1px 2px rgba(34, 48, 45, 0.05);
-  --anillo: 0 0 0 3px var(--superficie), 0 0 0 5px var(--acento);
+  --r-sm: 8px;
+  --r: 12px;
+  --r-lg: 16px;
+  --sombra: 0 1px 2px rgba(28, 27, 27, 0.05), 0 8px 24px -12px rgba(103, 0, 146, 0.18);
+  --sombra-suave: 0 1px 2px rgba(28, 27, 27, 0.06);
+  --anillo: 0 0 0 3px var(--superficie), 0 0 0 5px var(--marca);
 }
 
 :root[data-theme='dark'] {
   /* Controles nativos (scrollbar, date/select picker) siguen el tema del sistema. */
   color-scheme: dark;
-  --bg: #131715;
-  --superficie: #1b221f;
-  --superficie-2: #212a26;
-  --tinta: #edefe8;
-  --tinta-suave: #9aa59d;
-  --marca: #6bb3a1;
-  --marca-fuerte: #86c6b6;
-  --acento: #e8a944;
-  --acento-suave: #322818;
-  --ficha: #ff8266;
-  --ficha-suave: #3a2119;
-  --borde: #2c3530;
-  --error: #e0857a;
-  --error-bg: #2e1e1c;
-  --ok: #7fc79c;
-  --ok-bg: #16251c;
+  --bg: #141218;
+  --superficie: #1d1b20;
+  --superficie-2: #2b2930;
+  --tinta: #e6e1e5;
+  --tinta-suave: #cbc4cf;
+  --marca: #e9b3ff;
+  --marca-fuerte: #f7d9ff;
+  --sobre-marca: #310048;
+  --sobre-error: #690005;
+  --acento: #ffba20;
+  --acento-suave: #3a2a00;
+  --ficha: #ffba20;
+  --ficha-suave: #3a2a00;
+  --borde: #4a4550;
+  --error: #ffb4ab;
+  --error-bg: #410002;
+  --ok: #41deb4;
+  --ok-bg: #00382c;
   --sombra: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 30px -14px rgba(0, 0, 0, 0.6);
   --sombra-suave: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --anillo: 0 0 0 3px var(--superficie), 0 0 0 5px var(--acento);
+  --anillo: 0 0 0 3px var(--superficie), 0 0 0 5px var(--marca);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #131715;
-    --superficie: #1b221f;
-    --superficie-2: #212a26;
-    --tinta: #edefe8;
-    --tinta-suave: #9aa59d;
-    --marca: #6bb3a1;
-    --marca-fuerte: #86c6b6;
-    --acento: #e8a944;
-    --acento-suave: #322818;
-    --ficha: #ff8266;
-    --ficha-suave: #3a2119;
-    --borde: #2c3530;
-    --error: #e0857a;
-    --error-bg: #2e1e1c;
-    --ok: #7fc79c;
-    --ok-bg: #16251c;
+    --bg: #141218;
+    --superficie: #1d1b20;
+    --superficie-2: #2b2930;
+    --tinta: #e6e1e5;
+    --tinta-suave: #cbc4cf;
+    --marca: #e9b3ff;
+    --marca-fuerte: #f7d9ff;
+    --sobre-marca: #310048;
+    --sobre-error: #690005;
+    --acento: #ffba20;
+    --acento-suave: #3a2a00;
+    --ficha: #ffba20;
+    --ficha-suave: #3a2a00;
+    --borde: #4a4550;
+    --error: #ffb4ab;
+    --error-bg: #410002;
+    --ok: #41deb4;
+    --ok-bg: #00382c;
     --sombra: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 30px -14px rgba(0, 0, 0, 0.6);
     --sombra-suave: 0 1px 2px rgba(0, 0, 0, 0.3);
-    --anillo: 0 0 0 3px var(--superficie), 0 0 0 5px var(--acento);
+    --anillo: 0 0 0 3px var(--superficie), 0 0 0 5px var(--marca);
   }
 }
 
@@ -108,16 +118,14 @@ body {
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 
-/* La display (Fraunces) se reserva para el título de cada página (h1) y los momentos de firma
-   (.display) — h2/h3 usan la body en semibold, para que no cada tarjeta/diálogo lea como
-   titular de revista. */
+/* Títulos en Plus Jakarta Sans (DESIGN.md: headline 700, interlineado 1.2, -0,02em). h2/h3 usan
+   la del cuerpo en semibold, para que no cada tarjeta o diálogo lea como titular. */
 h1,
 .display {
   font-family: var(--font-display);
-  font-weight: 600;
-  font-optical-sizing: auto;
-  line-height: 1.05;
-  letter-spacing: -0.01em;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
   margin: 0;
 }
 h2,
@@ -308,7 +316,7 @@ a {
 }
 .boton--primario {
   background: var(--marca);
-  color: #fff;
+  color: var(--sobre-marca);
 }
 .boton--primario:hover:not(:disabled) {
   background: var(--marca-fuerte);
@@ -739,6 +747,7 @@ a {
   border: 2px solid var(--marca);
   color: var(--marca);
   font-family: var(--font-utilitaria);
+  font-variant-numeric: tabular-nums;
   font-size: 0.82rem;
   font-weight: 600;
 }
@@ -853,7 +862,7 @@ a {
   display: grid;
   place-items: center;
   background: linear-gradient(135deg, var(--marca) 0%, var(--marca-fuerte) 55%, var(--acento) 150%);
-  color: #fff;
+  color: var(--sobre-marca);
   line-height: 1;
 }
 .thumb--imagen {
@@ -895,6 +904,7 @@ a {
 }
 .juego__precio {
   font-family: var(--font-utilitaria);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   font-size: 1.05rem;
 }
@@ -938,6 +948,7 @@ a {
 }
 .ficha__precio {
   font-family: var(--font-utilitaria);
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   font-size: 1.9rem;
   margin: 0.2rem 0;
@@ -1058,7 +1069,7 @@ a {
 /* ---------- Botón: variantes adicionales + spinner ---------- */
 .boton--peligro {
   background: var(--error);
-  color: #fff;
+  color: var(--sobre-error);
 }
 .boton--peligro:hover:not(:disabled) {
   background: color-mix(in srgb, var(--error) 85%, black);
@@ -1752,17 +1763,17 @@ a {
 /* CU-28 · Colores de serie para gráficos de 2 series (validados con la skill dataviz:
    croma, banda de luminosidad, separación para daltonismo ≥ 8 ΔE y contraste ≥ 3:1). */
 :root {
-  --serie-1: #008a6e;
-  --serie-2: #c9801d;
+  --serie-1: #8a00c2;
+  --serie-2: #c27a00;
 }
 :root[data-theme='dark'] {
-  --serie-1: #26a184;
-  --serie-2: #c88a22;
+  --serie-1: #b061ee;
+  --serie-2: #c4871f;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --serie-1: #26a184;
-    --serie-2: #c88a22;
+    --serie-1: #b061ee;
+    --serie-2: #c4871f;
   }
 }
 
@@ -1901,7 +1912,7 @@ a {
   z-index: 200;
   padding: 0.7rem 1rem;
   background: var(--marca);
-  color: #fff;
+  color: var(--sobre-marca);
   border-radius: var(--r-sm);
   font-weight: 700;
   text-decoration: none;
