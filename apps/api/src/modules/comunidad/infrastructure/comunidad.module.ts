@@ -4,6 +4,15 @@ import { PG_POOL } from '../../../platform/db/pg.module';
 import { CambiarAvalResena, OcultarResena, PublicarResena, VerBandejaResenas, VerResenaAdmin } from '../application/moderar-resenas';
 import { UOW_MODERACION, type UnidadDeTrabajoModeracion } from '../domain/ports/moderacion-resenas.repository';
 import { AdminResenasController } from './http/admin-resenas.controller';
+import { ReportarResena, VerResenasDeJuego } from '../application/resenas-publicas';
+import {
+  RESENAS_PUBLICAS_REPOSITORY,
+  type ResenasPublicasRepository,
+  UOW_REPORTES,
+  type UnidadDeTrabajoReportes,
+} from '../domain/ports/resenas-publicas.repository';
+import { ResenasPublicasController } from './http/resenas-publicas.controller';
+import { ResenasPublicasRepositoryPg, UnidadDeTrabajoReportesPg } from './persistencia/resenas-publicas.repository.pg';
 import { UnidadDeTrabajoModeracionPg } from './persistencia/moderacion-resenas.repository.pg';
 import { ActualizarEncuesta } from '../application/actualizar-encuesta';
 import { AlternarEstadoEncuesta } from '../application/alternar-estado-encuesta';
@@ -44,7 +53,8 @@ import { CatalogoPedagogicoController } from './http/catalogo-pedagogico.control
 
 /** BC6 · Comunidad (CU-14/15/16/20/21) — completo. */
 @Module({
-  controllers: [AdminResenasController, 
+  controllers: [AdminResenasController,
+    ResenasPublicasController,
     AdminEncuestasController,
     EncuestasController,
     PropuestasController,
@@ -52,6 +62,11 @@ import { CatalogoPedagogicoController } from './http/catalogo-pedagogico.control
     CatalogoPedagogicoController,
   ],
   providers: [
+    // CU-07 (v2): reseñas en la ficha pública y su reporte (A5).
+    { provide: RESENAS_PUBLICAS_REPOSITORY, useFactory: (pool: Pool): ResenasPublicasRepository => new ResenasPublicasRepositoryPg(pool), inject: [PG_POOL] },
+    { provide: UOW_REPORTES, useFactory: (pool: Pool): UnidadDeTrabajoReportes => new UnidadDeTrabajoReportesPg(pool), inject: [PG_POOL] },
+    { provide: VerResenasDeJuego, useFactory: (r: ResenasPublicasRepository): VerResenasDeJuego => new VerResenasDeJuego(r), inject: [RESENAS_PUBLICAS_REPOSITORY] },
+    { provide: ReportarResena, useFactory: (u: UnidadDeTrabajoReportes): ReportarResena => new ReportarResena(u), inject: [UOW_REPORTES] },
     // CU-35 (v2): moderación de reseñas pedagógicas.
     { provide: UOW_MODERACION, useFactory: (pool: Pool): UnidadDeTrabajoModeracion => new UnidadDeTrabajoModeracionPg(pool), inject: [PG_POOL] },
     { provide: VerBandejaResenas, useFactory: (uow: UnidadDeTrabajoModeracion): VerBandejaResenas => new VerBandejaResenas(uow), inject: [UOW_MODERACION] },

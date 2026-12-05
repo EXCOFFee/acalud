@@ -1,148 +1,197 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Alerta, Boton, Dialogo, IconoCandado, IconoEscuela } from '@/components/ui';
+import { Alerta, Boton, Dialogo, EstadoCarga, EstadoError, Insignia, useToast } from '@/components/ui';
 import { BotonFavorito } from '@/components/favorito-boton';
 import { TileProducto } from '@/components/tile-producto';
+import { Estrellas, TarjetaJuego } from '@/components/tarjeta-juego';
 import { precioARS, SiteNav } from '@/components/site-nav';
-import { api, ApiError, type ContenidoDemo, type FavoritoResumen, type JuegoDetalle } from '@/lib/api';
+import {
+  api,
+  ApiError,
+  type FavoritoResumen,
+  type JuegoDetalle,
+  type JuegoResumen,
+  type MotivoReporte,
+  type OpcionEnvio,
+  type ResenaPublica,
+} from '@/lib/api';
+import { MOTIVOS_REPORTE, NO_DISPONIBLE, promedioTexto, rango, resenasTexto, SIN_STOCK } from '../formato';
 
-const FORMATO: Record<string, string> = { html5: 'interactiva', pdf: 'PDF', video: 'video' };
+const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' });
 
+/** CU-07 (v2) · Ficha Pedagógica y Técnica (paso 7), A3 sin stock, A4 no disponible, A5 reportar reseña. */
 export default function FichaJuegoPage() {
   const router = useRouter();
+  const uid = useId();
+  const { notificar } = useToast();
+  const [juegoId, setJuegoId] = useState<string | null>(null);
   const [juego, setJuego] = useState<JuegoDetalle | null>(null);
-  const [estado, setEstado] = useState<'cargando' | 'ok' | 'error' | 'no-encontrado'>('cargando');
+  const [estado, setEstado] = useState<'cargando' | 'ok' | 'error' | 'no-disponible'>('cargando');
+  const [similares, setSimilares] = useState<JuegoResumen[]>([]);
+  const [favoritos, setFavoritos] = useState<FavoritoResumen[]>([]);
+
   const [cantidad, setCantidad] = useState(1);
   const [agregando, setAgregando] = useState(false);
-  const [agregado, setAgregado] = useState(false);
   const [errorCarrito, setErrorCarrito] = useState<string | null>(null);
 
-  // CU-24: solo el encargado institucional ve la opción de comprar para su institución.
-  const [institucionId, setInstitucionId] = useState<string | null>(null);
-  const [agregandoInstitucional, setAgregandoInstitucional] = useState(false);
-  const [agregadoInstitucional, setAgregadoInstitucional] = useState(false);
-  const [errorCarritoInstitucional, setErrorCarritoInstitucional] = useState<string | null>(null);
+  const [cp, setCp] = useState('');
+  const [envio, setEnvio] = useState<OpcionEnvio[] | null>(null);
+  const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
+  const [cotizando, setCotizando] = useState(false);
 
-  // CU-06/CU-07: probar demo pública o completa.
-  const [demo, setDemo] = useState<ContenidoDemo | null>(null);
-  const [demoCargando, setDemoCargando] = useState<'publica' | 'completa' | null>(null);
-  const [demoError, setDemoError] = useState<string | null>(null);
+  const [resenas, setResenas] = useState<ResenaPublica[]>([]);
+  const [totalResenas, setTotalResenas] = useState(0);
+  const [paginaResenas, setPaginaResenas] = useState(1);
+  const [cargandoResenas, setCargandoResenas] = useState(false);
 
-  // CU-08/CU-09: descargar un recurso (libre o licenciado, ya resuelto por `desbloqueado`).
-  const [descargando, setDescargando] = useState<string | null>(null);
-  const [errorDescarga, setErrorDescarga] = useState<string | null>(null);
+  const [reportando, setReportando] = useState<ResenaPublica | null>(null);
+  const [motivo, setMotivo] = useState<MotivoReporte | null>(null);
+  const [detalle, setDetalle] = useState('');
+  const [errorReporte, setErrorReporte] = useState<string | null>(null);
+  const [enviandoReporte, setEnviandoReporte] = useState(false);
 
-  // CU-18: favoritos ya guardados por el usuario (vacío si es anónimo, RN-008).
-  const [favoritos, setFavoritos] = useState<FavoritoResumen[]>([]);
-  const favoritoDe = (tipo: 'product' | 'resource', itemId: string): string | null =>
-    favoritos.find((f) => f.tipo === tipo && f.item_id === itemId)?.id ?? null;
-  function alCambiarFavorito(tipo: 'product' | 'resource', itemId: string, favoritoId: string | null): void {
-    setFavoritos((actual) => {
-      const sinEste = actual.filter((f) => !(f.tipo === tipo && f.item_id === itemId));
-      return favoritoId === null
-        ? sinEste
-        : [...sinEste, { id: favoritoId, tipo, item_id: itemId, titulo: '', creado_en: '' }];
-    });
-  }
-
-  async function descargar(recursoId: string): Promise<void> {
-    setErrorDescarga(null);
-    setDescargando(recursoId);
-    try {
-      const r = await api.descargarRecurso(recursoId);
-      window.open(r.url_firmada, '_blank', 'noopener,noreferrer');
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        router.replace(`/login?volver=${encodeURIComponent(`/catalogo/juego?id=${juego?.id ?? ''}`)}`);
-        return;
-      }
-      setErrorDescarga('No pudimos iniciar la descarga. Probá de nuevo.');
-    } finally {
-      setDescargando(null);
-    }
-  }
-
-  async function probarDemo(tipo: 'publica' | 'completa'): Promise<void> {
-    if (!juego) return;
-    setDemoError(null);
-    setDemoCargando(tipo);
-    try {
-      const d = tipo === 'publica' ? await api.probarDemoPublica(juego.id) : await api.probarDemoCompleta(juego.id);
-      setDemo(d);
-    } catch (err) {
-      if (tipo === 'completa' && err instanceof ApiError && err.status === 401) {
-        router.replace(`/login?volver=${encodeURIComponent(`/catalogo/juego?id=${juego.id}`)}`);
-        return;
-      }
-      setDemoError('No pudimos cargar la demo. Probá de nuevo.');
-    } finally {
-      setDemoCargando(null);
-    }
-  }
-
-  async function agregarAlCarrito(): Promise<void> {
-    if (!juego) return;
-    setAgregando(true);
-    setErrorCarrito(null);
-    setAgregado(false);
-    try {
-      await api.ponerLinea(juego.id, cantidad);
-      setAgregado(true);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        router.replace('/login?volver=/carrito');
-      } else {
-        setErrorCarrito('No pudimos agregar al carrito. Probá de nuevo.');
-      }
-    } finally {
-      setAgregando(false);
-    }
-  }
-
-  async function agregarAlCarritoInstitucional(): Promise<void> {
-    if (!juego || !institucionId) return;
-    setAgregandoInstitucional(true);
-    setErrorCarritoInstitucional(null);
-    setAgregadoInstitucional(false);
-    try {
-      await api.ponerLinea(juego.id, cantidad, institucionId);
-      setAgregadoInstitucional(true);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        router.replace('/login?volver=/institucion/carrito');
-      } else {
-        setErrorCarritoInstitucional(
-          'Error de conexión. No se pudo agregar el producto al carrito institucional. Intentá nuevamente más tarde.',
-        );
-      }
-    } finally {
-      setAgregandoInstitucional(false);
-    }
-  }
-
-  useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('id');
-    if (!id) {
-      setEstado('no-encontrado');
-      return;
-    }
+  const cargar = useCallback((id: string) => {
+    setEstado('cargando');
     api
       .verJuego(id)
       .then((j) => {
         setJuego(j);
         setEstado('ok');
+        return api.verResenasJuego(id, 1).then((r) => {
+          setResenas(r.datos);
+          setTotalResenas(r.paginacion.total);
+          setPaginaResenas(1);
+        });
       })
-      .catch((err: { status?: number }) => setEstado(err?.status === 404 ? 'no-encontrado' : 'error'));
-    api.misFavoritos().then(setFavoritos).catch(() => setFavoritos([])); // anónimo → sin favoritos (RN-008)
-    // CU-24: si es encargado institucional, habilita "Agregar a compra institucional".
-    api
-      .miInstitucion()
-      .then((mia) => setInstitucionId(mia.es_encargado ? mia.institucion_id : null))
-      .catch(() => setInstitucionId(null));
+      .catch((err: unknown) => {
+        if (err instanceof ApiError && err.status === 404) {
+          setEstado('no-disponible'); // A4
+          api.verJuegosSimilares(id).then((r) => setSimilares(r.datos)).catch(() => setSimilares([]));
+        } else {
+          setEstado((e) => (e === 'ok' ? e : 'error'));
+        }
+      });
   }, []);
+
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('id') ?? '';
+    setJuegoId(id);
+    cargar(id === '' ? 'sin-id' : id);
+    api.misFavoritos().then(setFavoritos).catch(() => setFavoritos([]));
+  }, [cargar]);
+
+  const favoritoDe = (id: string) => favoritos.find((f) => f.tipo === 'product' && f.item_id === id)?.id ?? null;
+  const alCambiarFavorito = (id: string, nombre: string) => (favoritoId: string | null) =>
+    setFavoritos((actual) => {
+      const resto = actual.filter((f) => !(f.tipo === 'product' && f.item_id === id));
+      return favoritoId === null ? resto : [...resto, { id: favoritoId, tipo: 'product', item_id: id, titulo: nombre, creado_en: '' }];
+    });
+
+  const volverALaFicha = () => `/login?volver=${encodeURIComponent(`/catalogo/juego?id=${juegoId ?? ''}`)}`;
+
+  async function agregarAlCarrito(): Promise<void> {
+    if (!juego) return;
+    setAgregando(true);
+    setErrorCarrito(null);
+    try {
+      await api.ponerLinea(juego.id, cantidad);
+      notificar('Agregado al carrito.', 'ok');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) router.replace(volverALaFicha());
+      else setErrorCarrito('No pudimos agregar el juego al carrito. Probá de nuevo.');
+    } finally {
+      setAgregando(false);
+    }
+  }
+
+  async function calcularEnvio(e: FormEvent<HTMLFormElement>): Promise<void> {
+    e.preventDefault();
+    if (!juego) return;
+    setErrorEnvio(null);
+    setEnvio(null);
+    if (!/^\d{4}$/.test(cp.trim())) {
+      setErrorEnvio('Ingresá un código postal de 4 números.');
+      return;
+    }
+    setCotizando(true);
+    try {
+      setEnvio((await api.calcularEnvio(cp.trim(), [{ product_id: juego.id, quantity: cantidad }])).opciones);
+    } catch (err) {
+      setErrorEnvio(err instanceof ApiError && err.status === 422 ? err.message : 'No pudimos calcular el envío. Probá de nuevo.');
+    } finally {
+      setCotizando(false);
+    }
+  }
+
+  async function masResenas(): Promise<void> {
+    if (!juego) return;
+    setCargandoResenas(true);
+    try {
+      const r = await api.verResenasJuego(juego.id, paginaResenas + 1);
+      setResenas((actual) => [...actual, ...r.datos]);
+      setPaginaResenas((p) => p + 1);
+      setTotalResenas(r.paginacion.total);
+    } catch {
+      notificar('No pudimos cargar más reseñas. Probá de nuevo.', 'error');
+    } finally {
+      setCargandoResenas(false);
+    }
+  }
+
+  function abrirReporte(r: ResenaPublica): void {
+    setReportando(r);
+    setMotivo(null);
+    setDetalle('');
+    setErrorReporte(null);
+  }
+
+  const marcarReportada = (id: string) => setResenas((actual) => actual.map((x) => (x.id === id ? { ...x, reportada_por_mi: true } : x)));
+
+  async function enviarReporte(): Promise<void> {
+    if (!reportando) return;
+    if (motivo === null) {
+      setErrorReporte('Elegí un motivo.');
+      return;
+    }
+    if (motivo === 'otro' && detalle.trim() === '') {
+      setErrorReporte('Contanos brevemente qué problema tiene la reseña.');
+      return;
+    }
+    setEnviandoReporte(true);
+    setErrorReporte(null);
+    try {
+      const r = await api.reportarResena(reportando.id, motivo, detalle.trim() || undefined);
+      marcarReportada(reportando.id);
+      setReportando(null);
+      notificar(r.mensaje, 'ok');
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        router.replace(volverALaFicha());
+      } else if (err instanceof ApiError && err.status === 409) {
+        marcarReportada(reportando.id);
+        setReportando(null);
+        notificar(err.message, 'info');
+      } else {
+        setErrorReporte(err instanceof ApiError && err.status === 422 ? err.message : 'No pudimos enviar el reporte. Probá de nuevo.');
+      }
+    } finally {
+      setEnviandoReporte(false);
+    }
+  }
+
+  const datosTecnicos: [string, string | null][] = juego
+    ? [
+        ['Edad', rango(juego.edad_min, juego.edad_max, 'años')],
+        ['Jugadores', rango(juego.jugadores_min, juego.jugadores_max, 'jugadores')],
+        ['Duración estimada', juego.duracion_minutos !== null ? `${juego.duracion_minutos} minutos` : null],
+        ['Peso', juego.peso_gramos !== null ? `${juego.peso_gramos.toLocaleString('es-AR')} g` : null],
+        ['Dimensiones', juego.dimensiones_cm ? `${juego.dimensiones_cm.largo} × ${juego.dimensiones_cm.ancho} × ${juego.dimensiones_cm.alto} cm` : null],
+      ]
+    : [];
+  const maxDistribucion = juego ? Math.max(1, ...juego.calificacion.distribucion.map((d) => d.cantidad)) : 1;
 
   return (
     <>
@@ -152,226 +201,320 @@ export default function FichaJuegoPage() {
           ← Volver al catálogo
         </Link>
 
-        {estado === 'cargando' ? <p className="estado-carga">Cargando…</p> : null}
+        {estado === 'cargando' ? <EstadoCarga>Cargando el juego…</EstadoCarga> : null}
         {estado === 'error' ? (
-          <div style={{ marginTop: '1.2rem' }}>
-            <Alerta tipo="error">No pudimos cargar el juego. Probá de nuevo.</Alerta>
-          </div>
+          <EstadoError
+            titulo="No pudimos cargar el catálogo en este momento"
+            accion={<Boton onClick={() => juegoId !== null && cargar(juegoId || 'sin-id')}>Reintentar</Boton>}
+          />
         ) : null}
-        {estado === 'no-encontrado' ? (
-          <div style={{ marginTop: '1.2rem' }}>
-            <Alerta tipo="aviso">Ese juego no existe o no está disponible.</Alerta>
-          </div>
+
+        {estado === 'no-disponible' ? (
+          <section className="no-disponible" aria-labelledby={`${uid}-nd`}>
+            <h1 id={`${uid}-nd`}>{NO_DISPONIBLE}</h1>
+            <p>
+              Puede que lo hayamos dado de baja o que el enlace esté incompleto. <Link href="/catalogo">Volver a la tienda</Link>
+            </p>
+            {similares.length > 0 ? (
+              <>
+                <h2>Te pueden interesar</h2>
+                <ul className="catalogo-grid catalogo-grid--lista">
+                  {similares.map((j) => (
+                    <li key={j.id}>
+                      <TarjetaJuego juego={j} nivelTitulo="h3" favoritoId={favoritoDe(j.id)} onFavorito={alCambiarFavorito(j.id, j.nombre)} />
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+          </section>
         ) : null}
 
         {estado === 'ok' && juego ? (
-          <article className="ficha">
-            {juego.imagen_url ? (
-              <div className="thumb thumb--imagen">
-                <img src={juego.imagen_url} alt="" />
-              </div>
-            ) : (
-              <div className="thumb">
-                <TileProducto semilla={juego.id} />
-              </div>
-            )}
-
-            <div>
-              <p className="eyebrow" style={{ margin: 0 }}>
-                {juego.area}
-              </p>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', margin: '0.2rem 0 0.4rem' }}>
-                <h1 style={{ fontSize: 'clamp(1.7rem, 4vw, 2.5rem)', margin: 0 }}>{juego.nombre}</h1>
-                <BotonFavorito
-                  tipo="producto"
-                  itemId={juego.id}
-                  favoritoId={favoritoDe('product', juego.id)}
-                  onCambio={(id) => alCambiarFavorito('product', juego.id, id)}
-                />
-              </div>
-              <p className="ficha__precio">{precioARS(juego.precio_lista)}</p>
-
-              <p style={{ marginBottom: '0.7rem' }}>
-                {juego.stock_disponible ? (
-                  <span className="chip chip--ok">● En stock</span>
-                ) : (
-                  <span className="chip chip--off">● Sin stock</span>
-                )}
-              </p>
-
-              <p style={{ color: 'var(--tinta-suave)', lineHeight: 1.6 }}>{juego.descripcion}</p>
-
-              {juego.stock_disponible ? (
-                <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <label htmlFor="cantidad" className="juego__meta">
-                    Cantidad
-                  </label>
-                  <input
-                    id="cantidad"
-                    type="number"
-                    min={1}
-                    max={99}
-                    value={cantidad}
-                    onChange={(e) =>
-                      setCantidad(Math.max(1, Math.min(99, Number(e.target.value) || 1)))
-                    }
-                    style={{
-                      width: '4.5rem',
-                      padding: '0.5rem',
-                      border: '1px solid var(--borde)',
-                      borderRadius: 'var(--r-sm)',
-                      background: 'var(--superficie)',
-                      color: 'var(--tinta)',
-                      font: 'inherit',
-                    }}
-                  />
-                  <button
-                    className="boton boton--primario"
-                    type="button"
-                    onClick={agregarAlCarrito}
-                    disabled={agregando}
-                    style={{ flex: 1, minWidth: '10rem' }}
-                  >
-                    {agregando ? 'Agregando…' : 'Agregar al carrito'}
-                  </button>
-                  {institucionId ? (
-                    <Boton variante="fantasma" onClick={agregarAlCarritoInstitucional} cargando={agregandoInstitucional}>
-                      <IconoEscuela size={18} /> Agregar a compra institucional
-                    </Boton>
-                  ) : null}
+          <article className="ficha-juego" aria-labelledby={`${uid}-titulo`}>
+            {/* Bloque comercial (RN-07: compra unificada, sin enlaces a tiendas externas) */}
+            <section className="ficha">
+              {juego.imagen_url ? (
+                <div className="thumb thumb--imagen">
+                  <img src={juego.imagen_url} alt={`Caja del juego ${juego.nombre}`} />
                 </div>
               ) : (
-                <button className="boton boton--primario boton--bloque" type="button" disabled>
-                  Sin stock
-                </button>
+                <div className="thumb">
+                  <TileProducto semilla={juego.id} />
+                </div>
               )}
-              {agregado ? (
-                <div style={{ marginTop: '0.7rem' }}>
-                  <Alerta tipo="ok">
-                    Agregado al carrito. <Link href="/carrito">Ver carrito</Link>.
-                  </Alerta>
-                </div>
-              ) : null}
-              {errorCarrito ? (
-                <div style={{ marginTop: '0.7rem' }}>
-                  <Alerta tipo="error">{errorCarrito}</Alerta>
-                </div>
-              ) : null}
-              {agregadoInstitucional ? (
-                <div style={{ marginTop: '0.7rem' }}>
-                  <Alerta tipo="ok">
-                    Agregado a la compra institucional. <Link href="/institucion/carrito">Ver carrito institucional</Link>.
-                  </Alerta>
-                </div>
-              ) : null}
-              {errorCarritoInstitucional ? (
-                <div style={{ marginTop: '0.7rem' }}>
-                  <Alerta tipo="error">{errorCarritoInstitucional}</Alerta>
-                </div>
-              ) : null}
 
-              {juego.demos.length > 0 ? (
-                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '1rem' }}>
-                  {juego.demos.map((d, i) => (
-                    <Boton
-                      key={i}
-                      variante="fantasma"
-                      cargando={demoCargando === d.tipo}
-                      onClick={() => probarDemo(d.tipo as 'publica' | 'completa')}
-                    >
-                      ▶ Probar demo {d.tipo === 'publica' ? 'pública' : 'completa'} ({FORMATO[d.formato] ?? d.formato})
-                    </Boton>
-                  ))}
+              <div>
+                {juego.editorial ? (
+                  <p className="eyebrow" style={{ margin: 0 }}>
+                    <Link href={`/editoriales?id=${juego.editorial.id}`}>{juego.editorial.nombre}</Link>
+                  </p>
+                ) : null}
+                <div className="ficha__titulo">
+                  <h1 id={`${uid}-titulo`}>{juego.nombre}</h1>
+                  <BotonFavorito tipo="producto" itemId={juego.id} favoritoId={favoritoDe(juego.id)} onCambio={alCambiarFavorito(juego.id, juego.nombre)} />
                 </div>
-              ) : null}
-              {demoError ? (
-                <div style={{ marginTop: '0.6rem' }}>
-                  <Alerta tipo="error">{demoError}</Alerta>
+                {juego.sku ? <p className="juego__meta">SKU {juego.sku}</p> : null}
+                <p>
+                  <a href="#resenas">
+                    <Estrellas promedio={juego.calificacion.promedio} cantidad={juego.calificacion.cantidad} />
+                  </a>
+                </p>
+
+                <p className="ficha__precio">{precioARS(juego.precio)}</p>
+                {juego.descuento_volumen ? (
+                  <p className="ficha__descuento">
+                    <Insignia variante="marca">Descuento por volumen</Insignia> Llevando {juego.descuento_volumen.cantidad_minima} o más unidades, cada una
+                    tiene {juego.descuento_volumen.descuento_pct}% de descuento.
+                  </p>
+                ) : null}
+
+                <p style={{ margin: '0.6rem 0' }}>
+                  {juego.stock > 0 ? (
+                    <Insignia variante="ok">Disponible · {juego.stock === 1 ? 'queda 1 unidad' : `${juego.stock} unidades`}</Insignia>
+                  ) : (
+                    <Insignia variante="off">{SIN_STOCK}</Insignia>
+                  )}
+                </p>
+
+                <div className="ficha__compra">
+                  <label htmlFor={`${uid}-cantidad`}>Cantidad</label>
+                  <input
+                    id={`${uid}-cantidad`}
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={Math.max(1, juego.stock)}
+                    value={cantidad}
+                    disabled={juego.stock === 0}
+                    onChange={(e) => setCantidad(Math.max(1, Math.min(Math.max(1, juego.stock), Number(e.target.value) || 1)))}
+                  />
+                  {/* A3: sin stock no se puede agregar al carrito; favoritos y la consulta siguen disponibles */}
+                  <Boton onClick={agregarAlCarrito} cargando={agregando} disabled={juego.stock === 0}>
+                    {juego.stock === 0 ? SIN_STOCK : 'Agregar al Carrito'}
+                  </Boton>
                 </div>
-              ) : null}
+                {errorCarrito ? (
+                  <div style={{ marginTop: '0.7rem' }}>
+                    <Alerta tipo="error">{errorCarrito}</Alerta>
+                  </div>
+                ) : null}
 
-              {juego.tramos.length > 0 ? (
-                <section style={{ marginTop: '1.3rem' }}>
-                  <h2 style={{ fontSize: '1.05rem', margin: '0 0 0.3rem' }}>Descuentos por cantidad</h2>
-                  <table className="tabla-tramos">
-                    <thead>
-                      <tr>
-                        <th>Desde (unidades)</th>
-                        <th>Descuento</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {juego.tramos.map((t) => (
-                        <tr key={t.cantidad_minima}>
-                          <td>{t.cantidad_minima}</td>
-                          <td>{t.descuento_pct}%</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </section>
-              ) : null}
-
-              {juego.recursos.length > 0 ? (
-                <section style={{ marginTop: '1.3rem' }}>
-                  <h2 style={{ fontSize: '1.05rem', margin: '0 0 0.3rem' }}>Recursos</h2>
-                  <ul className="lista-recursos">
-                    {juego.recursos.map((r) => (
-                      <li key={r.id}>
-                        <span>{r.nombre}</span>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          {r.desbloqueado ? (
-                            <Boton variante="fantasma" cargando={descargando === r.id} onClick={() => descargar(r.id)}>
-                              ⬇ Descargar
-                            </Boton>
-                          ) : (
-                            <span className="chip">
-                              <IconoCandado size={13} /> Con compra
+                <details className="ficha__envio">
+                  <summary>Calcular envío</summary>
+                  <form onSubmit={calcularEnvio} noValidate>
+                    <label htmlFor={`${uid}-cp`}>Código postal</label>
+                    <div className="ficha__envio-fila">
+                      <input
+                        id={`${uid}-cp`}
+                        inputMode="numeric"
+                        autoComplete="postal-code"
+                        maxLength={4}
+                        value={cp}
+                        aria-invalid={errorEnvio ? true : undefined}
+                        aria-describedby={errorEnvio ? `${uid}-cp-error` : undefined}
+                        onChange={(e) => setCp(e.target.value)}
+                      />
+                      <Boton type="submit" variante="fantasma" cargando={cotizando}>
+                        Calcular
+                      </Boton>
+                    </div>
+                    {errorEnvio ? (
+                      <p id={`${uid}-cp-error`} className="campo__error" role="alert">
+                        {errorEnvio}
+                      </p>
+                    ) : null}
+                    {envio ? (
+                      <ul className="ficha__opciones-envio">
+                        {envio.map((o) => (
+                          <li key={o.modalidad}>
+                            <span>
+                              {o.nombre_servicio} · {o.plazo_estimado_dias} días hábiles
                             </span>
-                          )}
-                          <BotonFavorito
-                            tipo="recurso"
-                            itemId={r.id}
-                            favoritoId={favoritoDe('resource', r.id)}
-                            onCambio={(id) => alCambiarFavorito('resource', r.id, id)}
-                          />
+                            <strong>{precioARS(o.costo)}</strong>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </form>
+                </details>
+              </div>
+            </section>
+
+            {/* Bloque de curaduría pedagógica */}
+            <section className="ficha-seccion" aria-labelledby={`${uid}-pedagogia`}>
+              <h2 id={`${uid}-pedagogia`}>Propuesta pedagógica</h2>
+              {juego.descripcion ? <p>{juego.descripcion}</p> : null}
+              {juego.resumen_pedagogico ? (
+                <>
+                  <h3>Resumen didáctico</h3>
+                  <p>{juego.resumen_pedagogico}</p>
+                </>
+              ) : null}
+              {juego.plan_continuidad ? (
+                <>
+                  <h3>Sugerencias para el Plan de Continuidad Pedagógica</h3>
+                  <p>{juego.plan_continuidad}</p>
+                </>
+              ) : null}
+              {juego.tutorial_url ? (
+                <p>
+                  <a href={juego.tutorial_url} target="_blank" rel="noopener noreferrer">
+                    Ver el video tutorial<span className="visually-hidden"> (se abre en otra pestaña)</span>
+                  </a>
+                </p>
+              ) : null}
+              <dl className="ficha-etiquetas">
+                {juego.niveles.length > 0 ? (
+                  <div>
+                    <dt>Niveles educativos</dt>
+                    <dd>{juego.niveles.map((n) => n.nombre).join(', ')}</dd>
+                  </div>
+                ) : null}
+                {juego.materias.length > 0 ? (
+                  <div>
+                    <dt>Materias / áreas</dt>
+                    <dd>{juego.materias.map((n) => n.nombre).join(', ')}</dd>
+                  </div>
+                ) : null}
+                {juego.habilidades.length > 0 ? (
+                  <div>
+                    <dt>Habilidades blandas</dt>
+                    <dd>
+                      <ul className="ficha-habilidades">
+                        {juego.habilidades.map((h) => (
+                          <li key={h.id}>
+                            <strong>{h.nombre}</strong>
+                            {h.descripcion ? `: ${h.descripcion}` : null}
+                          </li>
+                        ))}
+                      </ul>
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+            </section>
+
+            {/* Bloque técnico */}
+            {datosTecnicos.some(([, v]) => v !== null) ? (
+              <section className="ficha-seccion" aria-labelledby={`${uid}-tecnica`}>
+                <h2 id={`${uid}-tecnica`}>Ficha técnica</h2>
+                <dl className="ficha-tecnica">
+                  {datosTecnicos
+                    .filter((d): d is [string, string] => d[1] !== null)
+                    .map(([k, v]) => (
+                      <div key={k}>
+                        <dt>{k}</dt>
+                        <dd>{v}</dd>
+                      </div>
+                    ))}
+                </dl>
+              </section>
+            ) : null}
+
+            {/* Bloque de comunidad: reseñas verificadas (RN-07.2) */}
+            <section id="resenas" className="ficha-seccion" aria-labelledby={`${uid}-resenas`}>
+              <h2 id={`${uid}-resenas`}>Reseñas verificadas</h2>
+              {juego.calificacion.promedio === null ? (
+                <p>Todavía no hay reseñas de este juego.</p>
+              ) : (
+                <div className="resumen-resenas">
+                  <p className="resumen-resenas__promedio">
+                    <span aria-hidden="true">★</span> {promedioTexto(juego.calificacion.promedio)}
+                    <span className="visually-hidden"> de 5</span>
+                    <span className="juego__meta"> · {resenasTexto(juego.calificacion.cantidad)}</span>
+                  </p>
+                  <ul className="distribucion" aria-label="Distribución de calificaciones">
+                    {juego.calificacion.distribucion.map((d) => (
+                      <li key={d.estrellas}>
+                        <span>{d.estrellas === 1 ? '1 estrella' : `${d.estrellas} estrellas`}</span>
+                        <span className="distribucion__barra" aria-hidden="true">
+                          <span style={{ width: `${(d.cantidad / maxDistribucion) * 100}%` }} />
                         </span>
+                        <span className="distribucion__n">{d.cantidad}</span>
                       </li>
                     ))}
                   </ul>
-                  {errorDescarga ? (
-                    <div style={{ marginTop: '0.6rem' }}>
-                      <Alerta tipo="error">{errorDescarga}</Alerta>
-                    </div>
-                  ) : null}
-                </section>
+                </div>
+              )}
+
+              {resenas.length > 0 ? (
+                <ul className="lista-resenas">
+                  {resenas.map((r) => (
+                    <li key={r.id}>
+                      <article className="resena" aria-label={`Reseña de ${r.autor}`}>
+                        <header className="resena__cabecera">
+                          <strong>{r.autor}</strong>
+                          <span className="juego__meta">
+                            Aplicado en {r.nivel} · <time dateTime={r.fecha}>{fecha(r.fecha)}</time>
+                          </span>
+                        </header>
+                        <p className="resena__insignias">
+                          {r.aval_institucional ? <Insignia variante="marca">Aval Institucional · {r.aval_institucional}</Insignia> : null}
+                          <Insignia variante="neutra">{r.verificacion === 'compra_verificada' ? 'Compra Verificada' : 'Uso en Ludoteca Escolar'}</Insignia>
+                          <span className="estrellas">
+                            <span aria-hidden="true">{'★'.repeat(r.calificacion)}{'☆'.repeat(5 - r.calificacion)}</span>
+                            <span className="visually-hidden">{r.calificacion} de 5 estrellas</span>
+                          </span>
+                        </p>
+                        <p>{r.comentario}</p>
+                        <footer>
+                          {r.reportada_por_mi ? (
+                            <span className="juego__meta">Reportaste esta reseña</span>
+                          ) : (
+                            <button type="button" className="boton-texto" onClick={() => abrirReporte(r)}>
+                              Reportar<span className="visually-hidden"> la reseña de {r.autor}</span>
+                            </button>
+                          )}
+                        </footer>
+                      </article>
+                    </li>
+                  ))}
+                </ul>
               ) : null}
-            </div>
+              {resenas.length < totalResenas ? (
+                <Boton variante="fantasma" onClick={masResenas} cargando={cargandoResenas}>
+                  Ver más reseñas
+                </Boton>
+              ) : null}
+            </section>
           </article>
         ) : null}
       </main>
 
       <Dialogo
-        abierto={demo !== null}
-        onCerrar={() => setDemo(null)}
-        titulo={demo ? `Demo ${demo.tipo === 'publica' ? 'pública' : 'completa'}` : 'Demo'}
-        ancho="ancho"
+        abierto={reportando !== null}
+        onCerrar={() => setReportando(null)}
+        titulo="Reportar reseña"
+        acciones={
+          <>
+            <Boton variante="fantasma" onClick={() => setReportando(null)}>
+              Cancelar
+            </Boton>
+            <Boton onClick={enviarReporte} cargando={enviandoReporte}>
+              Enviar reporte
+            </Boton>
+          </>
+        }
       >
-        {demo ? (
-          demo.formato === 'video' ? (
-            <video
-              src={demo.urlEmbebido}
-              controls
-              style={{ width: '100%', borderRadius: 'var(--r)', display: 'block' }}
-            />
-          ) : (
-            <iframe
-              src={demo.urlEmbebido}
-              title={`Demo ${demo.tipo} del juego`}
-              style={{ width: '100%', aspectRatio: '16 / 10', border: 'none', borderRadius: 'var(--r)' }}
-              allow="fullscreen"
-            />
-          )
+        <p>La reseña sigue visible hasta que un administrador la revise.</p>
+        <fieldset className="grupo-radios">
+          <legend>¿Qué problema tiene?</legend>
+          {MOTIVOS_REPORTE.map((m) => (
+            <label key={m.valor}>
+              <input type="radio" name={`${uid}-motivo`} value={m.valor} checked={motivo === m.valor} onChange={() => setMotivo(m.valor)} />
+              {m.etiqueta}
+            </label>
+          ))}
+        </fieldset>
+        <div className="campo">
+          <label htmlFor={`${uid}-detalle`}>Detalle {motivo === 'otro' ? '(obligatorio)' : '(opcional)'}</label>
+          <textarea id={`${uid}-detalle`} rows={3} maxLength={300} value={detalle} onChange={(e) => setDetalle(e.target.value)} />
+        </div>
+        {errorReporte ? (
+          <p className="campo__error" role="alert">
+            {errorReporte}
+          </p>
         ) : null}
       </Dialogo>
     </>

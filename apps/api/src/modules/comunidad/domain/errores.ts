@@ -158,3 +158,27 @@ export class MotivoModeracionInvalido extends ErrorDeDominio {
     super(mensaje);
   }
 }
+
+/** CU-07 A5 / V7: un reporte por usuario y reseña. → 409. */
+export class ReporteDuplicado extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Ya reportaste esta reseña. Un administrador la va a revisar.');
+  }
+}
+
+/** CU-07 A5 / V40: el motivo "Otro" exige una descripción. → 422. */
+export class MotivoReporteInvalido extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(mensaje: string) {
+    super(mensaje);
+  }
+}
+
+/** CU-07: el juego no existe o no está activo. → 404. */
+export class JuegoNoDisponible extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Este juego ya no se encuentra disponible en el catálogo');
+  }
+}

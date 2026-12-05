@@ -324,3 +324,11 @@ export class EjemplarNoMovible extends ErrorDeDominio {
     super(mensaje);
   }
 }
+
+/** CU-07 A6: rangos numéricos incoherentes en los filtros del catálogo. → 422 con `errores`. */
+export class FiltroCatalogoInvalido extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(readonly errores: { campo: string; mensaje: string }[]) {
+    super(errores[0]?.mensaje ?? 'Filtros inválidos.');
+  }
+}

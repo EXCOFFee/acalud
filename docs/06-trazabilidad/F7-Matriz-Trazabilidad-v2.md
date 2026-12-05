@@ -91,7 +91,7 @@ A medida que se termina cada CU, se completa la columna **Avance** con el archiv
 
 | Orden | CU | Nombre | RF | Estado vs v1 | Tablas v2 | Rutas v1 que se reutilizan o reemplazan | Pantalla v1 | Decisiones | Avance |
 |---|---|---|---|---|---|---|---|---|---|
-| 2.1 | CU-07 | Explorar y Filtrar Catálogo | RF-04/05 | Existe con cambios | `products`, `product_levels`, `product_subjects`, `product_soft_skills`, `reviews`, `editorial_partners` | `GET /catalogo/juegos[/{juego_id}]` (sin demos) | `/catalogo`, `/catalogo/juego` | V7 | Pendiente |
+| 2.1 | CU-07 | Explorar y Filtrar Catálogo | RF-04/05 | Existe con cambios | Lectura: `products`, `product_levels`, `product_subjects`, `product_soft_skills`, `levels`, `subjects`, `soft_skills`, `editorial_partners`, `reviews`, `teacher_profile_levels/_subjects`; A5 escribe `review_reports`, `reviews.moderation_status` y `audit_log` (módulo b2c). Sin migración | `GET /catalogo/filtros`, `GET /catalogo/juegos` (filtros pedagógicos, lúdicos y comerciales + 5 órdenes), `GET /catalogo/juegos/{id}` (sin demos ni recursos), `GET /catalogo/juegos/{id}/similares`, `GET /catalogo/juegos/{id}/resenas`, `POST /resenas/{id}/reportes` (nuevas: filtros, similares, reseñas, reportes) | `/catalogo` (buscador, panel de filtros en `<details>`, interruptor de perfil docente, orden, filtros activos removibles, grilla de tarjetas con favorito), `/catalogo/juego` (bloques comercial, pedagógico, técnico y de comunidad; calcular envío; reportar reseña; A4 con similares) | V7, V38, V39, V40 | Hecho (rama `v2/cu-07`) · `catalogo.integration.spec.ts` (16) + `catalogo-curado.spec.ts` (9). El acceso a "Publicar Reseña" se agrega con CU-15. La ficha ya no ofrece demos, recursos ni compra institucional (Fase 2); sus endpoints se retiran con la etiqueta `v1-final` |
 | 2.2 | CU-08 | Explorar Editoriales Aliadas | RF-06 | Existe con cambios | `editorial_partners`, `products` | `GET /editorial-partners[/{id}]` (se retira `/click`) | `/editoriales` | — | Pendiente |
 | 2.3 | CU-09 | Gestionar Favoritos | RF-11 | Existe con cambios | `favorites` | `/favorites` (sin recursos) | `/cuenta/favoritos` | — | Pendiente |
 | 2.4 | CU-10 | Agregar al Carrito (desc. por volumen) | RF-08 | Existe con cambios | `carts`, `cart_items`, `products` | `/carrito`, `/carrito/lineas/{juego_id}` (sin `contexto` institucional) | `/carrito` | — | Pendiente |
@@ -228,6 +228,9 @@ Decisión: primero se **ocultan** y al final se **borran**, dejando una etiqueta
 | V35 | CU-36: la proyección de ingresos recurrentes es el equivalente mensual de las suscripciones activas (precio anual ÷ 12) | 36 |
 | V36 | CU-36 A4: el CSV usa ";" como separador, coma decimal y BOM UTF-8 (Excel en español), con una sección por bloque; el Excel tiene 6 hojas | 36 |
 | V37 | CU-36 A4: como `audit_log.entity_id` es obligatorio, cada exportación lleva un id propio; los filtros y el formato van en `new_values` | 36 |
+| V38 | CU-07: el orden "Relevancia / Recomendados" pone primero los juegos con stock, después los mejor calificados (más reseñas desempata) y después los más nuevos | 07 |
+| V39 | CU-07 A4: los similares son hasta 4 juegos activos que comparten nivel o materia con el dado de baja; si el enlace no corresponde a ningún juego, los 4 primeros del orden "Recomendados" | 07 |
+| V40 | CU-07 A5: motivos de reporte de lista fija (Spam o publicidad · Datos personales de menores · Lenguaje ofensivo · Otro, con detalle obligatorio); el motivo queda en la auditoría `review_flagged`, sin migración | 07, 35 |
 
 ---
 

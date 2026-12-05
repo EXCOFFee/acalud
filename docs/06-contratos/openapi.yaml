@@ -358,42 +358,77 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
 
   # ───────────────────────── CATÁLOGO PÚBLICO ─────────────────────────
-  /catalogo/juegos:
+  /catalogo/filtros:
     get:
       tags: [catalogo]
-      summary: Listar juegos publicados (CU-06)
-      operationId: listarJuegos
-      security: []
-      parameters:
-        - { name: q, in: query, description: Búsqueda por texto, schema: { type: string, minLength: 1 } }
-        - { name: area, in: query, description: Filtro por área/categoría, schema: { type: string, minLength: 1 } }
-        - { $ref: '#/components/parameters/pagina' }
-        - name: tamanio
-          in: query
-          schema: { type: integer, minimum: 1, maximum: 60, default: 20 }
-      responses:
-        '200':
-          description: Página de juegos activos
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ListadoJuegos' }
-        '422': { $ref: '#/components/responses/Problem422' }
-
-  /catalogo/juegos/{juego_id}:
-    get:
-      tags: [catalogo]
-      summary: Ver ficha de un juego (CU-06)
+      summary: Filtros del catálogo y perfil docente (CU-07 paso 2, A2)
       description: >
-        Público, con sesión opcional. `recursos[].desbloqueado`: los libres siempre; los
-        licenciados solo si hay sesión y el usuario tiene derecho al juego (compra
-        paid/shipped/delivered o licencia institucional asignada) — la misma regla que
-        autoriza `POST /catalogo/recursos/{recurso_id}/descarga`. Una sesión inválida se
-        trata como anónima (200, no 401).
-      operationId: verJuego
+        Público, con sesión opcional. Niveles por `display_order` (incluye Superior / Adultos,
+        RN-08), materias, habilidades blandas y editoriales activas. `perfil_docente` solo con
+        sesión y si el perfil pedagógico (CU-05) tiene niveles o materias; si no, `null`.
+      operationId: verFiltrosCatalogo
       security:
         - {}
         - cookieAuth: []
         - bearerAuth: []
+      responses:
+        '200':
+          description: Catálogos maestros de los filtros
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FiltrosCatalogo' }
+
+  /catalogo/juegos:
+    get:
+      tags: [catalogo]
+      summary: Explorar y filtrar el catálogo curado (CU-07)
+      description: >
+        Juegos activos de editoriales activas. Dentro de un mismo filtro las opciones se suman
+        (O); entre filtros se cruzan (Y). Edad y jugadores: un extremo sin cargar queda abierto.
+        Duración máxima: un juego sin duración no entra. Orden `relevancia` (V38): con stock
+        primero, después mejor calificados y después los más nuevos.
+      operationId: listarJuegos
+      security: []
+      parameters:
+        - { name: q, in: query, description: 'Texto en título, resumen pedagógico o descripción', schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { name: nivel, in: query, style: form, explode: true, schema: { type: array, items: { type: string, format: uuid } } }
+        - { name: materia, in: query, style: form, explode: true, schema: { type: array, items: { type: string, format: uuid } } }
+        - { name: habilidad, in: query, style: form, explode: true, schema: { type: array, items: { type: string, format: uuid } } }
+        - { name: editorial, in: query, style: form, explode: true, schema: { type: array, items: { type: string, format: uuid } } }
+        - { name: edad, in: query, description: Edad objetivo, schema: { type: integer, minimum: 0, maximum: 120 } }
+        - { name: jugadores, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+        - { name: duracion_max, in: query, description: Minutos, schema: { type: integer, minimum: 1, maximum: 1440 } }
+        - { name: precio_min, in: query, schema: { type: number, minimum: 0 } }
+        - { name: precio_max, in: query, schema: { type: number, minimum: 0 } }
+        - { name: con_stock, in: query, description: Solo con stock disponible, schema: { type: string, enum: ['true', 'false'] } }
+        - { name: orden, in: query, schema: { type: string, enum: [relevancia, calificacion, precio_asc, precio_desc, recientes], default: relevancia } }
+        - { $ref: '#/components/parameters/pagina' }
+        - name: tamanio
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 60, default: 24 }
+      responses:
+        '200':
+          description: Página de juegos (A1 = `datos` vacío)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListadoJuegos' }
+        '422':
+          description: >
+            A6. Precio mínimo mayor al máximo (`urn:acalud:problema:filtro-catalogo-invalido`,
+            con `errores`), negativos o valores no numéricos.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /catalogo/juegos/{juego_id}:
+    get:
+      tags: [catalogo]
+      summary: Ficha Pedagógica y Técnica de un juego (CU-07 paso 7)
+      description: >
+        Sin demos ni descargas (RN-07.3). Solo precio minorista y stock comercial B2C (RN-07.1).
+        La calificación cuenta reseñas `published` y `flagged` (V7).
+      operationId: verJuego
+      security: []
       parameters:
         - { $ref: '#/components/parameters/juego_id' }
       responses:
@@ -403,6 +438,110 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/JuegoDetalle' }
         '404': { $ref: '#/components/responses/Problem404' }
+
+  /catalogo/juegos/{juego_id}/similares:
+    get:
+      tags: [catalogo]
+      summary: Juegos similares para un juego no disponible (CU-07 A4, V39)
+      description: >
+        Hasta 4 juegos activos que comparten nivel o materia con el indicado. Si el id no
+        corresponde a ningún juego, los 4 primeros del orden "Recomendados".
+      operationId: verJuegosSimilares
+      security: []
+      parameters:
+        - { $ref: '#/components/parameters/juego_id' }
+      responses:
+        '200':
+          description: Sugerencias
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    maxItems: 4
+                    items: { $ref: '#/components/schemas/JuegoResumen' }
+
+  /catalogo/juegos/{juego_id}/resenas:
+    get:
+      tags: [catalogo]
+      summary: Reseñas verificadas de un juego (CU-07 paso 7)
+      description: >
+        Publicadas y reportadas (V7), primero las de Aval Institucional y después las más
+        recientes (RN-07.2). Con sesión, `reportada_por_mi` marca las que el usuario ya reportó.
+      operationId: verResenasDeJuego
+      security:
+        - {}
+        - cookieAuth: []
+        - bearerAuth: []
+      parameters:
+        - { $ref: '#/components/parameters/juego_id' }
+        - { $ref: '#/components/parameters/pagina' }
+        - name: tamanio
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 20, default: 5 }
+      responses:
+        '200':
+          description: Página de reseñas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [datos, paginacion]
+                properties:
+                  datos:
+                    type: array
+                    items: { $ref: '#/components/schemas/ResenaPublica' }
+                  paginacion: { $ref: '#/components/schemas/Paginacion' }
+        '404': { $ref: '#/components/responses/Problem404' }
+
+  /resenas/{resena_id}/reportes:
+    post:
+      tags: [catalogo]
+      summary: Reportar una reseña (CU-07 A5)
+      description: >
+        La reseña pasa a `flagged` y sigue visible hasta que el Administrador decide (V7, CU-35).
+        Un reporte por usuario. El motivo (V40) queda en la auditoría `review_flagged` (módulo b2c).
+      operationId: reportarResena
+      parameters:
+        - name: resena_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              properties:
+                motivo: { type: string, enum: [spam, datos_menores, ofensivo, otro] }
+                detalle: { type: string, maxLength: 300, description: Obligatorio si el motivo es `otro` }
+      responses:
+        '201':
+          description: Reporte registrado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mensaje]
+                properties:
+                  mensaje: { type: string }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Ya reportada por este usuario (`urn:acalud:problema:resena-ya-reportada`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: Motivo fuera de la lista o `otro` sin detalle (`urn:acalud:problema:motivo-reporte-invalido`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 
   /catalogo/juegos/{juego_id}/demo/publica:
     get:
@@ -6862,14 +7001,45 @@ components:
 
     JuegoResumen:
       type: object
-      required: [id, nombre, precio_lista, area, imagen_url, tiene_demo_publica]
+      required: [id, nombre, imagen_url, editorial, niveles, habilidades, edad_min, edad_max, jugadores_min, jugadores_max, duracion_minutos, calificacion, precio, descuento_volumen, con_stock]
       properties:
         id: { type: string, format: uuid }
         nombre: { type: string }
-        precio_lista: { type: number, description: ARS }
-        area: { type: [string, 'null'] }
         imagen_url: { type: [string, 'null'] }
-        tiene_demo_publica: { type: boolean }
+        editorial:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, nombre, slug]
+              properties:
+                id: { type: string, format: uuid }
+                nombre: { type: string }
+                slug: { type: [string, 'null'] }
+        niveles: { type: array, items: { type: string } }
+        habilidades: { type: array, items: { type: string } }
+        edad_min: { type: [integer, 'null'] }
+        edad_max: { type: [integer, 'null'] }
+        jugadores_min: { type: [integer, 'null'] }
+        jugadores_max: { type: [integer, 'null'] }
+        duracion_minutos: { type: [integer, 'null'] }
+        calificacion: { $ref: '#/components/schemas/Calificacion' }
+        precio: { type: number, description: Precio minorista en ARS }
+        descuento_volumen: { $ref: '#/components/schemas/DescuentoVolumen' }
+        con_stock: { type: boolean }
+
+    Calificacion:
+      type: object
+      required: [promedio, cantidad]
+      properties:
+        promedio: { type: [number, 'null'], description: Un decimal; null sin reseñas }
+        cantidad: { type: integer }
+
+    DescuentoVolumen:
+      type: [object, 'null']
+      required: [cantidad_minima, descuento_pct]
+      properties:
+        cantidad_minima: { type: integer }
+        descuento_pct: { type: number }
 
     ListadoJuegos:
       type: object
@@ -6880,47 +7050,124 @@ components:
           items: { $ref: '#/components/schemas/JuegoResumen' }
         paginacion: { $ref: '#/components/schemas/Paginacion' }
 
+    EtiquetaCatalogo:
+      type: object
+      required: [id, nombre]
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string }
+
     JuegoDetalle:
-      allOf:
-        - $ref: '#/components/schemas/JuegoResumen'
-        - type: object
-          required: [descripcion, peso_gramos, stock_disponible, imagenes, demos, recursos, tramos]
+      type: object
+      required: [id, sku, nombre, descripcion, imagen_url, editorial, precio, descuento_volumen, stock, resumen_pedagogico, plan_continuidad, tutorial_url, niveles, materias, habilidades, edad_min, edad_max, jugadores_min, jugadores_max, duracion_minutos, peso_gramos, dimensiones_cm, calificacion]
+      properties:
+        id: { type: string, format: uuid }
+        sku: { type: [string, 'null'] }
+        nombre: { type: string }
+        descripcion: { type: string }
+        imagen_url: { type: [string, 'null'] }
+        editorial:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, nombre, slug, logo_url, propia]
+              properties:
+                id: { type: string, format: uuid }
+                nombre: { type: string }
+                slug: { type: [string, 'null'] }
+                logo_url: { type: [string, 'null'] }
+                propia: { type: boolean }
+        precio: { type: number }
+        descuento_volumen: { $ref: '#/components/schemas/DescuentoVolumen' }
+        stock: { type: integer, minimum: 0, description: Stock comercial B2C (RN-07.1) }
+        resumen_pedagogico: { type: [string, 'null'] }
+        plan_continuidad: { type: [string, 'null'] }
+        tutorial_url: { type: [string, 'null'] }
+        niveles: { type: array, items: { $ref: '#/components/schemas/EtiquetaCatalogo' } }
+        materias: { type: array, items: { $ref: '#/components/schemas/EtiquetaCatalogo' } }
+        habilidades:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/EtiquetaCatalogo'
+              - type: object
+                required: [descripcion]
+                properties:
+                  descripcion: { type: [string, 'null'] }
+        edad_min: { type: [integer, 'null'] }
+        edad_max: { type: [integer, 'null'] }
+        jugadores_min: { type: [integer, 'null'] }
+        jugadores_max: { type: [integer, 'null'] }
+        duracion_minutos: { type: [integer, 'null'] }
+        peso_gramos: { type: [integer, 'null'] }
+        dimensiones_cm:
+          type: [object, 'null']
+          required: [largo, ancho, alto]
           properties:
-            descripcion: { type: string }
-            peso_gramos: { type: [integer, 'null'] }
-            stock_disponible: { type: boolean }
-            imagenes:
-              type: array
-              items: { type: string }
-            demos:
-              type: array
-              items:
-                type: object
-                required: [tipo, formato]
+            largo: { type: integer }
+            ancho: { type: integer }
+            alto: { type: integer }
+        calificacion:
+          allOf:
+            - $ref: '#/components/schemas/Calificacion'
+            - type: object
+              required: [distribucion]
+              properties:
+                distribucion:
+                  type: array
+                  description: De 5 a 1 estrellas, con ceros
+                  items:
+                    type: object
+                    required: [estrellas, cantidad]
+                    properties:
+                      estrellas: { type: integer, minimum: 1, maximum: 5 }
+                      cantidad: { type: integer }
+
+    FiltrosCatalogo:
+      type: object
+      required: [niveles, materias, habilidades, editoriales, perfil_docente]
+      properties:
+        niveles: { type: array, items: { $ref: '#/components/schemas/EtiquetaCatalogo' } }
+        materias: { type: array, items: { $ref: '#/components/schemas/EtiquetaCatalogo' } }
+        habilidades:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/EtiquetaCatalogo'
+              - type: object
+                required: [descripcion]
                 properties:
-                  tipo: { type: string, enum: [publica, completa] }
-                  formato: { type: string, enum: [html5, pdf, video] }
-            recursos:
-              type: array
-              items:
-                type: object
-                required: [id, nombre, tipo, desbloqueado]
-                properties:
-                  id: { type: string, format: uuid }
-                  nombre: { type: string }
-                  tipo: { type: string, enum: [libre, licenciado] }
-                  desbloqueado:
-                    type: boolean
-                    description: Libre → true. Licenciado → true solo si el usuario autenticado tiene derecho al juego.
-            tramos:
-              type: array
-              description: Descuentos por cantidad (CU-22)
-              items:
-                type: object
-                required: [cantidad_minima, descuento_pct]
-                properties:
-                  cantidad_minima: { type: integer }
-                  descuento_pct: { type: number }
+                  descripcion: { type: [string, 'null'] }
+        editoriales:
+          type: array
+          items:
+            type: object
+            required: [id, nombre, slug, propia]
+            properties:
+              id: { type: string, format: uuid }
+              nombre: { type: string }
+              slug: { type: [string, 'null'] }
+              propia: { type: boolean }
+        perfil_docente:
+          type: [object, 'null']
+          required: [niveles, materias]
+          properties:
+            niveles: { type: array, items: { type: string, format: uuid } }
+            materias: { type: array, items: { type: string, format: uuid } }
+
+    ResenaPublica:
+      type: object
+      required: [id, autor, nivel, verificacion, aval_institucional, calificacion, comentario, fecha, reportada_por_mi]
+      properties:
+        id: { type: string, format: uuid }
+        autor: { type: string }
+        nivel: { type: string, description: Nivel en que se aplicó }
+        verificacion: { type: string, enum: [compra_verificada, uso_en_ludoteca] }
+        aval_institucional: { type: [string, 'null'], description: Institución que avala; null sin aval }
+        calificacion: { type: integer, minimum: 1, maximum: 5 }
+        comentario: { type: string }
+        fecha: { type: string, format: date-time }
+        reportada_por_mi: { type: boolean }
 
     ContenidoDemo:
       type: object

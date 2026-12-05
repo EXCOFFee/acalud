@@ -21,7 +21,7 @@ import { Module } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { PG_POOL } from '../../../platform/db/pg.module';
 import { ListarJuegos } from '../application/listar-juegos';
-import { VerJuego } from '../application/ver-juego';
+import { VerFiltrosCatalogo, VerJuego, VerJuegosSimilares } from '../application/ver-juego';
 import { CATALOGO_REPOSITORY, type CatalogoRepository } from '../domain/ports/catalogo.repository';
 import { DEMOS_REPOSITORY, type DemosRepository } from '../domain/ports/demos.repository';
 import { ProbarDemoPublica } from '../application/probar-demo-publica';
@@ -33,7 +33,6 @@ import { RECURSOS_REPOSITORY } from '../domain/ports/recursos.repository';
 import { DESCARGAS_REPOSITORY } from '../domain/ports/descargas.repository';
 import {
   RECURSOS_AUTORIZACION_PORT,
-  type RecursosAutorizacionPort,
 } from '../domain/ports/recursos-autorizacion.port';
 import { RecursosRepositoryPg } from './persistencia/recursos.repository.pg';
 import { DescargasRepositoryPg } from './persistencia/descargas.repository.pg';
@@ -108,12 +107,9 @@ import { FavoritosController } from './http/favoritos.controller';
       useFactory: (repo: CatalogoRepository): ListarJuegos => new ListarJuegos(repo),
       inject: [CATALOGO_REPOSITORY],
     },
-    {
-      provide: VerJuego,
-      useFactory: (repo: CatalogoRepository, autorizacion: RecursosAutorizacionPort): VerJuego =>
-        new VerJuego(repo, autorizacion),
-      inject: [CATALOGO_REPOSITORY, RECURSOS_AUTORIZACION_PORT],
-    },
+    { provide: VerJuego, useFactory: (repo: CatalogoRepository): VerJuego => new VerJuego(repo), inject: [CATALOGO_REPOSITORY] },
+    { provide: VerJuegosSimilares, useFactory: (repo: CatalogoRepository): VerJuegosSimilares => new VerJuegosSimilares(repo), inject: [CATALOGO_REPOSITORY] },
+    { provide: VerFiltrosCatalogo, useFactory: (repo: CatalogoRepository): VerFiltrosCatalogo => new VerFiltrosCatalogo(repo), inject: [CATALOGO_REPOSITORY] },
     {
       provide: DEMOS_REPOSITORY,
       useFactory: (pool: Pool): DemosRepository => new DemosRepositoryPg(pool),

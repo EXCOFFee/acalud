@@ -125,33 +125,120 @@ export interface PerfilPropio {
   institucion: string | null;
 }
 
-export interface JuegoResumen {
-  id: string;
-  nombre: string;
-  precio_lista: number;
-  area: string | null;
-  imagen_url: string | null;
-  tiene_demo_publica: boolean;
+// CU-07 (v2) · Catálogo curado.
+export type OrdenCatalogo = 'relevancia' | 'calificacion' | 'precio_asc' | 'precio_desc' | 'recientes';
+
+export interface Calificacion {
+  promedio: number | null;
+  cantidad: number;
 }
 
-export interface Tramo {
+export interface DescuentoVolumen {
   cantidad_minima: number;
   descuento_pct: number;
 }
 
-export interface JuegoDetalle extends JuegoResumen {
+export interface JuegoResumen {
+  id: string;
+  nombre: string;
+  imagen_url: string | null;
+  editorial: { id: string; nombre: string; slug: string | null } | null;
+  niveles: string[];
+  habilidades: string[];
+  edad_min: number | null;
+  edad_max: number | null;
+  jugadores_min: number | null;
+  jugadores_max: number | null;
+  duracion_minutos: number | null;
+  calificacion: Calificacion;
+  precio: number;
+  descuento_volumen: DescuentoVolumen | null;
+  con_stock: boolean;
+}
+
+export interface EtiquetaCatalogo {
+  id: string;
+  nombre: string;
+}
+
+export interface JuegoDetalle {
+  id: string;
+  sku: string | null;
+  nombre: string;
   descripcion: string;
+  imagen_url: string | null;
+  editorial: { id: string; nombre: string; slug: string | null; logo_url: string | null; propia: boolean } | null;
+  precio: number;
+  descuento_volumen: DescuentoVolumen | null;
+  stock: number;
+  resumen_pedagogico: string | null;
+  plan_continuidad: string | null;
+  tutorial_url: string | null;
+  niveles: EtiquetaCatalogo[];
+  materias: EtiquetaCatalogo[];
+  habilidades: (EtiquetaCatalogo & { descripcion: string | null })[];
+  edad_min: number | null;
+  edad_max: number | null;
+  jugadores_min: number | null;
+  jugadores_max: number | null;
+  duracion_minutos: number | null;
   peso_gramos: number | null;
-  stock_disponible: boolean;
-  imagenes: string[];
-  demos: { tipo: string; formato: string }[];
-  recursos: { id: string; nombre: string; tipo: string; desbloqueado: boolean }[];
-  tramos: Tramo[];
+  dimensiones_cm: { largo: number; ancho: number; alto: number } | null;
+  calificacion: Calificacion & { distribucion: { estrellas: number; cantidad: number }[] };
 }
 
 export interface ListadoJuegos {
   datos: JuegoResumen[];
   paginacion: { pagina: number; tamanio: number; total: number };
+}
+
+export interface FiltrosCatalogo {
+  niveles: EtiquetaCatalogo[];
+  materias: EtiquetaCatalogo[];
+  habilidades: (EtiquetaCatalogo & { descripcion: string | null })[];
+  editoriales: { id: string; nombre: string; slug: string | null; propia: boolean }[];
+  perfil_docente: { niveles: string[]; materias: string[] } | null;
+}
+
+export interface FiltroCatalogo {
+  q?: string | undefined;
+  nivel?: string[] | undefined;
+  materia?: string[] | undefined;
+  habilidad?: string[] | undefined;
+  editorial?: string[] | undefined;
+  edad?: number | undefined;
+  jugadores?: number | undefined;
+  duracion_max?: number | undefined;
+  precio_min?: number | undefined;
+  precio_max?: number | undefined;
+  con_stock?: boolean | undefined;
+  orden?: OrdenCatalogo | undefined;
+  pagina?: number | undefined;
+}
+
+export interface ResenaPublica {
+  id: string;
+  autor: string;
+  nivel: string;
+  verificacion: 'compra_verificada' | 'uso_en_ludoteca';
+  aval_institucional: string | null;
+  calificacion: number;
+  comentario: string;
+  fecha: string;
+  reportada_por_mi: boolean;
+}
+
+export type MotivoReporte = 'spam' | 'datos_menores' | 'ofensivo' | 'otro';
+
+/** Arma la query del catálogo: los filtros de varias opciones van repetidos (`nivel=a&nivel=b`). */
+export function queryCatalogo(f: FiltroCatalogo): string {
+  const qs = new URLSearchParams();
+  for (const [clave, valor] of Object.entries(f)) {
+    if (valor === undefined || valor === '' || valor === false) continue;
+    if (Array.isArray(valor)) for (const v of valor) qs.append(clave, String(v));
+    else qs.set(clave, String(valor));
+  }
+  return qs.toString();
 }
 
 export interface ContenidoDemo {
@@ -1592,19 +1679,22 @@ export const api = {
     materia?: string | null;
     institucion?: string | null;
   }) => pedir<PerfilPropio>('PUT', '/me', datos),
-  listarJuegos: (params?: {
-    q?: string | undefined;
-    area?: string | undefined;
-    pagina?: number | undefined;
-  }) => {
-    const qs = new URLSearchParams();
-    if (params?.q) qs.set('q', params.q);
-    if (params?.area) qs.set('area', params.area);
-    if (params?.pagina) qs.set('pagina', String(params.pagina));
-    const cola = qs.toString() ? `?${qs.toString()}` : '';
-    return pedir<ListadoJuegos>('GET', `/catalogo/juegos${cola}`);
+  // CU-07 (v2): catálogo curado.
+  verFiltrosCatalogo: () => pedir<FiltrosCatalogo>('GET', '/catalogo/filtros'),
+  listarJuegos: (f: FiltroCatalogo = {}) => {
+    const cola = queryCatalogo(f);
+    return pedir<ListadoJuegos>('GET', `/catalogo/juegos${cola ? `?${cola}` : ''}`);
   },
-  verJuego: (id: string) => pedir<JuegoDetalle>('GET', `/catalogo/juegos/${id}`),
+  verJuego: (id: string) => pedir<JuegoDetalle>('GET', `/catalogo/juegos/${encodeURIComponent(id)}`),
+  verJuegosSimilares: (id: string) =>
+    pedir<{ datos: JuegoResumen[] }>('GET', `/catalogo/juegos/${encodeURIComponent(id)}/similares`),
+  verResenasJuego: (id: string, pagina = 1) =>
+    pedir<{ datos: ResenaPublica[]; paginacion: { pagina: number; tamanio: number; total: number } }>(
+      'GET',
+      `/catalogo/juegos/${encodeURIComponent(id)}/resenas?pagina=${pagina}`,
+    ),
+  reportarResena: (id: string, motivo: MotivoReporte, detalle?: string) =>
+    pedir<{ mensaje: string }>('POST', `/resenas/${id}/reportes`, detalle ? { motivo, detalle } : { motivo }),
   // CU-06: pública, sin sesión. CU-07: completa, requiere sesión (401 si no hay).
   probarDemoPublica: (juegoId: string) => pedir<ContenidoDemo>('GET', `/catalogo/juegos/${juegoId}/demo/publica`),
   probarDemoCompleta: (juegoId: string) => pedir<ContenidoDemo>('GET', `/catalogo/juegos/${juegoId}/demo/completa`),
