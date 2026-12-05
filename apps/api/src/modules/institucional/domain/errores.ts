@@ -808,3 +808,76 @@ export class FalloGeneracionReporte extends ErrorDeDominio {
     super('No pudimos generar el archivo en este momento. Intentá nuevamente o probá con el otro formato.');
   }
 }
+
+// ── CU-19 (v2) · Solicitar Mantenimiento, Reposición o Jornada Especial ────────────────────────
+
+/** CU-19 A1 (rol). */
+export class SoloEncargadoSolicitaServicio extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Solo el Encargado de Ludoteca puede abrir solicitudes de servicio.');
+  }
+}
+
+const ESTADO_ABONO: Record<string, string> = {
+  pending_payment: 'pendiente de pago',
+  past_due: 'en mora',
+  cancellation_requested: 'con baja solicitada',
+  retrieving: 'en retiro de ejemplares',
+  closed: 'cerrada',
+  cancelled: 'cancelada',
+};
+
+/** CU-19 A1 (suscripción no activa): informa el estado vigente del abono. */
+export class ServicioSinSuscripcionActiva extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly estado: string | null) {
+    super(
+      estado === null
+        ? 'La escuela no tiene una ludoteca activa: no se pueden abrir solicitudes de servicio.'
+        : `No se pueden abrir solicitudes de servicio: la suscripción está ${ESTADO_ABONO[estado] ?? estado}.`,
+    );
+  }
+}
+
+/** CU-19 A3. */
+export class EjemplarPrestadoNoAdmiteTicket extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Primero debés registrar la devolución física del ejemplar en la ludoteca antes de reportar su mantenimiento o reposición');
+  }
+}
+
+/** CU-19 precondición: el ejemplar no está en la estantería de la escuela. */
+export class EjemplarFueraDeEstanteria extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('El ejemplar no está en la estantería de la escuela: no se puede abrir una solicitud sobre él.');
+  }
+}
+
+const ESTADO_TICKET: Record<string, string> = { open: 'abierta', scheduled: 'agendada', in_progress: 'en curso' };
+
+/** CU-19 A4 / RN-19.3: ya hay un ticket activo de mantenimiento o reposición sobre el ejemplar. */
+export class TicketActivoExistente extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly numero: number, readonly estado: string) {
+    super(`Este ejemplar ya tiene la solicitud #${numero} (${ESTADO_TICKET[estado] ?? estado}). Consultala en el listado de solicitudes.`);
+  }
+}
+
+/** CU-19 A5. */
+export class CupoJornadasAgotado extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Tu plan actual no cuenta con jornadas especiales disponibles en este período. Podés enviar la solicitud para que Acalud cotice una jornada adicional o consultar una ampliación.');
+  }
+}
+
+/** CU-19 A6: datos incompletos o fecha inválida, con el error de cada campo. */
+export class SolicitudInvalida extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(readonly errores: { campo: string | null; mensaje: string }[]) {
+    super(errores.map((e) => e.mensaje).join(' '));
+  }
+}

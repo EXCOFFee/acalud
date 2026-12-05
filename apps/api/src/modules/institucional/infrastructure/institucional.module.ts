@@ -46,6 +46,8 @@ import { PrestamosController } from './http/prestamos.controller';
 import { CuestionarioPiController } from './http/cuestionario-pi.controller';
 import { SesionesAulicasController } from './http/sesiones-aulicas.controller';
 import { DashboardPiController } from './http/dashboard-pi.controller';
+import { SolicitudesServicioController } from './http/solicitudes-servicio.controller';
+import { CrearSolicitudServicio, VerFormularioSolicitud, VerSolicitudesServicio } from '../application/solicitudes-servicio';
 import { VerDashboardPi, VerSesionDashboard } from '../application/dashboard-pi';
 import { ExportarReportePi } from '../application/exportar-reporte-pi';
 import { RegistrarSesionAulica, VerDetalleMiSesion, VerFormularioSesion, VerMisSesiones } from '../application/sesiones-aulicas';
@@ -118,7 +120,7 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
 }
 
 @Module({
-  controllers: [SuscripcionController, LudotecaController, PrestamosController, CuestionarioPiController, SesionesAulicasController, DashboardPiController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController, AdminTicketsController, AdminRecuperosController],
+  controllers: [SuscripcionController, LudotecaController, PrestamosController, CuestionarioPiController, SesionesAulicasController, DashboardPiController, SolicitudesServicioController, InstitucionesController, DocentesController, PlantelController, InvitacionesController, CotizacionesController, AdminCotizacionesController, WebhookMercadoPagoB2BController, AdminSuscripcionesController, AdminTicketsController, AdminRecuperosController],
   providers: [
     {
       provide: UOW_INSTITUCIONAL,
@@ -319,6 +321,21 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
     {
       provide: RegistrarSesionAulica,
       useFactory: (uow: UnidadDeTrabajoInstitucional): RegistrarSesionAulica => new RegistrarSesionAulica(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerFormularioSolicitud,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerFormularioSolicitud => new VerFormularioSolicitud(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: CrearSolicitudServicio,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): CrearSolicitudServicio => new CrearSolicitudServicio(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: VerSolicitudesServicio,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VerSolicitudesServicio => new VerSolicitudesServicio(uow),
       inject: [UOW_INSTITUCIONAL],
     },
     {

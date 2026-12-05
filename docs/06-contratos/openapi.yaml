@@ -2778,6 +2778,164 @@ paths:
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '404': { $ref: '#/components/responses/Problem404' }
+  /instituciones/{institucion_id}/ludoteca/servicios/formulario:
+    get:
+      tags: [institucional]
+      summary: Ejemplares y cupo de jornadas para una solicitud de servicio (CU-19 v2 pasos 1–5, A1, A2)
+      description: Solo el Encargado activo. habilitado=false si la suscripción no está activa (A1).
+      operationId: verFormularioSolicitud
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Formulario
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [estado_suscripcion, habilitado, ejemplares, cupo]
+                properties:
+                  estado_suscripcion: { type: [string, 'null'] }
+                  habilitado: { type: boolean }
+                  ejemplares:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, codigo, titulo, condicion, ubicacion, ticket_activo]
+                      properties:
+                        id: { type: string, format: uuid }
+                        codigo: { type: string }
+                        titulo: { type: string }
+                        condicion: { type: string }
+                        ubicacion: { type: string }
+                        ticket_activo:
+                          oneOf:
+                            - type: 'null'
+                            - type: object
+                              required: [numero, estado]
+                              properties:
+                                numero: { type: integer }
+                                estado: { type: string }
+                  cupo:
+                    oneOf:
+                      - type: 'null'
+                      - type: object
+                        required: [incluidas, usadas, periodo]
+                        properties:
+                          incluidas: { type: integer }
+                          usadas: { type: integer, description: 'Dentro de cupo, por fecha del pedido (decisión V22)' }
+                          periodo:
+                            type: object
+                            required: [desde, hasta]
+                            properties:
+                              desde: { type: string, format: date }
+                              hasta: { type: string, format: date }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+  /instituciones/{institucion_id}/ludoteca/servicios:
+    get:
+      tags: [institucional]
+      summary: Solicitudes de servicio de la escuela (CU-19 v2 paso 12, A4)
+      operationId: verSolicitudesServicio
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Solicitudes, las más recientes primero
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [solicitudes]
+                properties:
+                  solicitudes:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, numero, tipo, estado, descripcion, fecha, fuera_de_cupo, ejemplar, notas_resolucion, creada]
+                      properties:
+                        id: { type: string, format: uuid }
+                        numero: { type: integer }
+                        tipo: { type: string, enum: [maintenance, replacement, special_workshop, retrieval] }
+                        estado: { type: string, enum: [open, scheduled, in_progress, resolved, closed] }
+                        descripcion: { type: string }
+                        fecha: { type: [string, 'null'], format: date }
+                        fuera_de_cupo: { type: boolean }
+                        ejemplar:
+                          oneOf:
+                            - type: 'null'
+                            - type: object
+                              required: [codigo, titulo]
+                              properties:
+                                codigo: { type: string }
+                                titulo: { type: string }
+                        notas_resolucion: { type: [string, 'null'] }
+                        creada: { type: string, format: date-time }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+    post:
+      tags: [institucional]
+      summary: Abrir una solicitud de mantenimiento, reposición o jornada especial (CU-19 v2 pasos 7–12, A1–A7)
+      description: >
+        Con el ejemplar bloqueado: de la suscripción activa, en la estantería (A3 si está prestado) y
+        sin ticket activo (A4, índice único RN-19.3). Mantenimiento deja el ejemplar incompleto o
+        dañado según la severidad; reposición, dañado (nunca mejora la condición). Jornadas contra el
+        cupo del período (A5: fuera de cupo solo con confirmación, is_over_quota). Audita
+        service_ticket_created, avisa a Acalud y acusa al Encargado con el número.
+      operationId: crearSolicitudServicio
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tipo, descripcion]
+              properties:
+                tipo: { type: string, enum: [maintenance, replacement, special_workshop] }
+                ejemplar_id: { type: [string, 'null'], format: uuid }
+                severidad: { type: [string, 'null'], enum: [incomplete, damaged, null] }
+                descripcion: { type: string, minLength: 15, maxLength: 2000 }
+                fecha: { type: [string, 'null'], format: date }
+                confirmar_fuera_de_cupo: { type: boolean, default: false }
+      responses:
+        '201':
+          description: Solicitud registrada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [numero]
+                properties:
+                  numero: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: >
+            A1 suscripción no activa; A3 ejemplar prestado (urn:acalud:problema:ejemplar-prestado);
+            A4 ticket existente (urn:acalud:problema:ticket-existente); A5 cupo agotado
+            (urn:acalud:problema:cupo-jornadas-agotado).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: A6 (urn:acalud:problema:solicitud-invalida) con `errores` por campo.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /instituciones/{institucion_id}/inventario:
     get:
       tags: [institucional]

@@ -382,6 +382,21 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
       };
     }
     // CU-34 A3 / A4: novedades de un ticket de servicio (agenda o resolución).
+    // CU-19 paso 11: acuse de recibo de la solicitud de servicio, con su número.
+    case 'ticket_solicitado': {
+      const escuela = escaparHtml(String(payload['institucion'] ?? ''));
+      const numero = escaparHtml(String(payload['numero'] ?? ''));
+      const detalle = escaparHtml(String(payload['detalle'] ?? ''));
+      return {
+        asunto: enLinea(`Recibimos tu solicitud #${String(payload['numero'] ?? '')}`),
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">Solicitud #${numero} registrada</h1>
+           <p style="margin:0 0 12px;">Registramos el pedido de <strong>${escuela}</strong>: ${detalle}.</p>
+           <p style="margin:0 0 20px;">El equipo de Acalud coordinará la atención a la brevedad.</p>
+           <p style="margin:0;">${boton(`${WEB}/institucion/ludoteca/servicios`, 'Ver mis solicitudes')}</p>`,
+        ),
+      };
+    }
     case 'ticket_actualizado': {
       const escuela = escaparHtml(String(payload['institucion'] ?? ''));
       const titulo = escaparHtml(String(payload['titulo'] ?? 'Novedades de tu solicitud'));
@@ -392,7 +407,7 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
           `<h1 style="font-size:22px;margin:0 0 12px;">${titulo}</h1>
            <p style="margin:0 0 12px;">Ludoteca de <strong>${escuela}</strong>.</p>
            <p style="margin:0 0 20px;">${mensaje}</p>
-           <p style="margin:0;">${boton(`${WEB}/institucion/suscripcion`, 'Ver mi ludoteca')}</p>`,
+           <p style="margin:0;">${boton(`${WEB}/institucion/ludoteca/servicios`, 'Ver mis solicitudes')}</p>`,
         ),
       };
     }
