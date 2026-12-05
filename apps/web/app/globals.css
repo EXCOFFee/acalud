@@ -2395,3 +2395,87 @@ main:focus {
 .no-disponible h1 {
   font-size: clamp(1.5rem, 4vw, 2.1rem);
 }
+
+/* ---------- CU-08 · Editoriales aliadas ---------- */
+.editoriales-filtros {
+  align-items: flex-end;
+}
+.editoriales-filtros .campo {
+  flex: 1 1 14rem;
+  margin: 0;
+}
+.tarjeta-editorial__logo {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  background: var(--superficie-2, color-mix(in srgb, var(--marca) 6%, var(--superficie)));
+  color: var(--tinta-suave);
+}
+.tarjeta-editorial__logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 1rem;
+}
+.tarjeta-editorial__extracto {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--tinta-suave);
+}
+.tarjeta-editorial__ver {
+  font-weight: 600;
+  color: var(--marca);
+  font-size: 0.9rem;
+}
+.enlace-volver {
+  color: var(--marca);
+  font-weight: 600;
+}
+.perfil-editorial {
+  display: grid;
+  gap: 1.5rem;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+@media (min-width: 48rem) {
+  .perfil-editorial {
+    grid-template-columns: minmax(12rem, 18rem) 1fr;
+  }
+}
+.perfil-editorial__logo {
+  border: 1px solid var(--borde);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.perfil-editorial__texto p {
+  margin: 0.25rem 0;
+}
+.perfil-editorial__descripcion {
+  max-width: 65ch;
+  line-height: 1.6;
+  color: var(--tinta-suave);
+}
+.perfil-editorial__acciones {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+.aviso-editorial {
+  margin-top: 1.5rem;
+  padding: 1rem 1.2rem;
+  border: 1px solid var(--borde);
+  border-left: 4px solid var(--marca);
+  border-radius: var(--r-sm);
+  background: var(--superficie);
+}
+.editorial-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem 1.5rem;
+  align-items: flex-start;
+  margin: 0.5rem 0 0;
+}

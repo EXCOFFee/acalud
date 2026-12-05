@@ -22,5 +22,7 @@ export interface FavoritoResumen {
   tipo: TipoFavorito;
   itemId: string;
   titulo: string;
+  /** Solo en favoritos de editorial: arma el enlace al perfil público (CU-08). */
+  slug: string | null;
   createdAt: Date;
 }

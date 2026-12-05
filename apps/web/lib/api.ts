@@ -344,17 +344,19 @@ export interface Seguimiento {
   desde_cache: boolean;
 }
 
+/** CU-08: forma pública de una editorial. Sin correo ni margen mayorista ni sitio externo (RN-07, RN-08.2). */
 export interface EditorialResumen {
   id: string;
+  slug: string;
   nombre: string;
   logo_url: string | null;
-  descripcion: string;
-  sitio_web: string | null;
+  descripcion: string | null;
+  /** Marca propia de Acalud (RN-08.1). */
+  propia: boolean;
+  juegos_activos: number;
 }
 
-export interface EditorialDetalle extends EditorialResumen {
-  categoria: string | null;
-}
+export type EditorialDetalle = EditorialResumen;
 
 export type TipoFavorito = 'product' | 'resource' | 'editorial_partner';
 
@@ -363,6 +365,8 @@ export interface FavoritoResumen {
   tipo: TipoFavorito;
   item_id: string;
   titulo: string;
+  /** Solo en favoritos de editorial: arma el enlace al perfil. */
+  slug?: string | null;
   creado_en: string;
 }
 
@@ -1737,14 +1741,15 @@ export const api = {
   verPedido: (id: string) => pedir<DetalleOrdenHistorial>('GET', `/pedidos/${id}`),
   // CU-13: RNF-009, el código de tracking nunca va en la URL — se resuelve server-side por order_id.
   verSeguimiento: (id: string) => pedir<Seguimiento>('GET', `/pedidos/${id}/tracking`),
-  // CU-17: directorio público (anónimo o logueado). `category` es texto libre, sin tabla maestra.
-  listarEditoriales: (category?: string) => {
-    const qs = category ? `?category=${encodeURIComponent(category)}` : '';
-    return pedir<EditorialResumen[]>('GET', `/editorial-partners${qs}`);
+  // CU-08: directorio y perfil públicos (anónimo o logueado), solo lectura.
+  listarEditoriales: (f: { q?: string | undefined; nivel?: string[] | undefined } = {}) => {
+    const p = new URLSearchParams();
+    if (f.q) p.set('q', f.q);
+    for (const n of f.nivel ?? []) p.append('nivel', n);
+    const qs = p.toString();
+    return pedir<{ datos: EditorialResumen[] }>('GET', `/editoriales${qs ? `?${qs}` : ''}`).then((r) => r.datos);
   },
-  verEditorial: (id: string) => pedir<EditorialDetalle>('GET', `/editorial-partners/${id}`),
-  // A1/A2: se llama antes de abrir la URL externa, tanto logueado como anónimo.
-  clickEditorial: (id: string) => pedir<void>('POST', `/editorial-partners/${id}/click`),
+  verEditorial: (slug: string) => pedir<EditorialDetalle>('GET', `/editoriales/${encodeURIComponent(slug)}`),
   // CU-18: favoritos polimórficos (producto/recurso/editorial), requiere sesión (RN-008).
   misFavoritos: () => pedir<FavoritoResumen[]>('GET', '/favorites'),
   guardarFavorito: (campo: 'producto_id' | 'recurso_id' | 'editorial_id', id: string) =>

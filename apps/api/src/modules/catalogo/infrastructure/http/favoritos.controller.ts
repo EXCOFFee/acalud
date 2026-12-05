@@ -28,6 +28,7 @@ export class FavoritosController {
       tipo: f.tipo,
       item_id: f.itemId,
       titulo: f.titulo,
+      slug: f.slug,
       creado_en: f.createdAt,
     }));
   }

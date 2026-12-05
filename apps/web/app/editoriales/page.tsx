@@ -1,246 +1,201 @@
 'use client';
 
-import { type FormEvent, useEffect, useState } from 'react';
-import { Alerta, Boton, Dialogo, EstadoCarga, EstadoError, EstadoVacio, IconoEdificio } from '@/components/ui';
+import Link from 'next/link';
+import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import { BotonFavorito } from '@/components/favorito-boton';
 import { SiteNav } from '@/components/site-nav';
-import { api, type EditorialDetalle, type EditorialResumen, type FavoritoResumen } from '@/lib/api';
+import { Boton, EstadoCarga, EstadoError, EstadoVacio, IconoEdificio } from '@/components/ui';
+import { api, type EditorialResumen, type EtiquetaCatalogo, type FavoritoResumen } from '@/lib/api';
+import { juegosTexto, ROTULO_ALIADA, ROTULO_PROPIA } from './formato';
 
+interface Filtro {
+  q: string;
+  nivel: string;
+}
+
+/** CU-08 · tarjeta del directorio (paso 3). El título es el único enlace y cubre la tarjeta. */
+function TarjetaEditorial({
+  editorial: e,
+  favoritoId,
+  onFavorito,
+}: {
+  editorial: EditorialResumen;
+  favoritoId: string | null;
+  onFavorito: (id: string | null) => void;
+}) {
+  return (
+    <article className="tarjeta-juego tarjeta-editorial">
+      <div className="tarjeta-editorial__logo">
+        {e.logo_url ? <img src={e.logo_url} alt="" loading="lazy" /> : <IconoEdificio size={40} />}
+      </div>
+      <header className="tarjeta-juego__cabecera">
+        <p>
+          <span className={`chip ${e.propia ? 'chip--marca' : 'chip--neutra'}`}>{e.propia ? ROTULO_PROPIA : ROTULO_ALIADA}</span>
+        </p>
+        <h2 className="juego__nombre">
+          <Link className="card-link" href={`/editoriales/ver?slug=${encodeURIComponent(e.slug)}`}>
+            {e.nombre}
+          </Link>
+        </h2>
+      </header>
+      <div className="tarjeta-juego__cuerpo">
+        {e.descripcion ? <p className="tarjeta-editorial__extracto">{e.descripcion}</p> : null}
+        <p className="juego__meta">{juegosTexto(e.juegos_activos)}</p>
+      </div>
+      <footer className="tarjeta-juego__pie">
+        <span className="tarjeta-editorial__ver" aria-hidden="true">
+          Ver editorial y juegos →
+        </span>
+        <BotonFavorito tipo="editorial" itemId={e.id} favoritoId={favoritoId} onCambio={onFavorito} />
+      </footer>
+    </article>
+  );
+}
+
+/** CU-08 (v2) · Directorio de Editoriales Aliadas. Público y de solo lectura. */
 export default function EditorialesPage() {
+  const uid = useId();
+  const [niveles, setNiveles] = useState<EtiquetaCatalogo[]>([]);
+  const [borrador, setBorrador] = useState<Filtro>({ q: '', nivel: '' });
+  const [aplicado, setAplicado] = useState<Filtro | null>(null);
   const [editoriales, setEditoriales] = useState<EditorialResumen[]>([]);
   const [estado, setEstado] = useState<'cargando' | 'ok' | 'error'>('cargando');
-  const [texto, setTexto] = useState('');
-  const [categoria, setCategoria] = useState<string | undefined>(undefined);
-
-  const [logueado, setLogueado] = useState<boolean | null>(null);
-  const [detalleId, setDetalleId] = useState<string | null>(null);
-  const [detalle, setDetalle] = useState<EditorialDetalle | null>(null);
-  const [detalleEstado, setDetalleEstado] = useState<'cargando' | 'ok' | 'error'>('cargando');
-  const [retencionAbierta, setRetencionAbierta] = useState(false);
-
-  // CU-18: favoritos ya guardados (vacío si es anónimo, RN-008).
   const [favoritos, setFavoritos] = useState<FavoritoResumen[]>([]);
-  const favoritoEditorial = detalle ? favoritos.find((f) => f.tipo === 'editorial_partner' && f.item_id === detalle.id)?.id ?? null : null;
 
+  // Paso 1: filtros de la URL (para volver atrás sin perderlos), niveles y favoritos.
   useEffect(() => {
-    api
-      .me()
-      .then(() => setLogueado(true))
-      .catch(() => setLogueado(false));
+    const p = new URLSearchParams(window.location.search);
+    const inicial = { q: p.get('q') ?? '', nivel: p.get('nivel') ?? '' };
+    setBorrador(inicial);
+    setAplicado(inicial);
+    api.verFiltrosCatalogo().then((f) => setNiveles(f.niveles)).catch(() => setNiveles([]));
     api.misFavoritos().then(setFavoritos).catch(() => setFavoritos([]));
   }, []);
 
-  // A partir de /editoriales?id=... (deep link, ej. desde "Mis favoritos"), abre el detalle directo.
-  useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get('id');
-    if (id) abrirDetalle(id);
-  }, []);
-
-  useEffect(() => {
-    let vivo = true;
+  const consultar = useCallback((f: Filtro) => {
     setEstado('cargando');
     api
-      .listarEditoriales(categoria)
+      .listarEditoriales({ q: f.q.trim() || undefined, nivel: f.nivel ? [f.nivel] : undefined })
       .then((r) => {
-        if (!vivo) return;
         setEditoriales(r);
         setEstado('ok');
       })
-      .catch(() => vivo && setEstado('error'));
-    return () => {
-      vivo = false;
-    };
-  }, [categoria]);
+      .catch(() => setEstado('error')); // A5
+  }, []);
 
-  function buscar(e: FormEvent<HTMLFormElement>): void {
-    e.preventDefault();
-    setCategoria(texto.trim() || undefined);
+  useEffect(() => {
+    if (aplicado === null) return;
+    const p = new URLSearchParams();
+    if (aplicado.q.trim()) p.set('q', aplicado.q.trim());
+    if (aplicado.nivel) p.set('nivel', aplicado.nivel);
+    const cola = p.toString();
+    window.history.replaceState(null, '', cola ? `?${cola}` : window.location.pathname);
+    consultar(aplicado);
+  }, [aplicado, consultar]);
+
+  function enviar(ev: FormEvent<HTMLFormElement>): void {
+    ev.preventDefault();
+    setAplicado({ ...borrador });
   }
 
-  async function abrirDetalle(id: string): Promise<void> {
-    setDetalleId(id);
-    setDetalle(null);
-    setDetalleEstado('cargando');
-    try {
-      // GET /editorial-partners/:id ya registra editorial_partner_viewed server-side (RN-006).
-      const d = await api.verEditorial(id);
-      setDetalle(d);
-      setDetalleEstado('ok');
-    } catch {
-      setDetalleEstado('error');
-    }
+  function verTodas(): void {
+    const vacio = { q: '', nivel: '' };
+    setBorrador(vacio);
+    setAplicado(vacio);
   }
 
-  function irAlSitio(): void {
-    if (!detalle?.sitio_web) return;
-    api.clickEditorial(detalle.id).catch(() => {}); // A1/A2/RN-007: no bloquea la navegación si falla
-    window.open(detalle.sitio_web, '_blank', 'noopener,noreferrer'); // RNF-007
-  }
-
-  function alHacerClicIrAlSitio(): void {
-    // A2/RN-004: usuario anónimo → modal de retención antes de salir.
-    if (logueado === false) {
-      setRetencionAbierta(true);
-      return;
-    }
-    irAlSitio();
-  }
+  const hayFiltro = aplicado !== null && (aplicado.q.trim() !== '' || aplicado.nivel !== '');
 
   return (
     <>
       <SiteNav />
       <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2.5rem' }}>
         <p className="eyebrow">Editoriales</p>
-        <h1 style={{ fontSize: 'clamp(1.9rem, 5vw, 2.8rem)', margin: '0.3rem 0 0.2rem' }}>Editoriales aliadas</h1>
-        <p style={{ color: 'var(--tinta-suave)', maxWidth: '52ch', margin: 0 }}>
-          Conocé a las editoriales que hacen posible el catálogo de Acalud.
+        <h1 style={{ fontSize: 'clamp(1.9rem, 5vw, 2.8rem)', margin: '0.3rem 0 0.2rem' }}>Editoriales argentinas aliadas</h1>
+        <p style={{ color: 'var(--tinta-suave)', maxWidth: '60ch', margin: 0 }}>
+          Conocé a las editoriales de juegos de mesa que forman parte de Acalud, junto con nuestra línea propia. Todos sus juegos se
+          compran acá, en un solo carrito.
         </p>
 
-        <form className="filtros" onSubmit={buscar} role="search">
-          <input
-            type="search"
-            aria-label="Filtrar por categoría"
-            placeholder="Filtrar por categoría (ej: Juegos de Mesa)…"
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-          />
+        <form className="filtros editoriales-filtros" onSubmit={enviar} role="search" aria-label="Buscar editoriales">
+          <div className="campo">
+            <label htmlFor={`${uid}-q`}>Nombre de la editorial</label>
+            <input
+              id={`${uid}-q`}
+              type="search"
+              maxLength={100}
+              placeholder="Ej.: Pulga Escapista"
+              value={borrador.q}
+              onChange={(e) => setBorrador((b) => ({ ...b, q: e.target.value }))}
+            />
+          </div>
+          <div className="campo">
+            <label htmlFor={`${uid}-nivel`}>Nivel educativo</label>
+            <select id={`${uid}-nivel`} value={borrador.nivel} onChange={(e) => setBorrador((b) => ({ ...b, nivel: e.target.value }))}>
+              <option value="">Todos los niveles</option>
+              {niveles.map((n) => (
+                <option key={n.id} value={n.id}>
+                  {n.nombre}
+                </option>
+              ))}
+            </select>
+          </div>
           <button className="boton boton--primario" type="submit">
             Buscar
           </button>
-          {categoria ? (
-            <button
-              className="boton boton--fantasma"
-              type="button"
-              onClick={() => {
-                setTexto('');
-                setCategoria(undefined);
-              }}
-            >
-              Todas las editoriales
-            </button>
-          ) : null}
         </form>
 
         {estado === 'cargando' ? <EstadoCarga>Cargando editoriales…</EstadoCarga> : null}
         {estado === 'error' ? (
-          <EstadoError titulo="No pudimos cargar las editoriales aliadas">
-            <Boton variante="primario" onClick={() => setCategoria((c) => c)}>
-              Reintentar
-            </Boton>
-          </EstadoError>
+          <EstadoError
+            titulo="No pudimos cargar las editoriales en este momento"
+            accion={
+              <Boton variante="primario" onClick={() => aplicado && consultar(aplicado)}>
+                Reintentar
+              </Boton>
+            }
+          />
         ) : null}
         {estado === 'ok' && editoriales.length === 0 ? (
-          <EstadoVacio icono={<IconoEdificio size={40} />} titulo="Pronto tendremos nuevas editoriales aliadas">
-            ¡Vuelve a visitarnos!
-          </EstadoVacio>
+          <EstadoVacio
+            icono={<IconoEdificio size={40} />}
+            titulo={hayFiltro ? 'No encontramos editoriales con ese criterio' : 'Pronto tendremos nuevas editoriales aliadas'}
+            accion={
+              hayFiltro ? (
+                <Boton variante="fantasma" onClick={verTodas}>
+                  Ver todas las editoriales
+                </Boton>
+              ) : undefined
+            }
+          />
         ) : null}
 
         {estado === 'ok' && editoriales.length > 0 ? (
-          <div className="catalogo-grid">
-            {editoriales.map((e) => (
-              <div key={e.id} className="juego" style={{ cursor: 'default' }}>
-                <div className="thumb" aria-hidden="true">
-                  {e.logo_url ? (
-                    <img src={e.logo_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '1rem' }} />
-                  ) : (
-                    <IconoEdificio size={40} />
-                  )}
-                </div>
-                <div className="juego__cuerpo">
-                  <span className="juego__nombre">{e.nombre}</span>
-                  <span className="juego__meta" style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                    {e.descripcion}
-                  </span>
-                  <div className="juego__pie">
-                    <Boton variante="fantasma" bloque onClick={() => abrirDetalle(e.id)}>
-                      Ver más
-                    </Boton>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+          <>
+            <p className="catalogo-barra__total" role="status">
+              {editoriales.length === 1 ? '1 editorial' : `${editoriales.length} editoriales`}
+            </p>
+            <ul className="catalogo-grid catalogo-grid--lista">
+              {editoriales.map((e) => (
+                <li key={e.id}>
+                  <TarjetaEditorial
+                    editorial={e}
+                    favoritoId={favoritos.find((f) => f.tipo === 'editorial_partner' && f.item_id === e.id)?.id ?? null}
+                    onFavorito={(id) =>
+                      setFavoritos((actual) => {
+                        const resto = actual.filter((f) => !(f.tipo === 'editorial_partner' && f.item_id === e.id));
+                        return id === null
+                          ? resto
+                          : [...resto, { id, tipo: 'editorial_partner' as const, item_id: e.id, titulo: e.nombre, creado_en: '' }];
+                      })
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          </>
         ) : null}
       </main>
-
-      <Dialogo
-        abierto={detalleId !== null}
-        onCerrar={() => setDetalleId(null)}
-        titulo={detalle?.nombre ?? 'Editorial'}
-      >
-        {detalleEstado === 'cargando' ? <EstadoCarga>Cargando…</EstadoCarga> : null}
-        {detalleEstado === 'error' ? (
-          <EstadoError titulo="No pudimos cargar esta editorial">
-            La editorial que buscás no está disponible.
-          </EstadoError>
-        ) : null}
-        {detalleEstado === 'ok' && detalle ? (
-          <div>
-            {detalle.logo_url ? (
-              <img
-                src={detalle.logo_url}
-                alt=""
-                style={{ maxWidth: '100%', maxHeight: '7rem', objectFit: 'contain', marginBottom: '0.9rem' }}
-              />
-            ) : null}
-            {detalle.categoria ? <p className="eyebrow" style={{ margin: '0 0 0.3rem' }}>{detalle.categoria}</p> : null}
-            <p style={{ color: 'var(--tinta-suave)', lineHeight: 1.6 }}>{detalle.descripcion}</p>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-              {detalle.sitio_web ? (
-                <Boton variante="primario" onClick={alHacerClicIrAlSitio}>
-                  Ir al sitio web ↗
-                </Boton>
-              ) : null}
-              <BotonFavorito
-                tipo="editorial"
-                itemId={detalle.id}
-                favoritoId={favoritoEditorial}
-                onCambio={(id) =>
-                  setFavoritos((actual) => {
-                    const sinEsta = actual.filter((f) => !(f.tipo === 'editorial_partner' && f.item_id === detalle.id));
-                    return id === null
-                      ? sinEsta
-                      : [...sinEsta, { id, tipo: 'editorial_partner' as const, item_id: detalle.id, titulo: detalle.nombre, creado_en: '' }];
-                  })
-                }
-              />
-            </div>
-            {!detalle.sitio_web ? (
-              <div style={{ marginTop: '0.6rem' }}>
-                <Alerta tipo="aviso">Esta editorial no tiene sitio web disponible en este momento.</Alerta>
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-      </Dialogo>
-
-      {/* A2/RN-004/RN-005: modal de retención para usuarios anónimos. */}
-      <Dialogo
-        abierto={retencionAbierta}
-        onCerrar={() => setRetencionAbierta(false)}
-        titulo="Antes de irte…"
-        acciones={
-          <>
-            <Boton
-              variante="fantasma"
-              onClick={() => {
-                setRetencionAbierta(false);
-                irAlSitio();
-              }}
-            >
-              Continuar al sitio web
-            </Boton>
-            <Boton variante="primario" href="/registro">
-              Registrarme ahora
-            </Boton>
-          </>
-        }
-      >
-        <p>
-          Unite a nuestra comunidad para recibir ofertas exclusivas de estas marcas. ¡Es gratis!
-        </p>
-      </Dialogo>
     </>
   );
 }

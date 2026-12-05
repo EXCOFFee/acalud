@@ -67,7 +67,6 @@ import { SubirPdfRecurso } from '../application/subir-pdf-recurso';
 import { AdminRecursosController } from './http/admin-recursos.controller';
 import { ListarEditoriales } from '../application/listar-editoriales';
 import { VerEditorial } from '../application/ver-editorial';
-import { RegistrarClickEditorial } from '../application/registrar-click-editorial';
 import { EDITORIALES_REPOSITORY, type EditorialesRepository } from '../domain/ports/editoriales.repository';
 import { EditorialesRepositoryPg } from './persistencia/editoriales.repository.pg';
 import { EditorialesController } from './http/editoriales.controller';
@@ -348,11 +347,6 @@ import { FavoritosController } from './http/favoritos.controller';
     {
       provide: VerEditorial,
       useFactory: (repo: EditorialesRepository): VerEditorial => new VerEditorial(repo),
-      inject: [EDITORIALES_REPOSITORY],
-    },
-    {
-      provide: RegistrarClickEditorial,
-      useFactory: (repo: EditorialesRepository): RegistrarClickEditorial => new RegistrarClickEditorial(repo),
       inject: [EDITORIALES_REPOSITORY],
     },
     {

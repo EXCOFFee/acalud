@@ -1,17 +1,26 @@
-/** Fila del directorio de editoriales (CU-17 p4, listado). */
+/**
+ * CU-08 (v2) · Editoriales aliadas. Solo lo que es público: `contact_email` y
+ * `wholesale_margin_pct` no existen en estos tipos a propósito (RN-08.2), así no hay forma de
+ * mandarlos por error a la interfaz B2C.
+ */
 export interface EditorialResumen {
   id: string;
+  slug: string;
   name: string;
   logoUrl: string | null;
   description: string | null;
-  externalWebsiteUrl: string | null;
+  /** RN-08.1: la marca propia de Acalud vive en la misma tabla y se distingue con un sello. */
+  isOwnBrand: boolean;
+  /** Juegos con `products.is_active` (paso 2). */
+  activeGames: number;
 }
+
+/** Perfil (paso 6): lo mismo que la tarjeta, con la descripción completa. */
+export type EditorialDetalle = EditorialResumen;
 
 export interface FiltroEditoriales {
-  category?: string | undefined; // A7
-}
-
-/** Detalle completo (CU-17 p8). social_media_urls/contact_email no tienen columna: sin CU de ABM que los cargue. */
-export interface EditorialDetalle extends EditorialResumen {
-  category: string | null;
+  /** Texto del buscador (paso 3). */
+  q?: string | undefined;
+  /** Niveles educativos en los que la editorial ofrece juegos (O entre ellos). */
+  niveles: string[];
 }

@@ -25,7 +25,7 @@ const ETIQUETA_TIPO: Record<TipoFavorito, string> = {
 /** Los recursos no tienen página propia: se acceden desde la ficha del producto que los trae. */
 function enlaceDe(f: FavoritoResumen): string | null {
   if (f.tipo === 'product') return `/catalogo/juego?id=${f.item_id}`;
-  if (f.tipo === 'editorial_partner') return `/editoriales?id=${f.item_id}`;
+  if (f.tipo === 'editorial_partner') return f.slug ? `/editoriales/ver?slug=${encodeURIComponent(f.slug)}` : '/editoriales';
   return null;
 }
 

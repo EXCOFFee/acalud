@@ -618,60 +618,49 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '404': { $ref: '#/components/responses/Problem404' }
 
-  /editorial-partners:
+  /editoriales:
     get:
       tags: [catalogo]
-      summary: Listar editoriales aliadas (CU-17)
+      summary: Explorar editoriales aliadas (CU-08)
+      description: >
+        Público, solo lectura. La editorial propia de Acalud va primero y después las aliadas por
+        nombre. Nunca expone `contact_email`, `wholesale_margin_pct` ni enlaces externos (RN-07, RN-08.2).
       operationId: listarEditoriales
       security: []
       parameters:
-        - { name: category, in: query, description: Categoría (texto libre), schema: { type: string, minLength: 1 } }
+        - { name: q, in: query, description: Texto del nombre de la editorial, schema: { type: string, minLength: 1, maxLength: 100 } }
+        - { name: nivel, in: query, description: Niveles en los que ofrece juegos activos (O entre ellos), style: form, explode: true, schema: { type: array, items: { type: string, format: uuid } } }
       responses:
         '200':
           description: Editoriales activas
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: '#/components/schemas/EditorialResumen' }
+                type: object
+                required: [datos]
+                properties:
+                  datos:
+                    type: array
+                    items: { $ref: '#/components/schemas/EditorialResumen' }
         '422': { $ref: '#/components/responses/Problem422' }
 
-  /editorial-partners/{partner_id}:
+  /editoriales/{slug}:
     get:
       tags: [catalogo]
-      summary: Ver detalle de una editorial (CU-17)
-      description: Sesión opcional. Registra el evento `editorial_partner_viewed`.
+      summary: Ver el perfil de una editorial (CU-08)
+      description: >
+        Público, solo lectura. Los juegos de la editorial se piden a `GET /catalogo/juegos?editorial=<id>`.
+        Un slug inexistente, mal formado o de una editorial inactiva responde 404 (A3).
       operationId: verEditorial
-      security:
-        - {}
-        - cookieAuth: []
-        - bearerAuth: []
+      security: []
       parameters:
-        - { $ref: '#/components/parameters/partner_id' }
+        - { name: slug, in: path, required: true, schema: { type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 160 } }
       responses:
         '200':
-          description: Detalle
+          description: Perfil público
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/EditorialDetalle' }
-        '404': { $ref: '#/components/responses/Problem404' }
-
-  /editorial-partners/{partner_id}/click:
-    post:
-      tags: [catalogo]
-      summary: Registrar clic en "Ir al sitio web" (CU-17 RN-007)
-      description: >
-        Sesión opcional. Evento `editorial_partner_clicked` (o `_anonymous`). El frontend lo
-        llama sin esperar la respuesta: nunca bloquea la navegación.
-      operationId: registrarClickEditorial
-      security:
-        - {}
-        - cookieAuth: []
-        - bearerAuth: []
-      parameters:
-        - { $ref: '#/components/parameters/partner_id' }
-      responses:
-        '204': { description: Registrado }
+              schema: { $ref: '#/components/schemas/EditorialResumen' }
         '404': { $ref: '#/components/responses/Problem404' }
 
   /favorites:
@@ -6622,11 +6611,6 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-    partner_id:
-      name: partner_id
-      in: path
-      required: true
-      schema: { type: string, format: uuid }
     contexto:
       name: contexto
       in: query
@@ -7191,21 +7175,15 @@ components:
 
     EditorialResumen:
       type: object
-      required: [id, nombre, logo_url, descripcion, sitio_web]
+      required: [id, slug, nombre, logo_url, descripcion, propia, juegos_activos]
       properties:
         id: { type: string, format: uuid }
+        slug: { type: string }
         nombre: { type: string }
         logo_url: { type: [string, 'null'] }
         descripcion: { type: [string, 'null'] }
-        sitio_web: { type: [string, 'null'] }
-
-    EditorialDetalle:
-      allOf:
-        - $ref: '#/components/schemas/EditorialResumen'
-        - type: object
-          required: [categoria]
-          properties:
-            categoria: { type: [string, 'null'] }
+        propia: { type: boolean, description: Marca propia de Acalud (RN-08.1) }
+        juegos_activos: { type: integer, minimum: 0 }
 
     FavoritoInput:
       type: object
@@ -7233,6 +7211,7 @@ components:
         tipo: { type: string, enum: [product, resource, editorial_partner] }
         item_id: { type: string, format: uuid }
         titulo: { type: string }
+        slug: { type: [string, 'null'], description: Solo en favoritos de editorial (CU-08) }
         creado_en: { type: string, format: date-time }
 
     ModalidadEnvio:

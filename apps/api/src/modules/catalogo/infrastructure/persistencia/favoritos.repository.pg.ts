@@ -72,10 +72,11 @@ export class FavoritosRepositoryPg implements FavoritosRepository {
       resource_id: string | null;
       editorial_partner_id: string | null;
       titulo: string;
+      slug: string | null;
       created_at: Date;
     }>(
       `SELECT f.id, f.product_id, f.resource_id, f.editorial_partner_id,
-              COALESCE(p.name, r.title, e.name) AS titulo, f.created_at
+              COALESCE(p.name, r.title, e.name) AS titulo, e.slug, f.created_at
          FROM favorites f
          LEFT JOIN products p ON p.id = f.product_id
          LEFT JOIN resources r ON r.id = f.resource_id
@@ -91,7 +92,7 @@ export class FavoritosRepositoryPg implements FavoritosRepository {
           ? 'resource'
           : 'editorial_partner';
       const itemId = fila.product_id ?? fila.resource_id ?? fila.editorial_partner_id!;
-      return { id: fila.id, tipo, itemId, titulo: fila.titulo, createdAt: fila.created_at };
+      return { id: fila.id, tipo, itemId, titulo: fila.titulo, slug: fila.slug, createdAt: fila.created_at };
     });
   }
 

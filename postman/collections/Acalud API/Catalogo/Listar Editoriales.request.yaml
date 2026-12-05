@@ -1,8 +1,8 @@
 $kind: http-request
 name: Listar Editoriales Aliadas
 method: GET
-url: '{{baseUrl}}/api/v1/editorial-partners'
+url: '{{baseUrl}}/api/v1/editoriales'
 queryParams:
-  - key: category
+  - key: q
     value: ''
     disabled: true
