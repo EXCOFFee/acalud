@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Alerta, EstadoCarga, IconoCarpeta, IconoCarrito, IconoDado, IconoDocumento, IconoEscuela, IconoLibro, IconoPaquete } from '@/components/ui';
+import { Alerta, EstadoCarga, IconoCarpeta, IconoCarrito, IconoDado, IconoDocumento, IconoEscuela, IconoFavorito, IconoLibro, IconoPaquete } from '@/components/ui';
 import { SiteNav } from '@/components/site-nav';
 import { api, ApiError } from '@/lib/api';
 
@@ -75,6 +75,10 @@ export default function AdminPage() {
             {/* CU-34 (v2) · ciclo operativo B2B. */}
             <Link className="boton boton--fantasma" href="/admin/suscripciones">
               <IconoEscuela size={18} /> Suscripciones, Tickets y Recupero
+            </Link>
+            {/* CU-35 (v2) · moderación de reseñas. */}
+            <Link className="boton boton--fantasma" href="/admin/resenas">
+              <IconoFavorito size={18} /> Moderación de Reseñas Pedagógicas
             </Link>
           </div>
         ) : null}

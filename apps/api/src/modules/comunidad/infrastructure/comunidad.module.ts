@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { PG_POOL } from '../../../platform/db/pg.module';
+import { CambiarAvalResena, OcultarResena, PublicarResena, VerBandejaResenas, VerResenaAdmin } from '../application/moderar-resenas';
+import { UOW_MODERACION, type UnidadDeTrabajoModeracion } from '../domain/ports/moderacion-resenas.repository';
+import { AdminResenasController } from './http/admin-resenas.controller';
+import { UnidadDeTrabajoModeracionPg } from './persistencia/moderacion-resenas.repository.pg';
 import { ActualizarEncuesta } from '../application/actualizar-encuesta';
 import { AlternarEstadoEncuesta } from '../application/alternar-estado-encuesta';
 import { CrearEncuesta } from '../application/crear-encuesta';
@@ -40,7 +44,7 @@ import { CatalogoPedagogicoController } from './http/catalogo-pedagogico.control
 
 /** BC6 · Comunidad (CU-14/15/16/20/21) — completo. */
 @Module({
-  controllers: [
+  controllers: [AdminResenasController, 
     AdminEncuestasController,
     EncuestasController,
     PropuestasController,
@@ -48,6 +52,13 @@ import { CatalogoPedagogicoController } from './http/catalogo-pedagogico.control
     CatalogoPedagogicoController,
   ],
   providers: [
+    // CU-35 (v2): moderación de reseñas pedagógicas.
+    { provide: UOW_MODERACION, useFactory: (pool: Pool): UnidadDeTrabajoModeracion => new UnidadDeTrabajoModeracionPg(pool), inject: [PG_POOL] },
+    { provide: VerBandejaResenas, useFactory: (uow: UnidadDeTrabajoModeracion): VerBandejaResenas => new VerBandejaResenas(uow), inject: [UOW_MODERACION] },
+    { provide: VerResenaAdmin, useFactory: (uow: UnidadDeTrabajoModeracion): VerResenaAdmin => new VerResenaAdmin(uow), inject: [UOW_MODERACION] },
+    { provide: PublicarResena, useFactory: (uow: UnidadDeTrabajoModeracion): PublicarResena => new PublicarResena(uow), inject: [UOW_MODERACION] },
+    { provide: OcultarResena, useFactory: (uow: UnidadDeTrabajoModeracion): OcultarResena => new OcultarResena(uow), inject: [UOW_MODERACION] },
+    { provide: CambiarAvalResena, useFactory: (uow: UnidadDeTrabajoModeracion): CambiarAvalResena => new CambiarAvalResena(uow), inject: [UOW_MODERACION] },
     {
       provide: UOW_COMUNIDAD_ADMIN,
       useFactory: (pool: Pool): UnidadDeTrabajoComunidadAdmin => new UnidadDeTrabajoComunidadAdminPg(pool),

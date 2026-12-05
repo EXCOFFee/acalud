@@ -635,6 +635,58 @@ export interface FiltroOrdenesAdmin {
   tamanio?: number;
 }
 export const PROBLEMA_TRANSICION_ORDEN = 'urn:acalud:problema:transicion-orden-invalida';
+// CU-35 (v2) · Moderar Reseñas Pedagógicas.
+export type EstadoModeracion = 'flagged' | 'published' | 'hidden';
+export type FuenteVerificacion = 'b2c_order' | 'b2b_ludoteca';
+export type AccionResena = 'aprobar' | 'restituir' | 'ocultar' | 'otorgar_aval' | 'revocar_aval';
+export interface ContadoresResenas {
+  reportadas: number;
+  publicadas: number;
+  ocultas: number;
+  con_aval: number;
+}
+export interface ResenaAdminFila {
+  id: string;
+  numero: number;
+  fecha: string;
+  juego: string;
+  editorial: string | null;
+  autor: string;
+  fuente: FuenteVerificacion;
+  nivel: string;
+  calificacion: number;
+  extracto: string;
+  estado: EstadoModeracion;
+  aval: boolean;
+}
+export interface FichaResenaAdmin {
+  id: string;
+  numero: number;
+  creada: string;
+  editada: string;
+  juego: string;
+  editorial: string | null;
+  calificacion: number;
+  nivel: string;
+  comentario: string;
+  autor: { nombre: string; email: string };
+  fuente: FuenteVerificacion;
+  orden: { id: string; numero: string; estado: string } | null;
+  institucion: { id: string; nombre: string; estado_suscripcion: string | null } | null;
+  estado: EstadoModeracion;
+  aval: boolean;
+  historial: { accion: string; fecha: string; actor: string | null; datos: Record<string, unknown> }[];
+  acciones: AccionResena[];
+}
+export interface FiltroResenasAdmin {
+  estado?: EstadoModeracion | undefined;
+  fuente?: FuenteVerificacion | undefined;
+  producto?: string | undefined;
+  editorial_id?: string | undefined;
+  aval?: 'true' | 'false' | undefined;
+  pagina?: number;
+  tamanio?: number;
+}
 export interface SuscripcionAdminFila {
   id: string;
   numero_presupuesto: number;
@@ -1809,6 +1861,16 @@ export const api = {
   cancelarOrdenAdmin: (id: string, motivo: string) => pedir<{ numero: string; estado: 'cancelled'; unidades_restituidas: number }>('POST', `/admin/ordenes/${id}/cancelacion`, { motivo }),
   corregirTrackingOrdenAdmin: (id: string, tracking_code: string, motivo: string) =>
     pedir<{ numero: string; tracking_code: string }>('POST', `/admin/ordenes/${id}/tracking`, { tracking_code, motivo }),
+  // CU-35 (v2) · moderación de reseñas.
+  listarResenasAdmin: (f: FiltroResenasAdmin = {}) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') qs.set(k, String(v));
+    return pedir<{ contadores: ContadoresResenas; datos: ResenaAdminFila[]; paginacion: { pagina: number; tamanio: number; total: number }; atajos_motivo: string[] }>('GET', `/admin/resenas?${qs.toString()}`);
+  },
+  verResenaAdmin: (id: string) => pedir<FichaResenaAdmin>('GET', `/admin/resenas/${id}`),
+  publicarResenaAdmin: (id: string, nota?: string) => pedir<{ numero: number; estado: 'published' }>('POST', `/admin/resenas/${id}/publicacion`, nota ? { nota } : {}),
+  ocultarResenaAdmin: (id: string, motivo: string) => pedir<{ numero: number; estado: 'hidden' }>('POST', `/admin/resenas/${id}/ocultamiento`, { motivo }),
+  cambiarAvalResenaAdmin: (id: string, otorgar: boolean) => pedir<{ numero: number; aval: boolean }>('POST', `/admin/resenas/${id}/aval`, { otorgar }),
   listarSuscripcionesAdmin: (f: { estado?: EstadoSuscripcion | undefined; institucion?: string | undefined; pagina?: number; tamanio?: number } = {}) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') qs.set(k, String(v));

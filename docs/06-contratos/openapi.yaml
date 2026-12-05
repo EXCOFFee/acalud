@@ -53,6 +53,10 @@ tags:
     description: >
       CU-31 (v2) · Inventario y Compras a Editoriales: lotes mayoristas y de producción propia,
       stock B2C vs. flota en comodato y ejemplares serializados. Solo `role = admin`.
+  - name: admin-resenas
+    description: >
+      CU-35 (v2) · Moderar Reseñas Pedagógicas: bandeja priorizada, ficha con trazabilidad,
+      publicar/restituir, ocultar con motivo y Aval Institucional.
   - name: admin-ordenes
     description: >
       CU-32 (v2) · Órdenes B2C y Despachos: validación de transferencias, preparación, despacho
@@ -5256,6 +5260,259 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /admin/resenas:
+    get:
+      tags: [admin-resenas]
+      summary: Bandeja de moderación de reseñas (CU-35 v2, paso 3, A2)
+      description: >
+        Contadores rápidos, filtros combinables (estado, fuente de verificación, juego, editorial y
+        aval institucional) y grilla con las reportadas primero. Devuelve también los atajos de
+        motivo para ocultar (decisión V28).
+      operationId: listarResenasAdmin
+      parameters:
+        - { name: estado, in: query, schema: { type: string, enum: [flagged, published, hidden] } }
+        - { name: fuente, in: query, schema: { type: string, enum: [b2c_order, b2b_ludoteca] } }
+        - { name: producto, in: query, schema: { type: string, minLength: 1, maxLength: 120 } }
+        - { name: editorial_id, in: query, schema: { type: string, format: uuid } }
+        - { name: aval, in: query, schema: { type: string, enum: ['true', 'false'] } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: tamanio, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Contadores y página de reseñas
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [contadores, datos, paginacion, atajos_motivo]
+                properties:
+                  contadores:
+                    type: object
+                    required: [reportadas, publicadas, ocultas, con_aval]
+                    properties:
+                      reportadas: { type: integer }
+                      publicadas: { type: integer }
+                      ocultas: { type: integer }
+                      con_aval: { type: integer }
+                  datos:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, numero, fecha, juego, editorial, autor, fuente, nivel, calificacion, extracto, estado, aval]
+                      properties:
+                        id: { type: string, format: uuid }
+                        numero: { type: integer, description: 'Número correlativo (decisión V27)' }
+                        fecha: { type: string, format: date-time }
+                        juego: { type: string }
+                        editorial: { type: [string, 'null'] }
+                        autor: { type: string }
+                        fuente: { type: string, enum: [b2c_order, b2b_ludoteca] }
+                        nivel: { type: string }
+                        calificacion: { type: integer, minimum: 1, maximum: 5 }
+                        extracto: { type: string }
+                        estado: { type: string, enum: [flagged, published, hidden] }
+                        aval: { type: boolean }
+                  paginacion:
+                    type: object
+                    required: [pagina, tamanio, total]
+                    properties:
+                      pagina: { type: integer }
+                      tamanio: { type: integer }
+                      total: { type: integer }
+                  atajos_motivo:
+                    type: array
+                    items: { type: string }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /admin/resenas/{resena_id}:
+    get:
+      tags: [admin-resenas]
+      summary: Ficha de moderación (CU-35 v2, paso 5)
+      description: Contenido completo, trazabilidad de la verificación (orden B2C o escuela con su suscripción, RN-06), historial de moderación (audit_log) y acciones habilitadas.
+      operationId: verResenaAdmin
+      parameters:
+        - { name: resena_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, numero, creada, editada, juego, editorial, calificacion, nivel, comentario, autor, fuente, orden, institucion, estado, aval, historial, acciones]
+                properties:
+                  id: { type: string, format: uuid }
+                  numero: { type: integer }
+                  creada: { type: string, format: date-time }
+                  editada: { type: string, format: date-time }
+                  juego: { type: string }
+                  editorial: { type: [string, 'null'] }
+                  calificacion: { type: integer, minimum: 1, maximum: 5 }
+                  nivel: { type: string }
+                  comentario: { type: string }
+                  autor:
+                    type: object
+                    required: [nombre, email]
+                    properties:
+                      nombre: { type: string }
+                      email: { type: string, format: email }
+                  fuente: { type: string, enum: [b2c_order, b2b_ludoteca] }
+                  orden:
+                    type: [object, 'null']
+                    required: [id, numero, estado]
+                    properties:
+                      id: { type: string, format: uuid }
+                      numero: { type: string }
+                      estado: { type: string }
+                  institucion:
+                    type: [object, 'null']
+                    required: [id, nombre, estado_suscripcion]
+                    properties:
+                      id: { type: string, format: uuid }
+                      nombre: { type: string }
+                      estado_suscripcion: { type: [string, 'null'] }
+                  estado: { type: string, enum: [flagged, published, hidden] }
+                  aval: { type: boolean }
+                  historial:
+                    type: array
+                    items:
+                      type: object
+                      required: [accion, fecha, actor, datos]
+                      properties:
+                        accion: { type: string }
+                        fecha: { type: string, format: date-time }
+                        actor: { type: [string, 'null'] }
+                        datos: { type: object, additionalProperties: true }
+                  acciones:
+                    type: array
+                    items: { type: string, enum: [aprobar, restituir, ocultar, otorgar_aval, revocar_aval] }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+  /admin/resenas/{resena_id}/publicacion:
+    post:
+      tags: [admin-resenas]
+      summary: Aprobar una reportada o restituir una oculta (CU-35 v2, A3)
+      description: >
+        Con la reseña bloqueada (FOR UPDATE) la pasa a published. Audita review_approved si venía
+        reportada o review_published si venía oculta (decisión V29), con la nota opcional.
+      operationId: publicarResenaAdmin
+      parameters:
+        - { name: resena_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                nota: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: Reseña publicada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [numero, estado]
+                properties:
+                  numero: { type: integer }
+                  estado: { type: string, enum: [published] }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Ya estaba publicada (urn:acalud:problema:moderacion-no-aplicable).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /admin/resenas/{resena_id}/ocultamiento:
+    post:
+      tags: [admin-resenas]
+      summary: Ocultar con motivo (CU-35 v2, pasos 6–10, A6)
+      description: >
+        Exige un motivo de 10 a 500 caracteres. Pasa la reseña a hidden y revoca el aval en el mismo
+        UPDATE (RN-35.1), sin tocar texto ni puntaje (RN-06). Audita review_hidden con el motivo en el
+        módulo backoffice y avisa al autor por correo (resena_ocultada).
+      operationId: ocultarResenaAdmin
+      parameters:
+        - { name: resena_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              properties:
+                motivo: { type: string, minLength: 10, maxLength: 500 }
+      responses:
+        '200':
+          description: Reseña oculta
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [numero, estado]
+                properties:
+                  numero: { type: integer }
+                  estado: { type: string, enum: [hidden] }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: Ya estaba oculta (urn:acalud:problema:moderacion-no-aplicable).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: A6 motivo ausente o corto (urn:acalud:problema:motivo-moderacion-invalido) con `errores`.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /admin/resenas/{resena_id}/aval:
+    post:
+      tags: [admin-resenas]
+      summary: Otorgar o revocar el Aval Institucional (CU-35 v2, A4, A5)
+      description: >
+        Otorgar solo procede en reseñas publicadas provenientes de una escuela (b2b_ludoteca,
+        RN-35.1). Audita review_institutional_badge_updated.
+      operationId: cambiarAvalResenaAdmin
+      parameters:
+        - { name: resena_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [otorgar]
+              properties:
+                otorgar: { type: boolean }
+      responses:
+        '200':
+          description: Aval actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [numero, aval]
+                properties:
+                  numero: { type: integer }
+                  aval: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: >
+            A5 no elegible (urn:acalud:problema:aval-no-elegible) o el aval ya estaba en ese estado,
+            incluida la carrera entre dos admins (urn:acalud:problema:moderacion-no-aplicable).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
   /admin/suscripciones:
     get:
       tags: [admin-suscripciones]

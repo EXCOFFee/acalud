@@ -126,3 +126,35 @@ export class RevisionSinCambios extends ErrorDeDominio {
   }
 }
 
+
+/** CU-35: la reseña no existe. → 404. */
+export class ResenaNoEncontrada extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('No se encontró la reseña.');
+  }
+}
+
+/** CU-35 A5 / RN-35.1: texto literal del CU. → 409. */
+export class AvalNoElegible extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('El Aval Institucional solo puede otorgarse a reseñas publicadas provenientes de instituciones educativas verificadas (ludoteca B2B).');
+  }
+}
+
+/** CU-35 A7: la acción no corresponde al estado vigente (otro administrador la moderó antes). → 409. */
+export class ModeracionNoAplicable extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('La reseña cambió de estado mientras la revisabas. Actualizamos la ficha.');
+  }
+}
+
+/** CU-35 A6: motivo ausente o breve. → 422 con `errores`. */
+export class MotivoModeracionInvalido extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(readonly mensaje: string) {
+    super(mensaje);
+  }
+}

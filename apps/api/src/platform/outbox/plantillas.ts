@@ -397,6 +397,21 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         ),
       };
     }
+    // CU-35 paso 9: aviso al autor de una reseña ocultada, con el motivo.
+    case 'resena_ocultada': {
+      const numero = escaparHtml(String(payload['numero'] ?? ''));
+      const juego = escaparHtml(String(payload['juego'] ?? ''));
+      const motivo = escaparHtml(String(payload['motivo'] ?? ''));
+      return {
+        asunto: enLinea(`Tu reseña sobre ${String(payload['juego'] ?? 'un juego')} fue ocultada`),
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">Ocultamos tu reseña #${numero}</h1>
+           <p style="margin:0 0 12px;">Tu reseña pedagógica sobre <strong>${juego}</strong> dejó de mostrarse en el catálogo público porque no cumple las pautas de la comunidad.</p>
+           <p style="margin:0 0 12px;">Motivo: ${motivo}</p>
+           <p style="margin:0;">Si tenés dudas, respondé este correo y lo revisamos.</p>`,
+        ),
+      };
+    }
     // CU-32: cada cambio de la orden B2C (pago, preparación, despacho con tracking, entrega,
     // cancelación, corrección del tracking), con acceso al historial y seguimiento (CU-13/CU-14).
     case 'orden_actualizada': {
