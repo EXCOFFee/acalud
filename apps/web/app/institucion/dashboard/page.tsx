@@ -72,6 +72,7 @@ export default function DashboardPiPage() {
         } else if (err instanceof ApiError && err.status === 422) {
           setErrorFiltro(err.problema.detail ?? 'Revisá los filtros.');
           setEstado('ok');
+          requestAnimationFrame(() => document.getElementById('dash-desde')?.focus()); // 3.3.1: foco en el campo con error
         } else setEstado('error'); // A6
       }
     },
@@ -157,7 +158,7 @@ export default function DashboardPiPage() {
   return (
     <>
       <SiteNav />
-      <main className="contenedor" style={{ paddingTop: '1.6rem', maxWidth: '1100px' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '1.6rem', maxWidth: '1100px' }}>
         <p className="eyebrow">Módulo Ludotecas</p>
         <h1 style={{ fontSize: 'clamp(1.6rem, 5vw, 2.3rem)', margin: '0.3rem 0 1rem', textWrap: 'balance' }}>Dashboard y Reportes del PI</h1>
 
@@ -185,7 +186,6 @@ export default function DashboardPiPage() {
             {/* Sección 1 — Barra de filtros combinados. */}
             {datos.filtro ? (
               <form className="tarjeta filtros-dashboard" role="search" aria-label="Filtrar el dashboard" noValidate onSubmit={aplicar}>
-                {errorFiltro ? <Alerta tipo="error">{errorFiltro}</Alerta> : null}
                 {datos.opciones.suscripciones.length > 1 ? (
                   <Selector id="dash-sus" etiqueta="Suscripción / período" value={borrador.suscripcion_id ?? ''} onChange={(e) => setBorrador((b) => ({ ...b, suscripcion_id: e.target.value }))}>
                     {datos.opciones.suscripciones.map((s) => (
@@ -195,7 +195,7 @@ export default function DashboardPiPage() {
                     ))}
                   </Selector>
                 ) : null}
-                <Campo id="dash-desde" type="date" etiqueta="Desde" value={borrador.desde ?? ''} onChange={(e) => setBorrador((b) => ({ ...b, desde: e.target.value || undefined }))} />
+                <Campo id="dash-desde" type="date" etiqueta="Desde" error={errorFiltro ?? undefined} value={borrador.desde ?? ''} onChange={(e) => setBorrador((b) => ({ ...b, desde: e.target.value || undefined }))} />
                 <Campo id="dash-hasta" type="date" etiqueta="Hasta" value={borrador.hasta ?? ''} onChange={(e) => setBorrador((b) => ({ ...b, hasta: e.target.value || undefined }))} />
                 <div className="filtros-dashboard__atajos" role="group" aria-label="Atajos de fechas">
                   <Boton variante="fantasma" onClick={() => atajo(ultimosDias(30))}>

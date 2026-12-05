@@ -40,7 +40,7 @@ export default function CatalogoPage() {
   return (
     <>
       <SiteNav />
-      <main className="contenedor" style={{ paddingTop: '2.5rem' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2.5rem' }}>
         <p className="eyebrow">Catálogo</p>
         <h1 style={{ fontSize: 'clamp(1.9rem, 5vw, 2.8rem)', margin: '0.3rem 0 0.2rem' }}>
           Juegos para el aula

@@ -24,7 +24,7 @@ export default function Home() {
         </div>
       </header>
 
-      <main className="contenedor" style={{ maxWidth: '58rem', paddingTop: 'clamp(2.5rem, 8vh, 5.5rem)' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor" style={{ maxWidth: '58rem', paddingTop: 'clamp(2.5rem, 8vh, 5.5rem)' }}>
         <h1 style={{ fontSize: 'clamp(2.3rem, 6vw, 3.6rem)', maxWidth: '17ch' }}>
           Del tablero al aula, con datos.
         </h1>

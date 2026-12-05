@@ -68,6 +68,7 @@ export function ExportarReporte({ escuela, datos, alExpirar }: { escuela: string
       <Boton
         variante="primario"
         disabled={sinDatos}
+        aria-describedby={sinDatos ? 'exp-sin-datos' : undefined}
         onClick={() => {
           setError(null);
           setExito(null);
@@ -76,7 +77,7 @@ export function ExportarReporte({ escuela, datos, alExpirar }: { escuela: string
       >
         Exportar Reporte (PDF / Excel)
       </Boton>
-      {sinDatos ? <span className="campo__ayuda"> No hay datos para exportar con los filtros actuales.</span> : null}
+      {sinDatos ? <span id="exp-sin-datos" className="campo__ayuda"> No hay datos para exportar con los filtros actuales.</span> : null}
       {exito ? (
         <div role="status" style={{ marginTop: '0.6rem' }}>
           <Alerta tipo="ok">{exito}</Alerta>

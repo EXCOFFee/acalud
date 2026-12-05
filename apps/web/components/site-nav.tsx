@@ -72,6 +72,10 @@ export function SiteNav() {
 
   return (
     <>
+      {/* WCAG 2.4.1: primer elemento enfocable; aparece al recibir foco con Tab. */}
+      <a className="saltar-contenido" href="#contenido">
+        Saltar al contenido
+      </a>
       <header className="nav">
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
           <button

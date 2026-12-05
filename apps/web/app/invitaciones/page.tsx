@@ -52,7 +52,7 @@ export default function InvitacionesPage() {
   return (
     <>
       <SiteNav />
-      <main className="contenedor" style={{ paddingTop: '2.2rem', maxWidth: '720px' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2.2rem', maxWidth: '720px' }}>
         <p className="eyebrow">Ludotecas institucionales</p>
         <h1 style={{ fontSize: 'clamp(1.7rem, 5vw, 2.4rem)', margin: '0.3rem 0 1rem' }}>Invitaciones</h1>
 

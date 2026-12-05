@@ -147,7 +147,7 @@ export default function FichaJuegoPage() {
   return (
     <>
       <SiteNav />
-      <main className="contenedor" style={{ paddingTop: '2rem' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2rem' }}>
         <Link href="/catalogo" style={{ fontSize: '0.9rem' }}>
           ← Volver al catálogo
         </Link>

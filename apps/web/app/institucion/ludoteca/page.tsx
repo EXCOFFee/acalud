@@ -106,7 +106,7 @@ export default function LudotecaPage() {
   return (
     <>
       <SiteNav />
-      <main className="contenedor" style={{ paddingTop: '1.6rem' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '1.6rem' }}>
         <p className="eyebrow">Módulo Ludotecas</p>
         <h1 style={{ fontSize: 'clamp(1.6rem, 5vw, 2.3rem)', margin: '0.3rem 0 1rem' }}>Catálogo de Ludoteca</h1>
 

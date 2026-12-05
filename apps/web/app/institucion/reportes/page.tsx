@@ -18,7 +18,7 @@ export default function ReportesRedirect() {
   return (
     <>
       <SiteNav />
-      <main className="contenedor" style={{ paddingTop: '1.6rem' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '1.6rem' }}>
         <p>
           Los reportes ahora están en el <Link href="/institucion/dashboard">Dashboard y Reportes del PI</Link>.
         </p>

@@ -136,7 +136,7 @@ export default function MisSesionesPage() {
   return (
     <>
       <SiteNav />
-      <main className="contenedor" style={{ paddingTop: '1.6rem', maxWidth: '1000px' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '1.6rem', maxWidth: '1000px' }}>
         <p className="eyebrow">Módulo Ludotecas</p>
         <h1 style={{ fontSize: 'clamp(1.6rem, 5vw, 2.3rem)', margin: '0.3rem 0 1rem' }}>Mis Sesiones</h1>
 
@@ -200,8 +200,7 @@ export default function MisSesionesPage() {
             ) : (
               <>
                 <form className="tarjeta filtros-sesiones" role="search" aria-label="Filtrar sesiones" noValidate onSubmit={aplicar}>
-                  {errorFiltro ? <Alerta tipo="error">{errorFiltro}</Alerta> : null}
-                  <Campo id="fil-desde" type="date" etiqueta="Desde" value={borrador.desde ?? ''} onChange={(e) => setBorrador((x) => ({ ...x, desde: e.target.value || undefined }))} />
+                  <Campo id="fil-desde" type="date" etiqueta="Desde" error={errorFiltro ?? undefined} value={borrador.desde ?? ''} onChange={(e) => setBorrador((x) => ({ ...x, desde: e.target.value || undefined }))} />
                   <Campo id="fil-hasta" type="date" etiqueta="Hasta" value={borrador.hasta ?? ''} onChange={(e) => setBorrador((x) => ({ ...x, hasta: e.target.value || undefined }))} />
                   <Selector id="fil-juego" etiqueta="Juego" value={borrador.producto_id ?? ''} onChange={(e) => setBorrador((x) => ({ ...x, producto_id: e.target.value || undefined }))}>
                     <option value="">Todos</option>

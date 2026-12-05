@@ -152,7 +152,7 @@ export default function CheckoutInstitucionalPage() {
     return (
       <>
         <SiteNav />
-        <main className="contenedor" style={{ paddingTop: '2.2rem' }}>
+        <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2.2rem' }}>
           <EstadoCarga>Cargando…</EstadoCarga>
         </main>
       </>
@@ -163,7 +163,7 @@ export default function CheckoutInstitucionalPage() {
     return (
       <>
         <SiteNav />
-        <main className="contenedor" style={{ paddingTop: '2.2rem' }}>
+        <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2.2rem' }}>
           <Alerta tipo="aviso">
             Solo los encargados institucionales pueden realizar compras en lote. Contactá a tu
             encargado para solicitar permisos.
@@ -176,7 +176,7 @@ export default function CheckoutInstitucionalPage() {
   return (
     <>
       <SiteNav />
-      <main className="contenedor" style={{ paddingTop: '2.2rem', maxWidth: '640px' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2.2rem', maxWidth: '640px' }}>
         <p className="eyebrow">Checkout institucional</p>
 
         <h1 style={{ fontSize: 'clamp(1.7rem, 5vw, 2.4rem)', margin: '0.3rem 0 0.8rem' }}>

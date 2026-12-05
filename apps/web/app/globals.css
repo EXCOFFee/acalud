@@ -1892,3 +1892,24 @@ a {
 .filtros-exportacion dd {
   margin: 0;
 }
+
+/* WCAG 2.4.1 · enlace para saltar el menú: oculto hasta que recibe foco con el teclado. */
+.saltar-contenido {
+  position: absolute;
+  left: 1rem;
+  top: -10rem;
+  z-index: 200;
+  padding: 0.7rem 1rem;
+  background: var(--marca);
+  color: #fff;
+  border-radius: var(--r-sm);
+  font-weight: 700;
+  text-decoration: none;
+}
+.saltar-contenido:focus-visible {
+  top: 1rem;
+  box-shadow: var(--anillo);
+}
+main:focus {
+  outline: none;
+}

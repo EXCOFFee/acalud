@@ -208,7 +208,7 @@ export default function AdminRecursosPage() {
   return (
     <>
       <SiteNav />
-      <main className="contenedor" style={{ paddingTop: '2.2rem' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2.2rem' }}>
         <p className="eyebrow">Administración</p>
         <h1 style={{ fontSize: 'clamp(1.8rem, 5vw, 2.6rem)', margin: '0.3rem 0 1.2rem' }}>Recursos</h1>
 
