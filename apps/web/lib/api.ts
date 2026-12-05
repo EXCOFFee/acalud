@@ -358,16 +358,27 @@ export interface EditorialResumen {
 
 export type EditorialDetalle = EditorialResumen;
 
-export type TipoFavorito = 'product' | 'resource' | 'editorial_partner';
+// CU-09 (v2): favoritos de juegos y editoriales; los recursos descargables pasaron a Fase 2.
+export type TipoFavorito = 'product' | 'editorial_partner';
 
 export interface FavoritoResumen {
   id: string;
   tipo: TipoFavorito;
   item_id: string;
   titulo: string;
-  /** Solo en favoritos de editorial: arma el enlace al perfil. */
+  /** Solo editoriales: arma el enlace al perfil. */
   slug?: string | null;
   creado_en: string;
+  /** A4: `false` si el juego o la editorial fue desactivado. */
+  disponible?: boolean;
+  /** Juego: imagen. Editorial: logotipo. */
+  imagen_url?: string | null;
+  /** Juego: nombre de su editorial. */
+  editorial?: string | null;
+  precio?: number | null;
+  stock?: number | null;
+  propia?: boolean | null;
+  juegos_activos?: number | null;
 }
 
 export interface DomicilioInstitucion {
@@ -1750,9 +1761,9 @@ export const api = {
     return pedir<{ datos: EditorialResumen[] }>('GET', `/editoriales${qs ? `?${qs}` : ''}`).then((r) => r.datos);
   },
   verEditorial: (slug: string) => pedir<EditorialDetalle>('GET', `/editoriales/${encodeURIComponent(slug)}`),
-  // CU-18: favoritos polimórficos (producto/recurso/editorial), requiere sesión (RN-008).
+  // CU-09: favoritos de juegos y editoriales; requiere sesión (A1).
   misFavoritos: () => pedir<FavoritoResumen[]>('GET', '/favorites'),
-  guardarFavorito: (campo: 'producto_id' | 'recurso_id' | 'editorial_id', id: string) =>
+  guardarFavorito: (campo: 'producto_id' | 'editorial_id', id: string) =>
     pedir<{ id: string }>('POST', '/favorites', { [campo]: id }),
   quitarFavorito: (favoritoId: string) => pedir<void>('DELETE', `/favorites/${favoritoId}`),
   // CU-23/BC Institucional. `miInstitucion` es la única forma de recuperar institucion_id

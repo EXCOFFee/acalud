@@ -666,11 +666,14 @@ paths:
   /favorites:
     get:
       tags: [catalogo]
-      summary: Ver mis favoritos (CU-18 A9)
+      summary: Mis favoritos (CU-09 paso 8)
+      description: >
+        Más recientes primero. Precio, stock y disponibilidad se leen en vivo (RN-09.5). Un juego
+        figura como no disponible si está inactivo o si su editorial lo está (A4).
       operationId: verMisFavoritos
       responses:
         '200':
-          description: Favoritos del usuario, con el título resuelto
+          description: Favoritos del usuario (juegos y editoriales)
           content:
             application/json:
               schema:
@@ -679,8 +682,10 @@ paths:
         '401': { $ref: '#/components/responses/Problem401' }
     post:
       tags: [catalogo]
-      summary: Guardar favorito (CU-18)
-      description: Exactamente UNO de `producto_id`, `recurso_id` o `editorial_id`.
+      summary: Guardar favorito (CU-09 pasos 4 a 6)
+      description: >
+        Exactamente UNO de `producto_id` o `editorial_id` (RN-09.2; los recursos ya no se admiten,
+        RN-09.1). Idempotente (A3): si ya estaba guardado responde 200 con el favorito existente.
       operationId: guardarFavorito
       requestBody:
         required: true
@@ -693,14 +698,14 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Favorito' }
+        '200':
+          description: Ya estaba guardado (A3)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Favorito' }
         '401': { $ref: '#/components/responses/Problem401' }
         '404':
-          description: El producto/recurso/editorial no existe
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
-        '409':
-          description: Ya estaba en favoritos (RN-001, índice único parcial)
+          description: El juego o la editorial no existe o está desactivado (A4)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -709,7 +714,7 @@ paths:
   /favorites/{favorito_id}:
     delete:
       tags: [catalogo]
-      summary: Quitar favorito (CU-18 A7)
+      summary: Quitar favorito (CU-09 A2)
       operationId: eliminarFavorito
       parameters:
         - name: favorito_id
@@ -7187,32 +7192,37 @@ components:
 
     FavoritoInput:
       type: object
-      description: Exactamente uno de los tres no nulo (Zod .refine + CHECK en la base)
+      description: Exactamente uno de los dos no nulo (Zod .refine + chk_favorites_xor_target)
       properties:
         producto_id: { type: [string, 'null'], format: uuid }
-        recurso_id: { type: [string, 'null'], format: uuid }
         editorial_id: { type: [string, 'null'], format: uuid }
 
     Favorito:
       type: object
-      required: [id, producto_id, recurso_id, editorial_id, creado_en]
+      required: [id, producto_id, editorial_id, creado_en]
       properties:
         id: { type: string, format: uuid }
         producto_id: { type: [string, 'null'], format: uuid }
-        recurso_id: { type: [string, 'null'], format: uuid }
         editorial_id: { type: [string, 'null'], format: uuid }
         creado_en: { type: string, format: date-time }
 
     FavoritoResumen:
       type: object
-      required: [id, tipo, item_id, titulo, creado_en]
+      required: [id, tipo, item_id, titulo, slug, creado_en, disponible, imagen_url, editorial, precio, stock, propia, juegos_activos]
       properties:
         id: { type: string, format: uuid }
-        tipo: { type: string, enum: [product, resource, editorial_partner] }
+        tipo: { type: string, enum: [product, editorial_partner] }
         item_id: { type: string, format: uuid }
         titulo: { type: string }
-        slug: { type: [string, 'null'], description: Solo en favoritos de editorial (CU-08) }
+        slug: { type: [string, 'null'], description: Solo editoriales; arma el enlace al perfil }
         creado_en: { type: string, format: date-time }
+        disponible: { type: boolean, description: false si el destino está inactivo (A4) }
+        imagen_url: { type: [string, 'null'], description: Imagen del juego o logotipo de la editorial }
+        editorial: { type: [string, 'null'], description: Juegos. Nombre de la editorial }
+        precio: { type: [number, 'null'], description: Juegos. Precio minorista vigente (ARS) }
+        stock: { type: [integer, 'null'], description: Juegos. Stock B2C vigente }
+        propia: { type: [boolean, 'null'], description: Editoriales. Producción propia de Acalud }
+        juegos_activos: { type: [integer, 'null'], description: Editoriales. Cantidad de juegos activos }
 
     ModalidadEnvio:
       type: string

@@ -1,15 +1,16 @@
 import type { DatosFavorito, Favorito, FavoritoResumen } from '../favorito';
 
-/** Puerto de favoritos (CU-18). */
+/** Puerto de favoritos (CU-09). */
 export interface FavoritosRepository {
-  existeProducto(id: string): Promise<boolean>;
-  existeRecurso(id: string): Promise<boolean>;
-  existeEditorial(id: string): Promise<boolean>;
-  /** Lanza FavoritoDuplicado si ya existe (los 3 índices únicos parciales lo garantizan). */
-  crear(userId: string, datos: DatosFavorito): Promise<Favorito>;
-  /** CU-18 A9: los favoritos del usuario, con el título resuelto según el tipo. */
+  /** A4: el juego existe, está activo y su editorial (si tiene) también lo está (coherente con CU-07). */
+  productoDisponible(id: string): Promise<boolean>;
+  /** A4: la editorial existe y está activa. */
+  editorialDisponible(id: string): Promise<boolean>;
+  /** A3: idempotente. Si ya estaba guardado devuelve el existente con `creado = false`. */
+  crear(userId: string, datos: DatosFavorito): Promise<{ favorito: Favorito; creado: boolean }>;
+  /** Paso 8: los favoritos del usuario, más recientes primero, con datos en vivo. */
   listarPropios(userId: string): Promise<FavoritoResumen[]>;
-  /** CU-18 A7: solo elimina si pertenece al usuario. false si no existe o es ajeno. */
+  /** A2: solo elimina si pertenece al usuario. `false` si no existe o es ajeno. */
   eliminar(userId: string, favoritoId: string): Promise<boolean>;
 }
 

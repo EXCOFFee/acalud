@@ -1,6 +1,6 @@
 'use client';
 
-import { type ChangeEvent, type FormEvent, useState } from 'react';
+import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AuthShell } from '@/components/auth-shell';
 import { Alerta, Campo } from '@/components/ui';
@@ -14,6 +14,12 @@ export default function RegistroPage() {
   const [errorContra, setErrorContra] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
   const [listo, setListo] = useState(false);
+  // CU-09 A1: si vino desde un aviso ("guardá tus favoritos"), el enlace a ingresar conserva la ruta de origen.
+  const [login, setLogin] = useState('/login');
+  useEffect(() => {
+    const volver = new URLSearchParams(window.location.search).get('volver');
+    if (volver && volver.startsWith('/')) setLogin(`/login?volver=${encodeURIComponent(volver)}`);
+  }, []);
 
   const set =
     (campo: keyof typeof datos) =>
@@ -51,7 +57,7 @@ export default function RegistroPage() {
         bajada="Te enviamos un enlace para verificar la cuenta."
         pie={
           <>
-            ¿Ya la verificaste? <Link href="/login">Ingresá</Link>
+            ¿Ya la verificaste? <Link href={login}>Ingresá</Link>
           </>
         }
       >
@@ -68,7 +74,7 @@ export default function RegistroPage() {
       bajada="Empezá a comprar juegos y sumate a la comunidad docente."
       pie={
         <>
-          ¿Ya tenés cuenta? <Link href="/login">Ingresá</Link>
+          ¿Ya tenés cuenta? <Link href={login}>Ingresá</Link>
         </>
       }
     >

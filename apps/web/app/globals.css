@@ -2479,3 +2479,49 @@ main:focus {
   align-items: flex-start;
   margin: 0.5rem 0 0;
 }
+
+/* ============================ CU-09 · Mis Favoritos ============================ */
+.fav-lista {
+  list-style: none;
+  padding: 0;
+  margin: 1.2rem 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 1rem;
+}
+.fav-item {
+  display: flex;
+  flex-direction: column;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--r);
+  overflow: hidden;
+  box-shadow: var(--sombra-suave);
+}
+.fav-item__img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+.fav-item__img--logo {
+  object-fit: contain;
+  padding: 1rem;
+  background: var(--superficie-2);
+}
+.fav-item__cuerpo {
+  padding: 0.8rem 1rem 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  flex: 1;
+}
+.fav-item__cuerpo p,
+.fav-item__cuerpo h3 {
+  margin: 0;
+}
+.fav-item__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.8rem 1rem 1rem;
+}
