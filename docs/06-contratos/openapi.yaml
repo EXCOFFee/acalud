@@ -53,6 +53,10 @@ tags:
     description: >
       CU-31 (v2) · Inventario y Compras a Editoriales: lotes mayoristas y de producción propia,
       stock B2C vs. flota en comodato y ejemplares serializados. Solo `role = admin`.
+  - name: admin-ordenes
+    description: >
+      CU-32 (v2) · Órdenes B2C y Despachos: validación de transferencias, preparación, despacho
+      con código de seguimiento, entrega y cancelación con restitución del stock vendido.
   - name: admin-suscripciones
     description: >
       CU-34 (v2) · Suscripciones, Tickets y Acta de Recupero: validación de pagos, asignación de
@@ -4955,6 +4959,303 @@ paths:
         '401': { $ref: '#/components/responses/Problem401' }
         '403': { $ref: '#/components/responses/Problem403' }
         '422': { $ref: '#/components/responses/Problem422' }
+  /admin/ordenes:
+    get:
+      tags: [admin-ordenes]
+      summary: Bandeja de órdenes B2C (CU-32 v2, paso 3, A2)
+      description: >
+        Contadores rápidos (RNF-01), filtros por estado, medio de pago y rango de fechas (hora
+        argentina) y buscador por número de orden, nombre o correo del comprador. Solo órdenes B2C.
+      operationId: listarOrdenesAdmin
+      parameters:
+        - { name: estado, in: query, schema: { type: string, enum: [pending, under_review, paid, preparing, shipped, delivered, cancelled] } }
+        - { name: medio, in: query, schema: { type: string, enum: [mercado_pago, bank_transfer] } }
+        - { name: desde, in: query, schema: { type: string, format: date } }
+        - { name: hasta, in: query, schema: { type: string, format: date } }
+        - { name: q, in: query, schema: { type: string, maxLength: 120 } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: tamanio, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Contadores y página de órdenes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [contadores, datos, paginacion]
+                properties:
+                  contadores:
+                    type: object
+                    required: [pendientes, transferencias_por_revisar, pagadas, en_preparacion, despachadas, en_revision]
+                    properties:
+                      pendientes: { type: integer }
+                      transferencias_por_revisar: { type: integer }
+                      pagadas: { type: integer }
+                      en_preparacion: { type: integer }
+                      despachadas: { type: integer }
+                      en_revision: { type: integer, description: 'Estado v1 under_review (decisión V26)' }
+                  datos:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, numero, fecha, comprador, email, medio, total, estado, tiene_comprobante]
+                      properties:
+                        id: { type: string, format: uuid }
+                        numero: { type: string }
+                        fecha: { type: string, format: date-time }
+                        comprador: { type: string }
+                        email: { type: string, format: email }
+                        medio: { type: string, enum: [mercado_pago, bank_transfer] }
+                        total: { type: number }
+                        estado: { type: string, enum: [pending, under_review, paid, preparing, shipped, delivered, cancelled] }
+                        tiene_comprobante: { type: boolean }
+                  paginacion:
+                    type: object
+                    required: [pagina, tamanio, total]
+                    properties:
+                      pagina: { type: integer }
+                      tamanio: { type: integer }
+                      total: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '422': { $ref: '#/components/responses/Problem422' }
+  /admin/ordenes/{orden_id}:
+    get:
+      tags: [admin-ordenes]
+      summary: Ficha de la orden (CU-32 v2, paso 5)
+      description: Comprador, entrega, líneas con descuento por volumen, totales, pago, historial (audit_log) y acciones habilitadas por estado (RN-32.1, RN-32.3, V26).
+      operationId: verOrdenAdmin
+      parameters:
+        - { name: orden_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Ficha
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, numero, fecha, estado, comprador, entrega, lineas, totales, pago, tracking_code, historial, acciones]
+                properties:
+                  id: { type: string, format: uuid }
+                  numero: { type: string }
+                  fecha: { type: string, format: date-time }
+                  estado: { type: string, enum: [pending, under_review, paid, preparing, shipped, delivered, cancelled] }
+                  comprador:
+                    type: object
+                    required: [nombre, email]
+                    properties:
+                      nombre: { type: string }
+                      email: { type: string, format: email }
+                  entrega:
+                    type: object
+                    required: [calle, numero, localidad, provincia, codigo_postal, servicio]
+                    properties:
+                      calle: { type: [string, 'null'] }
+                      numero: { type: [string, 'null'] }
+                      localidad: { type: [string, 'null'] }
+                      provincia: { type: [string, 'null'] }
+                      codigo_postal: { type: [string, 'null'] }
+                      servicio: { type: string, enum: [home_delivery, branch_pickup] }
+                  lineas:
+                    type: array
+                    items:
+                      type: object
+                      required: [sku, titulo, cantidad, precio_unitario, descuento_pct, subtotal]
+                      properties:
+                        sku: { type: [string, 'null'] }
+                        titulo: { type: string }
+                        cantidad: { type: integer }
+                        precio_unitario: { type: number }
+                        descuento_pct: { type: integer }
+                        subtotal: { type: number }
+                  totales:
+                    type: object
+                    required: [subtotal, descuento, envio, total]
+                    properties:
+                      subtotal: { type: number }
+                      descuento: { type: number }
+                      envio: { type: number }
+                      total: { type: number }
+                  pago:
+                    type: object
+                    required: [medio, id_externo, tiene_comprobante]
+                    properties:
+                      medio: { type: string, enum: [mercado_pago, bank_transfer] }
+                      id_externo: { type: [string, 'null'] }
+                      tiene_comprobante: { type: boolean }
+                  tracking_code: { type: [string, 'null'] }
+                  historial:
+                    type: array
+                    items:
+                      type: object
+                      required: [accion, fecha, actor, datos]
+                      properties:
+                        accion: { type: string }
+                        fecha: { type: string, format: date-time }
+                        actor: { type: [string, 'null'] }
+                        datos: { type: object }
+                  acciones:
+                    type: array
+                    items: { type: string, enum: [confirmar_pago, preparar, despachar, entregar, cancelar, corregir_tracking] }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+  /admin/ordenes/{orden_id}/comprobante:
+    get:
+      tags: [admin-ordenes]
+      summary: Visor seguro del comprobante de transferencia (CU-32 v2, paso 5, RNF-02)
+      operationId: verComprobanteOrdenAdmin
+      parameters:
+        - { name: orden_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Enlace firmado de vida corta
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expira_en_segundos]
+                properties:
+                  url: { type: string, format: uri }
+                  expira_en_segundos: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+  /admin/ordenes/{orden_id}/transicion:
+    post:
+      tags: [admin-ordenes]
+      summary: Avanzar la orden (CU-32 v2, pasos 6–10, A3, A5, A7)
+      description: >
+        Con la orden bloqueada (FOR UPDATE) revalida la secuencia pending → paid → preparing →
+        shipped → delivered (RN-32.1). confirmar_pago solo en transferencias (RN-32.3); despachar
+        exige tracking_code alfanumérico de hasta 120 caracteres (RN-32.2). Audita en el módulo
+        backoffice y avisa al comprador por correo (orden_actualizada).
+      operationId: avanzarOrdenAdmin
+      parameters:
+        - { name: orden_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [accion]
+              properties:
+                accion: { type: string, enum: [confirmar_pago, preparar, despachar, entregar] }
+                tracking_code: { type: string, maxLength: 120, pattern: '^[A-Za-z0-9]+$' }
+      responses:
+        '200':
+          description: Nuevo estado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [numero, estado, tracking_code]
+                properties:
+                  numero: { type: string }
+                  estado: { type: string, enum: [paid, preparing, shipped, delivered] }
+                  tracking_code: { type: [string, 'null'] }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: A7 transición inválida o concurrente (urn:acalud:problema:transicion-orden-invalida).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: Tracking ausente o inválido (urn:acalud:problema:datos-orden-invalidos) con `errores`.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /admin/ordenes/{orden_id}/cancelacion:
+    post:
+      tags: [admin-ordenes]
+      summary: Cancelar la orden con restitución de stock (CU-32 v2, A4)
+      description: >
+        Solo desde pending, under_review, paid o preparing. Devuelve al stock B2C lo que el kardex
+        registró como vendido para la orden (V24) con movimientos sale_reversal (V25), nunca
+        physical_copies (RN-32.4). Audita order_cancelled con el motivo y avisa al comprador
+        (con reembolso si ya había cobrado).
+      operationId: cancelarOrdenAdmin
+      parameters:
+        - { name: orden_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motivo]
+              properties:
+                motivo: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: Orden cancelada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [numero, estado, unidades_restituidas]
+                properties:
+                  numero: { type: string }
+                  estado: { type: string, enum: [cancelled] }
+                  unidades_restituidas: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: A7 la orden ya no admite cancelación (urn:acalud:problema:transicion-orden-invalida).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: Motivo vacío (urn:acalud:problema:datos-orden-invalidos).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /admin/ordenes/{orden_id}/tracking:
+    post:
+      tags: [admin-ordenes]
+      summary: Corregir el código de seguimiento (CU-32 v2, A6)
+      description: Solo en órdenes shipped. Audita order_tracking_updated con el valor anterior y el nuevo y reenvía el aviso al comprador.
+      operationId: corregirTrackingOrdenAdmin
+      parameters:
+        - { name: orden_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tracking_code, motivo]
+              properties:
+                tracking_code: { type: string, maxLength: 120, pattern: '^[A-Za-z0-9]+$' }
+                motivo: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: Código corregido
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [numero, tracking_code]
+                properties:
+                  numero: { type: string }
+                  tracking_code: { type: string }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403': { $ref: '#/components/responses/Problem403' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: La orden no está despachada (urn:acalud:problema:transicion-orden-invalida).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422':
+          description: Tracking o motivo inválidos (urn:acalud:problema:datos-orden-invalidos) con `errores`.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /admin/suscripciones:
     get:
       tags: [admin-suscripciones]

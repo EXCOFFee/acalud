@@ -397,6 +397,24 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         ),
       };
     }
+    // CU-32: cada cambio de la orden B2C (pago, preparación, despacho con tracking, entrega,
+    // cancelación, corrección del tracking), con acceso al historial y seguimiento (CU-13/CU-14).
+    case 'orden_actualizada': {
+      const numero = escaparHtml(String(payload['numero'] ?? ''));
+      const titulo = escaparHtml(String(payload['titulo'] ?? 'Novedades de tu pedido'));
+      const mensaje = escaparHtml(String(payload['mensaje'] ?? ''));
+      const tracking = payload['tracking'] ? escaparHtml(String(payload['tracking'])) : null;
+      return {
+        asunto: enLinea(`${String(payload['titulo'] ?? 'Novedades de tu pedido')} · Pedido ${String(payload['numero'] ?? '')}`),
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">${titulo}</h1>
+           <p style="margin:0 0 12px;">Pedido <strong>${numero}</strong>.</p>
+           <p style="margin:0 0 ${tracking ? '12' : '20'}px;">${mensaje}</p>
+           ${tracking ? `<p style="margin:0 0 20px;">Código de seguimiento: <strong style="font-family:monospace;">${tracking}</strong></p>` : ''}
+           <p style="margin:0;">${boton(`${WEB}/cuenta/pedidos`, tracking ? 'Seguir mi envío' : 'Ver mis pedidos')}</p>`,
+        ),
+      };
+    }
     // CU-20 paso 10: constancia de la baja al Encargado, con el inventario a restituir.
     case 'baja_solicitada': {
       const escuela = escaparHtml(String(payload['institucion'] ?? ''));

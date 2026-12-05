@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Alerta, EstadoCarga, IconoCarpeta, IconoDado, IconoDocumento, IconoEscuela, IconoLibro, IconoPaquete } from '@/components/ui';
+import { Alerta, EstadoCarga, IconoCarpeta, IconoCarrito, IconoDado, IconoDocumento, IconoEscuela, IconoLibro, IconoPaquete } from '@/components/ui';
 import { SiteNav } from '@/components/site-nav';
 import { api, ApiError } from '@/lib/api';
 
@@ -67,6 +67,10 @@ export default function AdminPage() {
             {/* CU-31 (v2) · Abastecimiento. */}
             <Link className="boton boton--fantasma" href="/admin/inventario">
               <IconoPaquete size={18} /> Inventario y Compras a Editoriales
+            </Link>
+            {/* CU-32 (v2) · ciclo operativo B2C. */}
+            <Link className="boton boton--fantasma" href="/admin/ordenes">
+              <IconoCarrito size={18} /> Órdenes B2C y Despachos
             </Link>
             {/* CU-34 (v2) · ciclo operativo B2B. */}
             <Link className="boton boton--fantasma" href="/admin/suscripciones">

@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { renderizar } from '../../../../platform/outbox/plantillas';
 import type { LineaConJuego, TramoDescuento } from '../../domain/carrito';
 import { PedidoPendienteExistente } from '../../domain/errores';
+import { AdminOrdenesRepositoryPg } from './admin-ordenes.repository.pg';
 import type { EstadoPedido, NuevoPedido, PedidoParaPago } from '../../domain/pedido';
 import type {
   AuditoriaCheckout,
@@ -320,6 +321,7 @@ export class UnidadDeTrabajoComprasPg implements UnidadDeTrabajoCompras {
         inventarioInstitucional: new InventarioInstitucionalCheckoutPg(client),
         outbox: new OutboxCheckoutPg(client),
         auditoria: new AuditoriaCheckoutPg(client),
+        adminOrdenes: new AdminOrdenesRepositoryPg(client),
       };
       const resultado = await fn(repos);
       await client.query('COMMIT');

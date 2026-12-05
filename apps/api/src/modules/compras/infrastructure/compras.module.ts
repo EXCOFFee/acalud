@@ -29,6 +29,9 @@ import type { TrackingRepository } from '../domain/ports/tracking.repository';
 import { TrackingRepositoryPg } from './persistencia/tracking.repository.pg';
 import { SHIPPING_PROVIDER, type ShippingProvider } from '../domain/ports/shipping-provider.port';
 import { crearShippingProvider } from './shipping-provider.factory';
+import { AvanzarOrden, CancelarOrden, CorregirTrackingOrden, VerBandejaOrdenes, VerComprobanteOrden, VerOrdenAdmin } from '../application/admin-ordenes';
+import { AdminOrdenesController } from './http/admin-ordenes.controller';
+import { STORAGE_PROVIDER, type StorageProvider } from '../../../platform/storage/storage-provider.port';
 
 export const HISTORIAL_REPOSITORY = Symbol('HistorialRepository');
 export const TRACKING_REPOSITORY = Symbol('TrackingRepository');
@@ -40,7 +43,7 @@ export const TRACKING_REPOSITORY = Symbol('TrackingRepository');
  * de fronteras (ADR-002) prohíbe que otro BC lo importe, y ningún otro BC lo necesita hoy.
  */
 @Module({
-  controllers: [CarritoController, CheckoutController, HistorialController, EnvioController],
+  controllers: [CarritoController, CheckoutController, HistorialController, EnvioController, AdminOrdenesController],
   providers: [
     {
       provide: CARRITO_REPOSITORY,
@@ -116,6 +119,37 @@ export const TRACKING_REPOSITORY = Symbol('TrackingRepository');
       useFactory: (repo: EnvioRepository, shipping: ShippingProvider): CalcularEnvio =>
         new CalcularEnvio(repo, shipping),
       inject: [ENVIO_REPOSITORY, SHIPPING_PROVIDER],
+    },
+    // CU-32 (v2): Backoffice de órdenes B2C y despachos.
+    {
+      provide: VerBandejaOrdenes,
+      useFactory: (uow: UnidadDeTrabajoCompras): VerBandejaOrdenes => new VerBandejaOrdenes(uow),
+      inject: [UNIDAD_DE_TRABAJO_COMPRAS],
+    },
+    {
+      provide: VerOrdenAdmin,
+      useFactory: (uow: UnidadDeTrabajoCompras): VerOrdenAdmin => new VerOrdenAdmin(uow),
+      inject: [UNIDAD_DE_TRABAJO_COMPRAS],
+    },
+    {
+      provide: AvanzarOrden,
+      useFactory: (uow: UnidadDeTrabajoCompras): AvanzarOrden => new AvanzarOrden(uow),
+      inject: [UNIDAD_DE_TRABAJO_COMPRAS],
+    },
+    {
+      provide: CancelarOrden,
+      useFactory: (uow: UnidadDeTrabajoCompras): CancelarOrden => new CancelarOrden(uow),
+      inject: [UNIDAD_DE_TRABAJO_COMPRAS],
+    },
+    {
+      provide: CorregirTrackingOrden,
+      useFactory: (uow: UnidadDeTrabajoCompras): CorregirTrackingOrden => new CorregirTrackingOrden(uow),
+      inject: [UNIDAD_DE_TRABAJO_COMPRAS],
+    },
+    {
+      provide: VerComprobanteOrden,
+      useFactory: (uow: UnidadDeTrabajoCompras, storage: StorageProvider): VerComprobanteOrden => new VerComprobanteOrden(uow, storage),
+      inject: [UNIDAD_DE_TRABAJO_COMPRAS, STORAGE_PROVIDER],
     },
   ],
 })

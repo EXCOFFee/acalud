@@ -1,5 +1,6 @@
 import type { LineaConJuego } from '../carrito';
 import type { EstadoPedido, NuevoPedido, PedidoParaPago } from '../pedido';
+import type { AdminOrdenesRepository } from './admin-ordenes.repository';
 
 export interface PedidoRepositorio {
   /** Crea el pedido pendiente_pago + líneas snapshot. Lanza si ya hay uno pendiente por carrito. */
@@ -85,6 +86,8 @@ export interface ReposCheckout {
   inventarioInstitucional: InventarioInstitucionalCheckout;
   outbox: OutboxCheckout;
   auditoria: AuditoriaCheckout;
+  /** CU-32: Backoffice de órdenes B2C. */
+  adminOrdenes: AdminOrdenesRepository;
 }
 
 export interface UnidadDeTrabajoCompras {

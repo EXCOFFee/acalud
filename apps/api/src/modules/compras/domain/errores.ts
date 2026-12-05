@@ -89,3 +89,40 @@ export class ProveedorLogisticoNoDisponible extends ErrorDeDominio {
     super(mensaje);
   }
 }
+
+/**
+ * CU-32 A7 / RN-32.1: la acción no corresponde al estado vigente (otro administrador la cambió
+ * instantes antes, o se intentó saltar un paso). → 409 con el estado actual.
+ */
+export class TransicionDeOrdenInvalida extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly estadoActual: string) {
+    super(`La acción no corresponde al estado actual de la orden (${ETIQUETA_ESTADO[estadoActual] ?? estadoActual}). Actualizamos la ficha.`);
+  }
+}
+
+/** CU-32 paso 7 / A4 / A6: datos inválidos (tracking, motivo). → 422 con `errores` por campo. */
+export class DatosDeOrdenInvalidos extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(readonly errores: { campo: string; mensaje: string }[]) {
+    super(errores[0]?.mensaje ?? 'Revisá los datos ingresados.');
+  }
+}
+
+/** CU-32 paso 5: la orden no es por transferencia o no tiene comprobante adjunto. → 404. */
+export class OrdenSinComprobante extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('La orden no tiene un comprobante de transferencia adjunto.');
+  }
+}
+
+const ETIQUETA_ESTADO: Record<string, string> = {
+  pending: 'pendiente de pago',
+  under_review: 'en revisión',
+  paid: 'pagada',
+  preparing: 'en preparación',
+  shipped: 'despachada',
+  delivered: 'entregada',
+  cancelled: 'cancelada',
+};

@@ -1,10 +1,12 @@
 /**
- * Estados de la orden (CU-12, CU-13). Seis valores: un pago rechazado NO crea un estado propio
- * —deja el pedido en `pending`, reintentable— y `cancelled` queda para la cancelación explícita.
+ * Estados de la orden (CU-12, CU-13, CU-32). Un pago rechazado NO crea un estado propio —deja el
+ * pedido en `pending`, reintentable— y `cancelled` queda para la cancelación explícita.
+ * `preparing` (0031) lo asigna el Backoffice (CU-32, RN-32.1).
  */
 export type EstadoPedido =
   | 'pending'
   | 'paid'
+  | 'preparing'
   | 'shipped'
   | 'delivered'
   | 'cancelled'

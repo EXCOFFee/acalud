@@ -588,6 +588,53 @@ export interface CopiaFlota {
 }
 
 /** CU-34 (v2) · Suscripciones, tickets y acta de recupero (Backoffice). */
+// CU-32 (v2): Backoffice de órdenes B2C y despachos.
+export type EstadoOrden = 'pending' | 'under_review' | 'paid' | 'preparing' | 'shipped' | 'delivered' | 'cancelled';
+export type MedioPagoOrden = 'mercado_pago' | 'bank_transfer';
+export type AccionOrden = 'confirmar_pago' | 'preparar' | 'despachar' | 'entregar' | 'cancelar' | 'corregir_tracking';
+export interface ContadoresOrdenes {
+  pendientes: number;
+  transferencias_por_revisar: number;
+  pagadas: number;
+  en_preparacion: number;
+  despachadas: number;
+  en_revision: number;
+}
+export interface OrdenAdminFila {
+  id: string;
+  numero: string;
+  fecha: string;
+  comprador: string;
+  email: string;
+  medio: MedioPagoOrden;
+  total: number;
+  estado: EstadoOrden;
+  tiene_comprobante: boolean;
+}
+export interface FichaOrdenAdmin {
+  id: string;
+  numero: string;
+  fecha: string;
+  estado: EstadoOrden;
+  comprador: { nombre: string; email: string };
+  entrega: { calle: string | null; numero: string | null; localidad: string | null; provincia: string | null; codigo_postal: string | null; servicio: 'home_delivery' | 'branch_pickup' };
+  lineas: { sku: string | null; titulo: string; cantidad: number; precio_unitario: number; descuento_pct: number; subtotal: number }[];
+  totales: { subtotal: number; descuento: number; envio: number; total: number };
+  pago: { medio: MedioPagoOrden; id_externo: string | null; tiene_comprobante: boolean };
+  tracking_code: string | null;
+  historial: { accion: string; fecha: string; actor: string | null; datos: Record<string, unknown> }[];
+  acciones: AccionOrden[];
+}
+export interface FiltroOrdenesAdmin {
+  estado?: EstadoOrden | undefined;
+  medio?: MedioPagoOrden | undefined;
+  desde?: string | undefined;
+  hasta?: string | undefined;
+  q?: string | undefined;
+  pagina?: number;
+  tamanio?: number;
+}
+export const PROBLEMA_TRANSICION_ORDEN = 'urn:acalud:problema:transicion-orden-invalida';
 export interface SuscripcionAdminFila {
   id: string;
   numero_presupuesto: number;
@@ -1750,6 +1797,18 @@ export const api = {
   fichaLudoteca: (institucionId: string, productoId: string) =>
     pedir<FichaLudotecaVista>('GET', `/instituciones/${institucionId}/ludoteca/catalogo/${productoId}`),
   // CU-34 (v2) · suscripciones, tickets y acta de recupero.
+  listarOrdenesAdmin: (f: FiltroOrdenesAdmin = {}) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') qs.set(k, String(v));
+    return pedir<{ contadores: ContadoresOrdenes; datos: OrdenAdminFila[]; paginacion: { pagina: number; tamanio: number; total: number } }>('GET', `/admin/ordenes?${qs.toString()}`);
+  },
+  verOrdenAdmin: (id: string) => pedir<FichaOrdenAdmin>('GET', `/admin/ordenes/${id}`),
+  comprobanteOrdenAdmin: (id: string) => pedir<{ url: string; expira_en_segundos: number }>('GET', `/admin/ordenes/${id}/comprobante`),
+  avanzarOrdenAdmin: (id: string, accion: 'confirmar_pago' | 'preparar' | 'despachar' | 'entregar', tracking_code?: string) =>
+    pedir<{ numero: string; estado: EstadoOrden; tracking_code: string | null }>('POST', `/admin/ordenes/${id}/transicion`, tracking_code === undefined ? { accion } : { accion, tracking_code }),
+  cancelarOrdenAdmin: (id: string, motivo: string) => pedir<{ numero: string; estado: 'cancelled'; unidades_restituidas: number }>('POST', `/admin/ordenes/${id}/cancelacion`, { motivo }),
+  corregirTrackingOrdenAdmin: (id: string, tracking_code: string, motivo: string) =>
+    pedir<{ numero: string; tracking_code: string }>('POST', `/admin/ordenes/${id}/tracking`, { tracking_code, motivo }),
   listarSuscripcionesAdmin: (f: { estado?: EstadoSuscripcion | undefined; institucion?: string | undefined; pagina?: number; tamanio?: number } = {}) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') qs.set(k, String(v));
