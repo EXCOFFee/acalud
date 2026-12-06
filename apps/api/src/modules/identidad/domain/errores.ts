@@ -1,4 +1,5 @@
 import { ErrorDeDominio } from '../../../shared/errors/problem-details';
+import { MENSAJE_ENLACE_VENCIDO, type ErrorCampoRestablecimiento } from './recuperacion';
 import { MENSAJE_CORREO_REGISTRADO, type ErrorCampoRegistro } from './registro';
 
 /** La contraseña figura en listas de contraseñas comprometidas (PA-01 / ASVS 2.1.7). → 422 */
@@ -25,11 +26,19 @@ export class CuentaBloqueada extends ErrorDeDominio {
   }
 }
 
-/** Token de verificación/recuperación inexistente, vencido o ya usado (CU-E02 E1). → 410 */
+/** Token de verificación/recuperación inexistente, vencido o ya usado (CU-E02 E1; CU-04 A3). → 410 */
 export class TokenInvalido extends ErrorDeDominio {
   readonly clase = 'BUSINESS_RULE' as const;
   constructor() {
-    super('Enlace inválido o vencido');
+    super(MENSAJE_ENLACE_VENCIDO);
+  }
+}
+
+/** CU-04 A4: la contraseña nueva es débil, no coincide con su confirmación o es igual a la actual. → 422 */
+export class DatosRestablecimientoInvalidos extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(readonly errores: ErrorCampoRestablecimiento[]) {
+    super('Revisá la contraseña nueva');
   }
 }
 

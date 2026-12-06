@@ -1,4 +1,4 @@
-import { ContrasenaFiltrada, TokenInvalido } from '../domain/errores';
+import { DatosRestablecimientoInvalidos, TokenInvalido } from '../domain/errores';
 import type {
   GeneradorTokenOpaco,
   HasherContrasena,
@@ -6,17 +6,32 @@ import type {
   VerificadorContrasenaFiltrada,
 } from '../domain/ports/servicios';
 import type { UnidadDeTrabajo } from '../domain/ports/unidad-de-trabajo';
+import { ventanaDesde } from '../domain/politica-bloqueo';
+import {
+  MENSAJE_CONTRASENA_FILTRADA,
+  MENSAJE_CONTRASENA_IGUAL_A_LA_ACTUAL,
+  validarNuevaContrasena,
+} from '../domain/recuperacion';
 
 export interface RestablecerContrasenaInput {
   token: string;
   contrasenaNueva: string;
+  confirmacion: string;
+  ip?: string | null;
 }
 
 /**
- * CU-E01 · Restablecer contraseña (pasos 4-5). Valida el token (vigente, no usado), fija la
- * nueva contraseña (PA-01), invalida TODAS las sesiones activas y marca el token usado — todo
- * en una transacción. Doble efecto: si la cuenta estaba `no_verificada`, además la verifica
- * (evita cuentas zombies). Token inválido → 410; contraseña filtrada → 422.
+ * CU-04 (v2) · Restablecer contraseña (Fase 2, pasos 9 a 15).
+ *
+ *  - A4: fortaleza, coincidencia y contraseña filtrada se validan ANTES de mirar el enlace: un error
+ *    ahí no lo consume. Que sea igual a la actual (RN-04.5) solo se sabe con la cuenta, así que se
+ *    comprueba dentro de la transacción y la deshace entera.
+ *  - RNF-03: el enlace se lee con `FOR UPDATE`; dos pedidos simultáneos no lo consumen dos veces.
+ *  - Una transacción: nueva contraseña, enlace usado, TODAS las sesiones revocadas (RN-04.4), bloqueo
+ *    de ingreso por intentos fallidos limpiado, auditoría `password_reset_completed` y aviso de seguridad.
+ *  - Enlace inexistente, vencido, usado o de una cuenta desactivada → `TokenInvalido` (A3).
+ *  - Si la cuenta no estaba verificada, restablecer la contraseña por el enlace del correo también la
+ *    verifica (decisión del usuario, V78): el enlace prueba que controla ese correo.
  */
 export class RestablecerContrasena {
   constructor(
@@ -28,31 +43,40 @@ export class RestablecerContrasena {
   ) {}
 
   async ejecutar(input: RestablecerContrasenaInput): Promise<void> {
-    // PA-01: la longitud la valida Zod en el borde; acá el chequeo de contraseñas filtradas.
-    if (await this.filtrada.esFiltrada(input.contrasenaNueva)) {
-      throw new ContrasenaFiltrada();
+    const errores = validarNuevaContrasena(input.contrasenaNueva, input.confirmacion);
+    if (errores.length === 0 && (await this.filtrada.esFiltrada(input.contrasenaNueva))) {
+      errores.push({ campo: 'contrasena_nueva', mensaje: MENSAJE_CONTRASENA_FILTRADA });
     }
+    if (errores.length > 0) throw new DatosRestablecimientoInvalidos(errores);
+
     const hashToken = this.generador.hashDe(input.token);
 
     await this.uow.transaccion(async (repos) => {
       const ahora = this.reloj.ahora();
-      const token = await repos.tokens.buscarVigentePorHash(hashToken, 'recuperacion_password', ahora);
+      const token = await repos.tokens.buscarVigentePorHash(hashToken, 'recuperacion_password', ahora, true);
       if (token === null) throw new TokenInvalido();
 
-      const hashPassword = await this.hasher.hash(input.contrasenaNueva);
-      await repos.cuentas.actualizarContrasena(token.cuentaId, hashPassword);
-      await repos.cuentas.verificar(token.cuentaId); // doble efecto (idempotente si ya verificada)
+      const cuenta = await repos.cuentas.buscarPorId(token.cuentaId);
+      if (cuenta === null || !cuenta.activa) throw new TokenInvalido();
+
+      // RN-04.5: no se reutiliza la contraseña vigente.
+      if (await this.hasher.verificar(cuenta.hashPassword, input.contrasenaNueva)) {
+        throw new DatosRestablecimientoInvalidos([{ campo: 'contrasena_nueva', mensaje: MENSAJE_CONTRASENA_IGUAL_A_LA_ACTUAL }]);
+      }
+
+      await repos.cuentas.actualizarContrasena(cuenta.id, await this.hasher.hash(input.contrasenaNueva));
+      await repos.cuentas.verificar(cuenta.id); // idempotente si ya estaba verificada
       await repos.tokens.marcarUsado(token.id);
-      await repos.sesiones.revocarTodasDeCuenta(token.cuentaId, ahora);
-      await repos.outbox.encolar({
-        tipo: 'recuperacion_confirmada',
-        destinatario: (await repos.cuentas.buscarPorId(token.cuentaId))?.email ?? '',
-        payload: {},
-      });
+      await repos.sesiones.revocarTodasDeCuenta(cuenta.id, ahora);
+      await repos.intentos.limpiarFallosDesde(cuenta.email, ventanaDesde(ahora));
+      await repos.outbox.encolar({ tipo: 'recuperacion_confirmada', destinatario: cuenta.email, payload: {} });
       await repos.auditoria.registrar({
-        tipo: 'ContrasenaRestablecida',
-        sujetoTipo: 'cuenta',
-        sujetoId: token.cuentaId,
+        tipo: 'password_reset_completed',
+        sujetoTipo: 'users',
+        sujetoId: cuenta.id,
+        modulo: 'auth',
+        datos: {},
+        ip: input.ip ?? null,
       });
     });
   }

@@ -63,7 +63,7 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         asunto: 'Restablecé tu contraseña de Acalud',
         html: base(
           `<h1 style="font-size:22px;margin:0 0 12px;">Restablecer contraseña</h1>
-           <p style="margin:0 0 20px;">Pediste recuperar el acceso a tu cuenta. El enlace vence en 30 minutos y se usa una sola vez.</p>
+           <p style="margin:0 0 20px;">Pediste recuperar el acceso a tu cuenta. El enlace vence en 60 minutos y se usa una sola vez.</p>
            <p style="margin:0 0 20px;">${boton(link, 'Elegir una contraseña nueva')}</p>
            <p style="color:#4f4253;font-size:13px;margin:0;">Si no fuiste vos, ignorá este mail: tu contraseña sigue igual.<br>Enlace directo:<br>${link}</p>`,
         ),

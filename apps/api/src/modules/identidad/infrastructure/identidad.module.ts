@@ -10,6 +10,7 @@ import { RegistrarUsuario } from '../application/registrar-usuario';
 import { RestablecerContrasena } from '../application/restablecer-contrasena';
 import { SolicitarCambioEmail } from '../application/solicitar-cambio-email';
 import { SolicitarRecuperacion } from '../application/solicitar-recuperacion';
+import { ValidarEnlaceRecuperacion } from '../application/validar-enlace-recuperacion';
 import { VerificarEmail } from '../application/verificar-email';
 import {
   CUENTA_REPOSITORY,
@@ -139,6 +140,12 @@ import { UnidadDeTrabajoPg } from './persistencia/unidad-de-trabajo.pg';
         reloj: Reloj,
       ): RestablecerContrasena => new RestablecerContrasena(uow, hasher, gen, filtrada, reloj),
       inject: [UNIDAD_DE_TRABAJO, HASHER, GENERADOR_TOKEN, VERIFICADOR_FILTRADA, RELOJ],
+    },
+    {
+      provide: ValidarEnlaceRecuperacion,
+      useFactory: (uow: UnidadDeTrabajo, gen: GeneradorTokenOpaco, reloj: Reloj): ValidarEnlaceRecuperacion =>
+        new ValidarEnlaceRecuperacion(uow, gen, reloj),
+      inject: [UNIDAD_DE_TRABAJO, GENERADOR_TOKEN, RELOJ],
     },
     {
       provide: ActualizarPerfil,

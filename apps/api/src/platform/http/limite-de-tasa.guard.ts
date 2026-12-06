@@ -6,7 +6,16 @@ import type { Request } from 'express';
  * alcanza para una sola instancia de la API (Render); si se escala a varias, se mueve a la base o
  * a un caché compartido. El tope se lee en cada pedido para poder ajustarlo sin redeploy de código.
  */
-export function limiteDeTasa(opciones: { nombre: string; variableMax: string; maxPorDefecto: number; ventanaMs: number }): CanActivate {
+export function limiteDeTasa(opciones: {
+  nombre: string;
+  variableMax: string;
+  maxPorDefecto: number;
+  ventanaMs: number;
+  /** Qué se cuenta: por defecto la IP. Si devuelve `null` el pedido no se limita (p. ej. correo ausente). */
+  clave?: (req: Request) => string | null;
+  /** Texto del 429; por defecto uno genérico. */
+  detalle?: string;
+}): CanActivate {
   const contadores = new Map<string, { desde: number; cuenta: number }>();
 
   return {
@@ -14,7 +23,9 @@ export function limiteDeTasa(opciones: { nombre: string; variableMax: string; ma
       const req = contexto.switchToHttp().getRequest<Request>();
       const max = Number(process.env[opciones.variableMax] ?? opciones.maxPorDefecto);
       const ahora = Date.now();
-      const clave = `${opciones.nombre}:${req.ip ?? 'desconocida'}`;
+      const origen = opciones.clave ? opciones.clave(req) : (req.ip ?? 'desconocida');
+      if (origen === null) return true;
+      const clave = `${opciones.nombre}:${origen}`;
 
       // Poda de ventanas vencidas para que el mapa no crezca sin límite.
       if (contadores.size > 5000) {
@@ -29,7 +40,7 @@ export function limiteDeTasa(opciones: { nombre: string; variableMax: string; ma
       actual.cuenta += 1;
       if (actual.cuenta > max) {
         throw new HttpException(
-          { title: 'Demasiados intentos', detail: 'Hiciste demasiados intentos seguidos. Probá de nuevo en un rato.' },
+          { title: 'Demasiados intentos', detail: opciones.detalle ?? 'Hiciste demasiados intentos seguidos. Probá de nuevo en un rato.' },
           429,
         );
       }

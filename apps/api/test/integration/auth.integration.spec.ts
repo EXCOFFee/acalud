@@ -69,8 +69,8 @@ describe('CU-01 v2 · Registrar Usuario', () => {
 
     // RN-01.3 / RNF-06: token de verificación hasheado + auditoría user_registered (módulo auth, con los términos).
     const tok = await ctx.pg.query<{ token_hash: string; purpose: string; vigencia_h: number }>(
-      `SELECT token_hash, purpose::text AS purpose, round(extract(epoch FROM (expires_at - created_at)) / 3600)::int AS vigencia_h
-         FROM user_tokens WHERE user_id = (SELECT id FROM users WHERE email = $1)`,
+      `SELECT token_hash, token_type::text AS purpose, round(extract(epoch FROM (expires_at - created_at)) / 3600)::int AS vigencia_h
+         FROM auth_tokens WHERE user_id = (SELECT id FROM users WHERE email = $1)`,
       [email],
     );
     expect(tok.rows).toHaveLength(1);
@@ -216,7 +216,7 @@ describe('CU-01 v2 · A5/A6 verificar y reenviar el correo', () => {
   it('un token vencido responde 410 y no verifica', async () => {
     const { email } = await altaConToken();
     const enlace = await ultimoEnlace(email);
-    await ctx.pg.query(`UPDATE user_tokens SET created_at = now() - interval '2 days', expires_at = now() - interval '1 minute' WHERE user_id = (SELECT id FROM users WHERE email = $1)`, [email]);
+    await ctx.pg.query(`UPDATE auth_tokens SET created_at = now() - interval '2 days', expires_at = now() - interval '1 minute' WHERE user_id = (SELECT id FROM users WHERE email = $1)`, [email]);
     expect((await ctx.request.post('/api/v1/auth/verificacion').send({ token: enlace })).status).toBe(410);
     const u = await ctx.pg.query<{ email_verified: boolean }>(`SELECT email_verified FROM users WHERE email = $1`, [email]);
     expect(u.rows[0]?.email_verified).toBe(false);

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { LONGITUD_MAX_CONTRASENA, LONGITUD_MIN_CONTRASENA } from '../../domain/contrasena';
 
 // Los campos se validan en el dominio (CU-01 A3) para devolver un mensaje por campo con el texto
 // del CU; acá solo se exige que el cuerpo sea un objeto.
@@ -25,18 +24,23 @@ export const verificacionSchema = z.object({
 });
 export type VerificacionInput = z.infer<typeof verificacionSchema>;
 
+// CU-04 A6: el formato del correo se valida en el controlador para devolver el mensaje por campo del CU.
 export const recuperacionSchema = z.object({
-  email: z.string().email(),
+  email: z.string().max(320),
 });
 export type RecuperacionInput = z.infer<typeof recuperacionSchema>;
 
-// El campo se llama `contrasena_nueva` por contrato (2.4 openapi). La fortaleza real (filtrada)
-// se valida en el caso de uso; acá solo la longitud PA-01.
+// CU-04 A4: fortaleza, coincidencia y contraseña filtrada se validan en el caso de uso, un mensaje por
+// campo; acá solo se acota el tamaño para no hashear cadenas enormes.
 export const restablecerSchema = z.object({
-  token: z.string().min(1),
-  contrasena_nueva: z.string().min(LONGITUD_MIN_CONTRASENA).max(LONGITUD_MAX_CONTRASENA),
+  token: z.string().min(1).max(512),
+  contrasena_nueva: z.string().max(1024),
+  confirmar_contrasena: z.string().max(1024),
 });
 export type RestablecerInput = z.infer<typeof restablecerSchema>;
+
+export const validarEnlaceSchema = z.object({ token: z.string().min(1).max(512) });
+export type ValidarEnlaceInput = z.infer<typeof validarEnlaceSchema>;
 
 export const cambioEmailSchema = z.object({
   nuevo_email: z.string().email(),

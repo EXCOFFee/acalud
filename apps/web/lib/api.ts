@@ -1886,9 +1886,13 @@ export const api = {
     await fusionarCarritoLocal();
     return r;
   },
+  /** CU-04 fase 1. La respuesta es la misma exista o no el correo (RN-04.1). */
   recuperar: (email: string) => pedir<{ mensaje: string }>('POST', '/auth/recuperacion', { email }),
-  restablecer: (token: string, contrasena_nueva: string) =>
-    pedir<{ mensaje: string }>('POST', '/auth/recuperacion/restablecer', { token, contrasena_nueva }),
+  /** CU-04 paso 9. Comprueba el enlace sin consumirlo; 410 si venció o ya se usó (A3). */
+  validarEnlaceRecuperacion: (token: string) => pedir<{ valido: true }>('POST', '/auth/recuperacion/validar', { token }),
+  /** CU-04 fase 2. Errores por campo en `problema.errores` (A4); 410 si el enlace ya no sirve (A3). */
+  restablecer: (token: string, contrasena_nueva: string, confirmar_contrasena: string) =>
+    pedir<{ mensaje: string }>('POST', '/auth/recuperacion/restablecer', { token, contrasena_nueva, confirmar_contrasena }),
   /**
    * CU-03 v2 · Cierra la sesión en el servidor y deja el dispositivo limpio pase lo que pase (A2/A5).
    * El carrito de la cuenta sigue en la base (RN-03.2); acá solo se borra la copia local (RN-03.1).

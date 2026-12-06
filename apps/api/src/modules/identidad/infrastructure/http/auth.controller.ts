@@ -12,9 +12,16 @@ import {
   CuentaBloqueada,
   CuentaDesactivada,
   DatosRegistroInvalidos,
+  DatosRestablecimientoInvalidos,
   TokenInvalido,
 } from '../../domain/errores';
+import { normalizarEmail } from '../../domain/email';
 import type { ContextoCuenta } from '../../domain/ports/cuenta.repository';
+import {
+  MENSAJE_CONTRASENA_RESTABLECIDA,
+  MENSAJE_DEMASIADAS_SOLICITUDES,
+  MENSAJE_RECUPERACION_SOLICITADA,
+} from '../../domain/recuperacion';
 import { MENSAJE_REGISTRO_OK } from '../../domain/registro';
 import { CerrarSesion } from '../../application/cerrar-sesion';
 import { ConfirmarCambioEmail } from '../../application/confirmar-cambio-email';
@@ -23,6 +30,7 @@ import { RegistrarUsuario } from '../../application/registrar-usuario';
 import { ReenviarVerificacion } from '../../application/reenviar-verificacion';
 import { RestablecerContrasena } from '../../application/restablecer-contrasena';
 import { SolicitarRecuperacion } from '../../application/solicitar-recuperacion';
+import { ValidarEnlaceRecuperacion } from '../../application/validar-enlace-recuperacion';
 import { VerificarEmail } from '../../application/verificar-email';
 import { COOKIE_SESION, leerCookie } from './cookies';
 import {
@@ -36,6 +44,8 @@ import {
   registroSchema,
   type RestablecerInput,
   restablecerSchema,
+  type ValidarEnlaceInput,
+  validarEnlaceSchema,
   type VerificacionInput,
   verificacionSchema,
 } from './esquemas';
@@ -47,9 +57,34 @@ export const PROBLEMA_REGISTRO_INVALIDO = 'urn:acalud:problema:registro-invalido
 export const PROBLEMA_CREDENCIALES = 'urn:acalud:problema:credenciales-invalidas';
 export const PROBLEMA_CUENTA_BLOQUEADA = 'urn:acalud:problema:cuenta-bloqueada';
 export const PROBLEMA_CUENTA_DESACTIVADA = 'urn:acalud:problema:cuenta-desactivada';
+export const PROBLEMA_RECUPERACION_INVALIDA = 'urn:acalud:problema:recuperacion-invalida';
 
 /** RNF-02: tope de altas por IP y hora (ajustable con ACALUD_LIMITE_REGISTRO_POR_HORA). */
 const limiteRegistro = limiteDeTasa({ nombre: 'registro', variableMax: 'ACALUD_LIMITE_REGISTRO_POR_HORA', maxPorDefecto: 10, ventanaMs: 60 * 60 * 1000 });
+/** CU-04 A5: más de 3 solicitudes de recuperación en 15 minutos desde una IP o hacia un correo. */
+const VENTANA_RECUPERACION_MS = 15 * 60 * 1000;
+const limiteRecuperacionIp = limiteDeTasa({
+  nombre: 'recuperacion-ip',
+  variableMax: 'ACALUD_LIMITE_RECUPERACION_POR_IP',
+  maxPorDefecto: 3,
+  ventanaMs: VENTANA_RECUPERACION_MS,
+  detalle: MENSAJE_DEMASIADAS_SOLICITUDES,
+});
+const limiteRecuperacionCorreo = limiteDeTasa({
+  nombre: 'recuperacion-correo',
+  variableMax: 'ACALUD_LIMITE_RECUPERACION_POR_CORREO',
+  maxPorDefecto: 3,
+  ventanaMs: VENTANA_RECUPERACION_MS,
+  clave: (req) => {
+    const email = (req.body as { email?: unknown } | undefined)?.email;
+    return typeof email === 'string' && email.trim() !== '' ? normalizarEmail(email) : null;
+  },
+  detalle: MENSAJE_DEMASIADAS_SOLICITUDES,
+});
+/** CU-04 A2: piso de tiempo de la respuesta, para que "existe" y "no existe" tarden lo mismo. */
+const PISO_RECUPERACION_MS_DEFECTO = 400;
+const EMAIL_FORMATO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 /** Reenvíos del correo de verificación por IP y hora. */
 const limiteReenvio = limiteDeTasa({ nombre: 'reenvio-verificacion', variableMax: 'ACALUD_LIMITE_REENVIO_POR_HORA', maxPorDefecto: 10, ventanaMs: 60 * 60 * 1000 });
 
@@ -81,6 +116,9 @@ function mapearError(error: unknown): never {
   if (error instanceof CuentaDesactivada) {
     throw new HttpException({ type: PROBLEMA_CUENTA_DESACTIVADA, title: 'Cuenta desactivada', detail: error.message }, 403);
   }
+  if (error instanceof DatosRestablecimientoInvalidos) {
+    throw new HttpException({ type: PROBLEMA_RECUPERACION_INVALIDA, title: 'Revisá los datos', detail: error.message, errores: error.errores }, 422);
+  }
   if (error instanceof TokenInvalido) {
     throw new HttpException({ title: 'Enlace inválido', detail: error.message }, 410);
   }
@@ -103,6 +141,7 @@ export class AuthController {
     private readonly verificar: VerificarEmail,
     private readonly solicitarRecuperacion: SolicitarRecuperacion,
     private readonly restablecer: RestablecerContrasena,
+    private readonly validarEnlace: ValidarEnlaceRecuperacion,
     private readonly confirmarCambioEmail: ConfirmarCambioEmail,
   ) {}
 
@@ -159,31 +198,72 @@ export class AuthController {
     }
   }
 
-  /** CU-E01. Solicitar recuperación. Respuesta idéntica exista o no el email (anti-enumeración). */
+  /**
+   * CU-04 (v2) fase 1. Respuesta idéntica exista o no el correo, o esté desactivada la cuenta
+   * (RN-04.1), y con el mismo tiempo (A2). Límite: 3 por IP y 3 por correo cada 15 minutos (A5).
+   */
   @Post('recuperacion')
+  @UseGuards(limiteRecuperacionIp, limiteRecuperacionCorreo)
   @HttpCode(202)
   async recuperacion(
     @Body(new ZodValidationPipe(recuperacionSchema)) input: RecuperacionInput,
+    @Req() req: Request,
   ): Promise<{ mensaje: string }> {
-    await this.solicitarRecuperacion.ejecutar(input.email);
-    return { mensaje: 'Si el email está registrado, te enviamos instrucciones para restablecer la contraseña.' };
+    const email = input.email.trim();
+    if (!EMAIL_FORMATO.test(email)) {
+      throw new HttpException(
+        {
+          type: PROBLEMA_RECUPERACION_INVALIDA,
+          title: 'Revisá los datos',
+          detail: 'Revisá los datos del formulario',
+          errores: [{ campo: 'email', mensaje: 'Ingresá un correo electrónico válido, con el formato vos@escuela.edu.ar.' }],
+        },
+        422,
+      );
+    }
+    const inicio = Date.now();
+    await this.solicitarRecuperacion.ejecutar(email, req.ip ?? null);
+    const piso = Number(process.env['ACALUD_RECUPERACION_PISO_MS'] ?? PISO_RECUPERACION_MS_DEFECTO);
+    const falta = piso - (Date.now() - inicio);
+    if (falta > 0) await new Promise((resolver) => setTimeout(resolver, falta));
+    return { mensaje: MENSAJE_RECUPERACION_SOLICITADA };
   }
 
-  /** CU-E01 (pasos 4-5). Fija la contraseña nueva e invalida todas las sesiones. */
+  /** CU-04 paso 9. Comprueba el enlace sin consumirlo: 200 si sirve; 410 con el texto de A3 si no. */
+  @Post('recuperacion/validar')
+  @HttpCode(200)
+  async validarEnlaceRecuperacion(
+    @Body(new ZodValidationPipe(validarEnlaceSchema)) input: ValidarEnlaceInput,
+  ): Promise<{ valido: true }> {
+    try {
+      await this.validarEnlace.ejecutar(input.token);
+    } catch (error) {
+      mapearError(error);
+    }
+    return { valido: true };
+  }
+
+  /**
+   * CU-04 fase 2 (pasos 12-16). Fija la contraseña nueva, revoca TODAS las sesiones y consume el
+   * enlace, en una transacción. Errores por campo (A4); enlace inválido → 410 (A3).
+   */
   @Post('recuperacion/restablecer')
   @HttpCode(200)
   async restablecerContrasena(
     @Body(new ZodValidationPipe(restablecerSchema)) input: RestablecerInput,
+    @Req() req: Request,
   ): Promise<{ mensaje: string }> {
     try {
       await this.restablecer.ejecutar({
         token: input.token,
         contrasenaNueva: input.contrasena_nueva,
+        confirmacion: input.confirmar_contrasena,
+        ip: req.ip ?? null,
       });
     } catch (error) {
       mapearError(error);
     }
-    return { mensaje: 'Tu contraseña fue actualizada. Ya podés ingresar con la nueva.' };
+    return { mensaje: MENSAJE_CONTRASENA_RESTABLECIDA };
   }
 
   /** CU-34 (pasos 14-25). Confirma el testigo enviado al correo nuevo y efectiviza el cambio. */

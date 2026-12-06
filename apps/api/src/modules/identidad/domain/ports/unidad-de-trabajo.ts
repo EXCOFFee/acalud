@@ -1,4 +1,4 @@
-import type { CuentaRepository } from './cuenta.repository';
+import type { CuentaRepository, IntentosLoginRepository } from './cuenta.repository';
 import type { SesionRepository } from './sesion.repository';
 
 export interface EmailEncolado {
@@ -49,6 +49,8 @@ export interface TokenRepository {
     tokenHash: string,
     tipo: TipoTokenDeUso,
     ahora: Date,
+    /** Bloquea la fila hasta el fin de la transacción (`FOR UPDATE`): evita el doble consumo concurrente. */
+    bloquear?: boolean,
   ): Promise<TokenVigente | null>;
   marcarUsado(id: string): Promise<void>;
   /** Invalida los tokens vigentes de un tipo para una cuenta (CU-E01: al emitir uno nuevo). */
@@ -64,6 +66,7 @@ export interface ReposTransaccionales {
   cuentas: CuentaRepository;
   sesiones: SesionRepository;
   tokens: TokenRepository;
+  intentos: IntentosLoginRepository;
   outbox: OutboxPort;
   auditoria: AuditoriaPort;
 }

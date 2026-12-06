@@ -73,6 +73,8 @@ export interface IntentosLoginRepository {
   contarFallosDesde(email: string, desde: Date): Promise<number>;
   /** Intentos fallidos desde esa IP, para cualquier correo (CU-02 A3, V69). */
   contarFallosDesdeIp(ip: string, desde: Date): Promise<number>;
+  /** Borra los fallos de ese correo dentro de la ventana de bloqueo (CU-04: al restablecer la contraseña). */
+  limpiarFallosDesde(email: string, desde: Date): Promise<void>;
 }
 
 export const INTENTOS_LOGIN_REPOSITORY = Symbol('IntentosLoginRepository');

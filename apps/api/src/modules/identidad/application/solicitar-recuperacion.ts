@@ -1,13 +1,18 @@
 import { normalizarEmail } from '../domain/email';
 import type { GeneradorTokenOpaco, Reloj } from '../domain/ports/servicios';
 import type { UnidadDeTrabajo } from '../domain/ports/unidad-de-trabajo';
-
-const VIGENCIA_TOKEN_RECUPERACION_MS = 30 * 60 * 1000; // PA-04: 30 min
+import { VIGENCIA_TOKEN_RECUPERACION_MS } from '../domain/recuperacion';
 
 /**
- * CU-E01 · Solicitar recuperación de contraseña. Anti-enumeración: la respuesta HTTP es
- * siempre idéntica exista o no el email. Solo si la cuenta existe crea un token (PA-04),
- * invalida los tokens de recuperación previos y encola el email — todo en una transacción.
+ * CU-04 (v2) · Solicitar recuperación de contraseña (Fase 1).
+ *
+ *  - Anti-enumeración (RN-04.1): el resultado visible es siempre el mismo. El controlador además
+ *    iguala el tiempo de respuesta (A2).
+ *  - Solo con una cuenta activa se crea el enlace: invalida los vigentes del mismo usuario
+ *    (RN-04.3), guarda únicamente el hash (RN-04.2), encola el correo y audita
+ *    `password_reset_requested`, todo en una transacción.
+ *  - Cuenta desactivada: no se emite enlace ni correo, pero el intento queda auditado (A2).
+ *  - Correo inexistente: no hay entidad a la que apuntar en `audit_log`; no se registra nada.
  */
 export class SolicitarRecuperacion {
   constructor(
@@ -16,11 +21,23 @@ export class SolicitarRecuperacion {
     private readonly reloj: Reloj,
   ) {}
 
-  async ejecutar(emailCrudo: string): Promise<void> {
+  async ejecutar(emailCrudo: string, ip: string | null = null): Promise<void> {
     const email = normalizarEmail(emailCrudo);
     await this.uow.transaccion(async (repos) => {
       const cuenta = await repos.cuentas.buscarPorEmail(email);
-      if (cuenta === null) return; // no se revela; no se encola nada (CU-E01 ALT-001)
+      if (cuenta === null) return;
+
+      if (!cuenta.activa) {
+        await repos.auditoria.registrar({
+          tipo: 'password_reset_requested',
+          sujetoTipo: 'users',
+          sujetoId: cuenta.id,
+          modulo: 'auth',
+          datos: { motivo: 'cuenta_desactivada', enlace_enviado: false },
+          ip,
+        });
+        return;
+      }
 
       await repos.tokens.invalidarVigentesPorCuenta(cuenta.id, 'recuperacion_password');
       const token = this.generador.generar();
@@ -36,9 +53,12 @@ export class SolicitarRecuperacion {
         payload: { token: token.valor },
       });
       await repos.auditoria.registrar({
-        tipo: 'RecuperacionSolicitada',
-        sujetoTipo: 'cuenta',
+        tipo: 'password_reset_requested',
+        sujetoTipo: 'users',
         sujetoId: cuenta.id,
+        modulo: 'auth',
+        datos: { enlace_enviado: true },
+        ip,
       });
     });
   }

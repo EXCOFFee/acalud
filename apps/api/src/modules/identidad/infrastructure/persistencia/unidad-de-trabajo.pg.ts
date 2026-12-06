@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 import type { ReposTransaccionales, UnidadDeTrabajo } from '../../domain/ports/unidad-de-trabajo';
 import { AuditoriaRepositoryPg } from './auditoria.repository.pg';
 import { CuentaRepositoryPg } from './cuenta.repository.pg';
+import { IntentosLoginRepositoryPg } from './intentos-login.repository.pg';
 import { OutboxRepositoryPg } from './outbox.repository.pg';
 import { SesionRepositoryPg } from './sesion.repository.pg';
 import { TokenRepositoryPg } from './token.repository.pg';
@@ -21,6 +22,7 @@ export class UnidadDeTrabajoPg implements UnidadDeTrabajo {
         cuentas: new CuentaRepositoryPg(client),
         sesiones: new SesionRepositoryPg(client),
         tokens: new TokenRepositoryPg(client),
+        intentos: new IntentosLoginRepositoryPg(client),
         outbox: new OutboxRepositoryPg(client),
         auditoria: new AuditoriaRepositoryPg(client),
       };

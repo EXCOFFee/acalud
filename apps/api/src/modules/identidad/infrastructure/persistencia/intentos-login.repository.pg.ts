@@ -35,4 +35,11 @@ export class IntentosLoginRepositoryPg implements IntentosLoginRepository {
     );
     return r.rows[0]?.n ?? 0;
   }
+
+  async limpiarFallosDesde(email: string, desde: Date): Promise<void> {
+    await this.db.query(
+      `DELETE FROM login_attempts WHERE lower(email) = lower($1) AND result = 'failed' AND attempted_at >= $2`,
+      [email, desde],
+    );
+  }
 }

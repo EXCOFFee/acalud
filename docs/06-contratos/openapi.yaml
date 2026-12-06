@@ -204,8 +204,12 @@ paths:
   /auth/recuperacion:
     post:
       tags: [identidad]
-      summary: Solicitar recuperación de contraseña (CU-E01)
-      description: Respuesta idéntica exista o no el email (anti-enumeración).
+      summary: Solicitar recuperación de contraseña (CU-04)
+      description: >
+        Respuesta idéntica y de igual duración exista o no el correo, o esté desactivada la cuenta
+        (RN-04.1). Con una cuenta activa invalida los enlaces anteriores, crea uno nuevo de 60 minutos
+        (solo se guarda su hash) y encola el correo. Límite: 3 solicitudes cada 15 minutos por IP y por
+        correo; la 4.ª responde 429 (A5).
       operationId: solicitarRecuperacion
       security: []
       requestBody:
@@ -216,20 +220,63 @@ paths:
               type: object
               required: [email]
               properties:
-                email: { type: string, format: email }
+                email: { type: string }
       responses:
         '202':
           description: Solicitud aceptada
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Mensaje' }
-        '422': { $ref: '#/components/responses/Problem422' }
+        '422':
+          description: 'Correo con formato inválido: un mensaje en errores (type urn:acalud:problema:recuperacion-invalida)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429':
+          description: 'Más de 3 solicitudes en 15 minutos desde la misma IP o hacia el mismo correo (A5)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /auth/recuperacion/validar:
+    post:
+      tags: [identidad]
+      summary: Comprobar el enlace de recuperación al abrirlo (CU-04 paso 9)
+      description: >
+        No consume el enlace. 200 si existe, está vigente, no se usó y la cuenta sigue activa; 410 con
+        el texto del CU (A3) si no.
+      operationId: validarEnlaceRecuperacion
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, minLength: 1 }
+      responses:
+        '200':
+          description: El enlace sirve
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [valido]
+                properties:
+                  valido: { type: boolean, enum: [true] }
+        '410': { $ref: '#/components/responses/Problem410' }
 
   /auth/recuperacion/restablecer:
     post:
       tags: [identidad]
-      summary: Fijar contraseña nueva con el token (CU-E01)
-      description: Invalida TODAS las sesiones activas de la cuenta.
+      summary: Fijar contraseña nueva con el enlace (CU-04)
+      description: >
+        En una transacción: guarda la contraseña nueva, consume el enlace (FOR UPDATE), revoca TODAS las
+        sesiones de la cuenta en todos los dispositivos, limpia el bloqueo por intentos fallidos, audita
+        `password_reset_completed` y encola el aviso de seguridad. La contraseña sigue la política del
+        alta (8 a 128 caracteres con mayúscula, minúscula y número) y no puede ser igual a la actual.
       operationId: restablecerContrasena
       security: []
       requestBody:
@@ -238,10 +285,11 @@ paths:
           application/json:
             schema:
               type: object
-              required: [token, contrasena_nueva]
+              required: [token, contrasena_nueva, confirmar_contrasena]
               properties:
                 token: { type: string, minLength: 1 }
-                contrasena_nueva: { type: string, minLength: 12, maxLength: 128 }
+                contrasena_nueva: { type: string }
+                confirmar_contrasena: { type: string }
       responses:
         '200':
           description: Contraseña actualizada
@@ -250,7 +298,7 @@ paths:
               schema: { $ref: '#/components/schemas/Mensaje' }
         '410': { $ref: '#/components/responses/Problem410' }
         '422':
-          description: Entrada inválida o contraseña en lista de filtradas
+          description: 'Contraseña débil, distinta de su confirmación, filtrada o igual a la actual: un mensaje por campo en errores (type urn:acalud:problema:recuperacion-invalida). El enlace no se consume'
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }

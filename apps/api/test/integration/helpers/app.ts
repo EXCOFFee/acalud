@@ -38,6 +38,9 @@ export async function levantarApp(): Promise<CtxApp> {
   // CU-01 RNF-02: los tests dan de alta cientos de cuentas desde una misma IP; el tope real se prueba aparte.
   process.env['ACALUD_LIMITE_REGISTRO_POR_HORA'] ??= '100000';
   process.env['ACALUD_LIMITE_REENVIO_POR_HORA'] ??= '100000';
+  process.env['ACALUD_LIMITE_RECUPERACION_POR_IP'] ??= '100000';
+  process.env['ACALUD_LIMITE_RECUPERACION_POR_CORREO'] ??= '100000';
+  process.env['ACALUD_RECUPERACION_PISO_MS'] ??= '0';
   const container = await new PostgreSqlContainer('postgres:16-alpine').start();
   const uri = container.getConnectionUri();
 
