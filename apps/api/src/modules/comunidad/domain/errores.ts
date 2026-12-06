@@ -182,3 +182,35 @@ export class JuegoNoDisponible extends ErrorDeDominio {
     super('Este juego ya no se encuentra disponible en el catálogo');
   }
 }
+
+/** CU-15 A2 / RN-06 + V6: sin compra confirmada ni uso propio en la ludoteca. → 403. */
+export class ResenaNoElegible extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(mensaje: string) {
+    super(mensaje);
+  }
+}
+
+/** CU-15 A4: la reseña propia fue ocultada en CU-35 y no puede volver a publicarse. → 409. */
+export class ResenaModerada extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(mensaje: string) {
+    super(mensaje);
+  }
+}
+
+/** CU-15 A6 / RN-06: ya hay una reseña propia para el juego (UNIQUE user_id, product_id). → 409. */
+export class ResenaDuplicada extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(mensaje: string) {
+    super(mensaje);
+  }
+}
+
+/** CU-15 A5: calificación, nivel, comentario o respaldo inválidos. → 422 con `errores`. */
+export class DatosResenaInvalidos extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(readonly errores: { campo: string; mensaje: string }[]) {
+    super(errores[0]?.mensaje ?? 'Revisá los datos de la reseña.');
+  }
+}

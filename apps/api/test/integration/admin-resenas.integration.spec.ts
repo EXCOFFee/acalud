@@ -4,7 +4,7 @@ import { type CtxApp, levantarApp } from './helpers/app';
 import { bearer, type Cuenta, escenariosB2B } from './helpers/b2b';
 
 // CU-35 (v2) · Moderar Reseñas Pedagógicas — Backoffice.
-// CU-15 (alta de reseñas) todavía no está implementado: las reseñas se crean por SQL.
+// Las reseñas se siembran por SQL para cubrir estados y fuentes que el alta de CU-15 no produce directamente.
 let ctx: CtxApp;
 let b2b: ReturnType<typeof escenariosB2B>;
 let admin: Cuenta;

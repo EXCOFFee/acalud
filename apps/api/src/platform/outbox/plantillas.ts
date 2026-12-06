@@ -441,6 +441,20 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
       };
     }
     // CU-35 paso 9: aviso al autor de una reseña ocultada, con el motivo.
+    // CU-15 A3 + V6: el autor editó una reseña con Aval Institucional; el aval se retiró y el Backoffice puede volver a otorgarlo (CU-35).
+    case 'resena_aval_a_revisar': {
+      const numero = escaparHtml(String(payload['numero'] ?? ''));
+      const juego = escaparHtml(String(payload['juego'] ?? ''));
+      return {
+        asunto: enLinea(`Reseña #${String(payload['numero'] ?? '')} editada: el Aval Institucional se retiró`),
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">Una reseña con Aval fue editada</h1>
+           <p style="margin:0 0 12px;">El autor editó la reseña <strong>#${numero}</strong> sobre <strong>${juego}</strong>. Por la regla de edición, el Aval Institucional se retiró.</p>
+           <p style="margin:0 0 20px;">Revisala y, si corresponde, volvé a otorgarlo.</p>
+           <p style="margin:0;">${boton(`${WEB}/admin/resenas`, 'Ir a Reseñas')}</p>`,
+        ),
+      };
+    }
     case 'resena_ocultada': {
       const numero = escaparHtml(String(payload['numero'] ?? ''));
       const juego = escaparHtml(String(payload['juego'] ?? ''));

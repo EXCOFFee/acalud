@@ -496,6 +496,105 @@ paths:
                     items: { $ref: '#/components/schemas/ResenaPublica' }
                   paginacion: { $ref: '#/components/schemas/Paginacion' }
         '404': { $ref: '#/components/responses/Problem404' }
+    post:
+      tags: [catalogo]
+      summary: Publicar una reseña pedagógica verificada (CU-15)
+      description: >
+        La elegibilidad se revalida en el servidor dentro de la transacción (RN-06 + V6): compra
+        B2C confirmada del juego o uso propio en la ludoteca de una escuela (préstamo o sesión a
+        nombre del docente, con membresía activa). Con un único respaldo, `respaldo` puede
+        omitirse. Nace `published` y sin Aval (RN-15.2); se audita `review_published` (módulo b2c).
+      operationId: publicarResenaVerificada
+      parameters:
+        - { $ref: '#/components/parameters/juego_id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResenaVerificadaInput' }
+      responses:
+        '201':
+          description: Reseña publicada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, numero, mensaje]
+                properties:
+                  id: { type: string, format: uuid }
+                  numero: { type: integer }
+                  mensaje: { type: string }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403':
+          description: 'Sin compra confirmada ni uso propio en la ludoteca (A2, `urn:acalud:problema:resena-no-elegible`)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: 'Ya existe una reseña propia (A6, `resena-duplicada`) o fue ocultada en moderación (A4, `resena-moderada`)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
+
+  /catalogo/juegos/{juego_id}/mi-resena:
+    get:
+      tags: [catalogo]
+      summary: Formulario de reseña verificada del usuario para un juego (CU-15 pasos 3–4, A2, A3, A4)
+      description: >
+        Indica si el usuario puede publicar (con sus respaldos), editar su reseña, si fue
+        moderada o si no es elegible, junto con el juego, la autoría y los niveles educativos.
+      operationId: verFormularioResena
+      parameters:
+        - { $ref: '#/components/parameters/juego_id' }
+      responses:
+        '200':
+          description: Estado del formulario
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FormularioResena' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '404': { $ref: '#/components/responses/Problem404' }
+    put:
+      tags: [catalogo]
+      summary: Editar la reseña propia (CU-15 A3)
+      description: >
+        Actualiza calificación, nivel y comentario; el respaldo no cambia. Si tenía Aval
+        Institucional lo pierde (V6) y se avisa al Backoffice. Se audita `review_updated`.
+      operationId: editarMiResena
+      parameters:
+        - { $ref: '#/components/parameters/juego_id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [calificacion, nivel_id, comentario]
+              properties:
+                calificacion: { type: integer, minimum: 1, maximum: 5 }
+                nivel_id: { type: string, format: uuid }
+                comentario: { type: string, minLength: 15, maxLength: 1500 }
+      responses:
+        '200':
+          description: Reseña actualizada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mensaje, aval_retirado]
+                properties:
+                  mensaje: { type: string }
+                  aval_retirado: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: 'La reseña fue ocultada en moderación (A4, `urn:acalud:problema:resena-moderada`)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
 
   /resenas/{resena_id}/reportes:
     post:
@@ -7591,6 +7690,82 @@ components:
               subtotal: { type: number }
               disponible: { type: boolean, description: 'false si el juego fue dado de baja (A6): se conservan los datos, sin ficha' }
               puede_resenar: { type: boolean, description: 'Orden confirmada y sin reseña previa del usuario sobre el juego (RN-06)' }
+
+    ResenaVerificadaInput:
+      type: object
+      required: [calificacion, nivel_id, comentario]
+      properties:
+        calificacion: { type: integer, minimum: 1, maximum: 5 }
+        nivel_id: { type: string, format: uuid }
+        comentario: { type: string, minLength: 15, maxLength: 1500, description: 'Sin etiquetas HTML ni DNI de alumnos (RN-02)' }
+        respaldo:
+          description: Obligatorio solo si el usuario tiene más de un respaldo
+          oneOf:
+            - type: object
+              required: [tipo]
+              properties:
+                tipo: { type: string, const: b2c_order }
+            - type: object
+              required: [tipo, institucion_id]
+              properties:
+                tipo: { type: string, const: b2b_ludoteca }
+                institucion_id: { type: string, format: uuid }
+
+    FormularioResena:
+      type: object
+      required: [estado, mensaje, juego, autor, respaldos, resena, niveles]
+      properties:
+        estado: { type: string, enum: [puede_publicar, puede_editar, moderada, no_elegible] }
+        mensaje: { type: [string, 'null'], description: 'Texto del CU en A2 y A4' }
+        juego:
+          type: object
+          required: [id, nombre, imagen_url, editorial]
+          properties:
+            id: { type: string, format: uuid }
+            nombre: { type: string }
+            imagen_url: { type: [string, 'null'] }
+            editorial: { type: [string, 'null'] }
+        autor: { type: string, description: 'Nombre con el que se firma la reseña (RN-15.1)' }
+        respaldos:
+          type: array
+          items:
+            oneOf:
+              - type: object
+                required: [tipo, pedido_id, numero_pedido]
+                properties:
+                  tipo: { type: string, const: b2c_order }
+                  pedido_id: { type: string, format: uuid }
+                  numero_pedido: { type: string }
+              - type: object
+                required: [tipo, institucion_id, institucion]
+                properties:
+                  tipo: { type: string, const: b2b_ludoteca }
+                  institucion_id: { type: string, format: uuid }
+                  institucion: { type: string }
+        resena:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, numero, calificacion, nivel_id, comentario, verificacion, institucion, aval_institucional, estado]
+              properties:
+                id: { type: string, format: uuid }
+                numero: { type: integer }
+                calificacion: { type: integer }
+                nivel_id: { type: string, format: uuid }
+                comentario: { type: string }
+                verificacion: { type: string, enum: [b2c_order, b2b_ludoteca] }
+                institucion: { type: [string, 'null'] }
+                aval_institucional: { type: boolean }
+                estado: { type: string, enum: [published, flagged, hidden] }
+        niveles:
+          type: array
+          items:
+            type: object
+            required: [id, nombre, admitido_en_ludoteca]
+            properties:
+              id: { type: string, format: uuid }
+              nombre: { type: string }
+              admitido_en_ludoteca: { type: boolean, description: 'RN-08: válido para el respaldo de una escuela' }
 
     SeguimientoPedido:
       type: object
