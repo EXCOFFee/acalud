@@ -8,6 +8,7 @@ import { BotonFavorito } from '@/components/favorito-boton';
 import { CotizadorEnvio } from '@/components/cotizador-envio';
 import { TileProducto } from '@/components/tile-producto';
 import { Estrellas, TarjetaJuego } from '@/components/tarjeta-juego';
+import { FormularioResena } from '@/components/formulario-resena';
 import { precioARS, SiteNav } from '@/components/site-nav';
 import {
   api,
@@ -148,6 +149,20 @@ export default function FichaJuegoPage() {
     setMotivo(null);
     setDetalle('');
     setErrorReporte(null);
+  }
+
+  /** CU-15: tras publicar o editar, se recarga promedio y lista sin volver a mostrar el esqueleto de la ficha. */
+  async function refrescarResenas(): Promise<void> {
+    if (!juegoId) return;
+    try {
+      const [j, r] = await Promise.all([api.verJuego(juegoId), api.verResenasJuego(juegoId, 1)]);
+      setJuego(j);
+      setResenas(r.datos);
+      setTotalResenas(r.paginacion.total);
+      setPaginaResenas(1);
+    } catch {
+      /* se conserva lo que ya estaba en pantalla */
+    }
   }
 
   const marcarReportada = (id: string) => setResenas((actual) => actual.map((x) => (x.id === id ? { ...x, reportada_por_mi: true } : x)));
@@ -395,6 +410,7 @@ export default function FichaJuegoPage() {
             {/* Bloque de comunidad: reseñas verificadas (RN-07.2) */}
             <section id="resenas" className="ficha-seccion" aria-labelledby={`${uid}-resenas`}>
               <h2 id={`${uid}-resenas`}>Reseñas verificadas</h2>
+              <FormularioResena juegoId={juego.id} onCambio={() => void refrescarResenas()} />
               {juego.calificacion.promedio === null ? (
                 <p>Todavía no hay reseñas de este juego.</p>
               ) : (

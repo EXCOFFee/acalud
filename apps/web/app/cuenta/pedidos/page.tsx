@@ -349,7 +349,7 @@ export default function PedidosPage() {
                         {l.disponible ? (
                           <span className="linea-compra__acciones">
                             <Link href={`/catalogo/juego?id=${l.juego_id}`}>Ver ficha</Link>
-                            {l.puede_resenar ? <Link href={`/catalogo/juego?id=${l.juego_id}`}>Dejar una reseña</Link> : null}
+                            {l.puede_resenar ? <Link href={`/catalogo/juego?id=${l.juego_id}#resenas`}>Dejar una reseña</Link> : null}
                           </span>
                         ) : (
                           <span className="juego__meta">Este juego ya no está disponible en el catálogo.</span>

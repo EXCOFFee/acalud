@@ -281,6 +281,41 @@ export interface ResenaPublica {
 
 export type MotivoReporte = 'spam' | 'datos_menores' | 'ofensivo' | 'otro';
 
+/** CU-15: con qué respaldo se verifica la reseña (RN-06). */
+export type RespaldoResena =
+  | { tipo: 'b2c_order'; pedido_id: string; numero_pedido: string }
+  | { tipo: 'b2b_ludoteca'; institucion_id: string; institucion: string };
+
+export interface MiResena {
+  id: string;
+  numero: number;
+  calificacion: number;
+  nivel_id: string;
+  comentario: string;
+  verificacion: 'b2c_order' | 'b2b_ludoteca';
+  institucion: string | null;
+  aval_institucional: boolean;
+  estado: 'published' | 'flagged' | 'hidden';
+}
+
+export interface FormularioResena {
+  estado: 'puede_publicar' | 'puede_editar' | 'moderada' | 'no_elegible';
+  /** Texto del CU para A2 (no elegible) y A4 (moderada). */
+  mensaje: string | null;
+  juego: { id: string; nombre: string; imagen_url: string | null; editorial: string | null };
+  /** RN-15.1: con este nombre se firma la reseña. */
+  autor: string;
+  respaldos: RespaldoResena[];
+  resena: MiResena | null;
+  niveles: { id: string; nombre: string; admitido_en_ludoteca: boolean }[];
+}
+
+export interface DatosResenaEnvio {
+  calificacion: number;
+  nivel_id: string;
+  comentario: string;
+}
+
 /** Arma la query del catálogo: los filtros de varias opciones van repetidos (`nivel=a&nivel=b`). */
 export function queryCatalogo(f: FiltroCatalogo): string {
   const qs = new URLSearchParams();
@@ -1834,6 +1869,13 @@ export const api = {
       'GET',
       `/catalogo/juegos/${encodeURIComponent(id)}/resenas?pagina=${pagina}`,
     ),
+  /** CU-15: qué puede hacer el usuario con este juego (401 si no hay sesión). */
+  verFormularioResena: (juegoId: string) =>
+    pedir<FormularioResena>('GET', `/catalogo/juegos/${encodeURIComponent(juegoId)}/mi-resena`),
+  publicarResena: (juegoId: string, d: DatosResenaEnvio & { respaldo?: { tipo: 'b2c_order' } | { tipo: 'b2b_ludoteca'; institucion_id: string } }) =>
+    pedir<{ id: string; numero: number; mensaje: string }>('POST', `/catalogo/juegos/${encodeURIComponent(juegoId)}/resenas`, d),
+  editarMiResena: (juegoId: string, d: DatosResenaEnvio) =>
+    pedir<{ mensaje: string; aval_retirado: boolean }>('PUT', `/catalogo/juegos/${encodeURIComponent(juegoId)}/mi-resena`, d),
   reportarResena: (id: string, motivo: MotivoReporte, detalle?: string) =>
     pedir<{ mensaje: string }>('POST', `/resenas/${id}/reportes`, detalle ? { motivo, detalle } : { motivo }),
   // CU-06: pública, sin sesión. CU-07: completa, requiere sesión (401 si no hay).
