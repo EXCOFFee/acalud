@@ -1,4 +1,5 @@
 import { ErrorDeDominio } from '../../../shared/errors/problem-details';
+import type { ErrorCampoPerfil } from './perfil-pedagogico';
 import { MENSAJE_ENLACE_VENCIDO, type ErrorCampoRestablecimiento } from './recuperacion';
 import { MENSAJE_CORREO_REGISTRADO, type ErrorCampoRegistro } from './registro';
 
@@ -59,19 +60,11 @@ export class EmailYaRegistrado extends ErrorDeDominio {
   }
 }
 
-/** CU-04: el nivel educativo no existe en el catálogo `levels`. → 422 (antes se guardaba null). */
-export class NivelEducativoInvalido extends ErrorDeDominio {
+/** CU-05 A4: nombre fuera de rango o nivel/materia inexistente (un mensaje por campo). → 422 */
+export class DatosPerfilInvalidos extends ErrorDeDominio {
   readonly clase = 'VALIDATION' as const;
-  constructor() {
-    super('El nivel educativo seleccionado no es válido');
-  }
-}
-
-/** CU-04: la materia no existe en el catálogo `subjects`. → 422 (antes se guardaba null). */
-export class MateriaInvalida extends ErrorDeDominio {
-  readonly clase = 'VALIDATION' as const;
-  constructor() {
-    super('La materia seleccionada no es válida');
+  constructor(readonly errores: ErrorCampoPerfil[]) {
+    super('Revisá los datos del perfil');
   }
 }
 

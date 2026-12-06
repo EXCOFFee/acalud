@@ -1,4 +1,5 @@
 import { contrasenaDeAltaValida, MENSAJE_CONTRASENA_ALTA } from './contrasena';
+import { normalizarNombreCompleto } from './nombre';
 
 /**
  * CU-01 (v2) · Registrar Usuario. Validaciones del formulario (pasos 2–5 y A3). Se hacen en el
@@ -33,7 +34,7 @@ export function validarRegistro(d: {
 }): { ok: true; datos: DatosRegistro } | { ok: false; errores: ErrorCampoRegistro[] } {
   const errores: ErrorCampoRegistro[] = [];
 
-  const nombre = typeof d.nombre_completo === 'string' ? d.nombre_completo.trim().replace(/\s+/g, ' ') : '';
+  const nombre = typeof d.nombre_completo === 'string' ? normalizarNombreCompleto(d.nombre_completo) : '';
   const largoNombre = [...nombre].length;
   if (largoNombre < NOMBRE_MIN || largoNombre > NOMBRE_MAX) {
     errores.push({ campo: 'nombre_completo', mensaje: `Ingresá tu nombre y apellido (entre ${NOMBRE_MIN} y ${NOMBRE_MAX} caracteres).` });

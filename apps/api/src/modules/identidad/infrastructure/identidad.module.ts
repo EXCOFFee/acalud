@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { PG_POOL } from '../../../platform/db/pg.module';
-import { ActualizarPerfil } from '../application/actualizar-perfil';
+import { ActualizarPerfilPedagogico } from '../application/actualizar-perfil-pedagogico';
 import { CerrarSesion } from '../application/cerrar-sesion';
 import { ConfirmarCambioEmail } from '../application/confirmar-cambio-email';
 import { IniciarSesion } from '../application/iniciar-sesion';
@@ -12,12 +12,17 @@ import { SolicitarCambioEmail } from '../application/solicitar-cambio-email';
 import { SolicitarRecuperacion } from '../application/solicitar-recuperacion';
 import { ValidarEnlaceRecuperacion } from '../application/validar-enlace-recuperacion';
 import { VerificarEmail } from '../application/verificar-email';
+import { VerPerfilPedagogico } from '../application/ver-perfil-pedagogico';
 import {
   CUENTA_REPOSITORY,
   type CuentaRepository,
   INTENTOS_LOGIN_REPOSITORY,
   type IntentosLoginRepository,
 } from '../domain/ports/cuenta.repository';
+import {
+  PERFIL_PEDAGOGICO_REPOSITORY,
+  type PerfilPedagogicoRepository,
+} from '../domain/ports/perfil-pedagogico.repository';
 import { SESION_REPOSITORY, type SesionRepository } from '../domain/ports/sesion.repository';
 import {
   GENERADOR_TOKEN,
@@ -38,6 +43,7 @@ import { CuentaRepositoryPg } from './persistencia/cuenta.repository.pg';
 import { IntentosLoginRepositoryPg } from './persistencia/intentos-login.repository.pg';
 import { AuthController } from './http/auth.controller';
 import { MeController } from './http/me.controller';
+import { PerfilPedagogicoRepositoryPg } from './persistencia/perfil-pedagogico.repository.pg';
 import { SesionRepositoryPg } from './persistencia/sesion.repository.pg';
 import { UnidadDeTrabajoPg } from './persistencia/unidad-de-trabajo.pg';
 
@@ -148,8 +154,18 @@ import { UnidadDeTrabajoPg } from './persistencia/unidad-de-trabajo.pg';
       inject: [UNIDAD_DE_TRABAJO, GENERADOR_TOKEN, RELOJ],
     },
     {
-      provide: ActualizarPerfil,
-      useFactory: (uow: UnidadDeTrabajo): ActualizarPerfil => new ActualizarPerfil(uow),
+      provide: PERFIL_PEDAGOGICO_REPOSITORY,
+      useFactory: (pool: Pool): PerfilPedagogicoRepository => new PerfilPedagogicoRepositoryPg(pool),
+      inject: [PG_POOL],
+    },
+    {
+      provide: VerPerfilPedagogico,
+      useFactory: (perfiles: PerfilPedagogicoRepository): VerPerfilPedagogico => new VerPerfilPedagogico(perfiles),
+      inject: [PERFIL_PEDAGOGICO_REPOSITORY],
+    },
+    {
+      provide: ActualizarPerfilPedagogico,
+      useFactory: (uow: UnidadDeTrabajo): ActualizarPerfilPedagogico => new ActualizarPerfilPedagogico(uow),
       inject: [UNIDAD_DE_TRABAJO],
     },
     {

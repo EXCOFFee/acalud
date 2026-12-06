@@ -14,17 +14,20 @@ import {
 import { AuthGuard } from '../../../../platform/auth/auth.guard';
 import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
-import { ActualizarPerfil } from '../../application/actualizar-perfil';
+import { ActualizarPerfilPedagogico } from '../../application/actualizar-perfil-pedagogico';
 import { SolicitarCambioEmail } from '../../application/solicitar-cambio-email';
+import { VerPerfilPedagogico, type VistaPerfilPedagogico } from '../../application/ver-perfil-pedagogico';
 import { type ContextoCuenta, CUENTA_REPOSITORY, type CuentaRepository } from '../../domain/ports/cuenta.repository';
 import {
   ContrasenaIncorrecta,
   EmailIgualAlActual,
+  DatosPerfilInvalidos,
   EmailYaRegistrado,
-  MateriaInvalida,
-  NivelEducativoInvalido,
 } from '../../domain/errores';
+import { MENSAJE_PERFIL_ACTUALIZADO } from '../../domain/perfil-pedagogico';
 import { type CambioEmailInput, cambioEmailSchema, type PerfilInput, perfilSchema } from './esquemas';
+
+export const PROBLEMA_PERFIL_INVALIDO = 'urn:acalud:problema:perfil-invalido';
 
 function mapearError(error: unknown): never {
   if (error instanceof ContrasenaIncorrecta) {
@@ -36,8 +39,8 @@ function mapearError(error: unknown): never {
   if (error instanceof EmailIgualAlActual) {
     throw new HttpException({ title: 'Correo inválido', detail: error.message }, 422);
   }
-  if (error instanceof NivelEducativoInvalido || error instanceof MateriaInvalida) {
-    throw new HttpException({ title: 'Dato inválido', detail: error.message }, 422);
+  if (error instanceof DatosPerfilInvalidos) {
+    throw new HttpException({ type: PROBLEMA_PERFIL_INVALIDO, title: 'Revisá los datos', detail: error.message, errores: error.errores }, 422);
   }
   throw error;
 }
@@ -50,9 +53,31 @@ interface RespuestaPerfil {
   estado: string;
   es_admin: boolean;
   capacidades_limitadas: boolean;
-  nivel_educativo: string | null;
-  materia: string | null;
-  institucion: string | null;
+}
+
+/** CU-05 · Lo que muestra "Mi perfil" (y lo que devuelve al guardar). */
+interface RespuestaPerfilPedagogico {
+  nombre_completo: string;
+  email: string;
+  email_verificado: boolean;
+  niveles: string[];
+  materias: string[];
+  notify_offers: boolean;
+  catalogo: VistaPerfilPedagogico['catalogo'];
+  instituciones: VistaPerfilPedagogico['instituciones'];
+}
+
+function aRespuesta(v: VistaPerfilPedagogico): RespuestaPerfilPedagogico {
+  return {
+    nombre_completo: v.perfil.nombreCompleto,
+    email: v.perfil.email,
+    email_verificado: v.perfil.emailVerificado,
+    niveles: v.perfil.niveles,
+    materias: v.perfil.materias,
+    notify_offers: v.perfil.notifyOffers,
+    catalogo: v.catalogo,
+    instituciones: v.instituciones,
+  };
 }
 
 /** GET /me · perfil propio. Demuestra la autenticación dual (cookie o Bearer) del AuthGuard. */
@@ -60,7 +85,8 @@ interface RespuestaPerfil {
 @UseGuards(AuthGuard)
 export class MeController {
   constructor(
-    private readonly actualizarPerfil: ActualizarPerfil,
+    private readonly actualizarPerfil: ActualizarPerfilPedagogico,
+    private readonly verPerfilPedagogico: VerPerfilPedagogico,
     private readonly solicitarCambioEmail: SolicitarCambioEmail,
     @Inject(CUENTA_REPOSITORY) private readonly cuentas: CuentaRepository,
   ) {}
@@ -70,15 +96,7 @@ export class MeController {
     const cuenta = req.autenticado;
     if (cuenta === undefined) throw new UnauthorizedException();
 
-    const perfilPersistido = await this.cuentas.buscarPerfil(cuenta.id);
-
-    return {
-      ...cuenta,
-      capacidades_limitadas: req.capacidadesLimitadas ?? false,
-      nivel_educativo: perfilPersistido?.nivelEducativo ?? null,
-      materia: perfilPersistido?.materia ?? null,
-      institucion: perfilPersistido?.institucion ?? null,
-    };
+    return { ...cuenta, capacidades_limitadas: req.capacidadesLimitadas ?? false };
   }
 
   /** CU-02 paso 7 y A1 · Contextos de la cuenta: escuelas activas, invitaciones pendientes y si es admin. */
@@ -88,35 +106,35 @@ export class MeController {
     return this.cuentas.contextoDe(req.autenticado.id);
   }
 
-  @Put()
+  /** CU-05 pasos 2 a 4 · Mi perfil: datos de la cuenta, elecciones, catálogos y membresías. */
+  @Get('perfil')
+  async verPerfil(@Req() req: RequestAutenticada): Promise<RespuestaPerfilPedagogico> {
+    const cuenta = req.autenticado;
+    if (cuenta === undefined) throw new UnauthorizedException();
+    const vista = await this.verPerfilPedagogico.ejecutar(cuenta.id);
+    if (vista === null) throw new UnauthorizedException();
+    return aRespuesta(vista);
+  }
+
+  /**
+   * CU-05 pasos 6 a 9 · Guarda nombre, niveles, materias y preferencia de novedades en una transacción.
+   * Nunca modifica correo, contraseña, rol ni estado (RN-05.2): el cuerpo ni siquiera los admite.
+   */
+  @Put('perfil')
   async actualizar(
     @Req() req: RequestAutenticada,
     @Body(new ZodValidationPipe(perfilSchema)) input: PerfilInput,
-  ): Promise<RespuestaPerfil> {
+  ): Promise<RespuestaPerfilPedagogico & { mensaje: string }> {
     const cuenta = req.autenticado;
     if (cuenta === undefined) throw new UnauthorizedException();
-
-    let perfil;
     try {
-      perfil = await this.actualizarPerfil.ejecutar({
-        id: cuenta.id,
-        nombre: input.nombre,
-        apellido: input.apellido,
-        nivelEducativo: input.nivel_educativo ?? null,
-        materia: input.materia ?? null,
-        institucion: input.institucion ?? null,
-      });
+      await this.actualizarPerfil.ejecutar({ ...input, cuentaId: cuenta.id, ip: req.ip ?? null });
     } catch (error) {
       mapearError(error);
     }
-
-    return {
-      ...perfil,
-      capacidades_limitadas: req.capacidadesLimitadas ?? false,
-      nivel_educativo: perfil.nivel_educativo ?? null,
-      materia: perfil.materia ?? null,
-      institucion: perfil.institucion ?? null,
-    };
+    const vista = await this.verPerfilPedagogico.ejecutar(cuenta.id);
+    if (vista === null) throw new UnauthorizedException();
+    return { ...aRespuesta(vista), mensaje: MENSAJE_PERFIL_ACTUALIZADO };
   }
 
   /** CU-34 (pasos 1-13). No efectiviza el cambio: envía el testigo de verificación al correo nuevo. */

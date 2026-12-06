@@ -16,28 +16,17 @@ import {
   IconoPaquete,
 } from '@/components/ui';
 import { SiteNav } from '@/components/site-nav';
-import { api, ApiError, type Materia, type PerfilPropio } from '@/lib/api';
-import { NIVELES_EDUCATIVOS } from '@/lib/institucion';
+import { api, ApiError, type PerfilPropio } from '@/lib/api';
+import { PerfilPedagogicoForm } from './perfil-pedagogico';
 
 export default function CuentaPage() {
   const router = useRouter();
   const [perfil, setPerfil] = useState<PerfilPropio | null>(null);
   const [estado, setEstado] = useState<'cargando' | 'listo' | 'error'>('cargando');
-  const [guardando, setGuardando] = useState(false);
-  const [form, setForm] = useState({
-    nombre: '',
-    apellido: '',
-    nivel_educativo: '',
-    materia: '',
-    institucion: '',
-  });
+  // CU-05: el nombre del saludo se actualiza al guardar el perfil.
+  const [nombreSaludo, setNombreSaludo] = useState('');
 
   const [cambioAbierto, setCambioAbierto] = useState(false);
-  // CU-04: la materia sale del catálogo (GET /subjects). Antes era texto libre y, si no coincidía
-  // exacto con el catálogo, el backend la guardaba vacía sin avisar.
-  const [materias, setMaterias] = useState<Materia[]>([]);
-  const [perfilError, setPerfilError] = useState<string | null>(null);
-  const [perfilGuardado, setPerfilGuardado] = useState(false);
   const [cambioForm, setCambioForm] = useState({ nuevo_email: '', contrasena: '' });
   const [cambioError, setCambioError] = useState<string | null>(null);
   const [cambioEnviando, setCambioEnviando] = useState(false);
@@ -50,68 +39,17 @@ export default function CuentaPage() {
       .then((p) => {
         if (!vivo) return;
         setPerfil(p);
-        setForm({
-          nombre: p.nombre,
-          apellido: p.apellido,
-          nivel_educativo: p.nivel_educativo ?? '',
-          materia: p.materia ?? '',
-          institucion: p.institucion ?? '',
-        });
+        setNombreSaludo(p.nombre);
         setEstado('listo');
       })
       .catch((err: unknown) => {
-        if (err instanceof ApiError && err.status === 401) router.replace('/login');
+        if (err instanceof ApiError && err.status === 401) router.replace(`/login?volver=${encodeURIComponent('/cuenta')}`);
         else if (vivo) setEstado('error');
       });
-    // Si el catálogo no carga, el selector igual conserva la materia actual (ver opciones abajo).
-    api
-      .listarMaterias()
-      .then((m) => {
-        if (vivo) setMaterias(m);
-      })
-      .catch(() => undefined);
     return () => {
       vivo = false;
     };
   }, [router]);
-
-  async function guardarPerfil(event: React.FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
-    setGuardando(true);
-    setPerfilError(null);
-    setPerfilGuardado(false);
-    try {
-      const actualizado = await api.actualizarPerfil({
-        nombre: form.nombre.trim(),
-        apellido: form.apellido.trim(),
-        nivel_educativo: form.nivel_educativo.trim() || null,
-        materia: form.materia.trim() || null,
-        institucion: form.institucion.trim() || null,
-      });
-      setPerfil(actualizado);
-      setForm({
-        nombre: actualizado.nombre,
-        apellido: actualizado.apellido,
-        nivel_educativo: actualizado.nivel_educativo ?? '',
-        materia: actualizado.materia ?? '',
-        institucion: actualizado.institucion ?? '',
-      });
-      setPerfilGuardado(true);
-    } catch (err: unknown) {
-      // Antes no había catch: un error del backend no se le mostraba al docente.
-      if (err instanceof ApiError && err.status === 401) {
-        router.replace('/login');
-        return;
-      }
-      setPerfilError(
-        err instanceof ApiError
-          ? (err.problema.detail ?? 'No pudimos guardar tu perfil.')
-          : 'Error de conexión. No pudimos guardar tu perfil. Intentá nuevamente.',
-      );
-    } finally {
-      setGuardando(false);
-    }
-  }
 
   function abrirCambioCorreo(): void {
     setCambioForm({ nuevo_email: '', contrasena: '' });
@@ -158,7 +96,7 @@ export default function CuentaPage() {
         {estado === 'listo' && perfil ? (
           <>
             <p className="eyebrow">Tu cuenta</p>
-            <h1 style={{ fontSize: '2.2rem', margin: '0.2rem 0 1.4rem' }}>Hola, {perfil.nombre}</h1>
+            <h1 style={{ fontSize: '2.2rem', margin: '0.2rem 0 1.4rem' }}>Hola, {nombreSaludo}</h1>
             {perfil.capacidades_limitadas ? (
               <Alerta tipo="aviso">
                 Verificá tu email para habilitar compras y recursos licenciados.
@@ -187,104 +125,7 @@ export default function CuentaPage() {
                 </Link>
               ) : null}
             </p>
-            <form className="tarjeta" onSubmit={guardarPerfil}>
-              <div className="dato">
-                <label className="dato__k" htmlFor="nombre">
-                  Nombre
-                </label>
-                <input
-                  id="nombre"
-                  className="campo__input"
-                  value={form.nombre}
-                  onChange={(e) => setForm((prev) => ({ ...prev, nombre: e.target.value }))}
-                  required
-                />
-              </div>
-              <div className="dato">
-                <label className="dato__k" htmlFor="apellido">
-                  Apellido
-                </label>
-                <input
-                  id="apellido"
-                  className="campo__input"
-                  value={form.apellido}
-                  onChange={(e) => setForm((prev) => ({ ...prev, apellido: e.target.value }))}
-                  required
-                />
-              </div>
-              <div className="dato">
-                <span className="dato__k">Email</span>
-                <span className="dato__v" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                  {perfil.email}
-                  <Boton variante="fantasma" type="button" onClick={abrirCambioCorreo}>
-                    Cambiar
-                  </Boton>
-                </span>
-              </div>
-              <div className="dato">
-                <span className="dato__k">Estado</span>
-                <span className="dato__v">
-                  {perfil.estado === 'verificada' ? 'Verificada' : 'Sin verificar'}
-                </span>
-              </div>
-              <div className="dato">
-                <label className="dato__k" htmlFor="nivel_educativo">
-                  Nivel educativo
-                </label>
-                <select
-                  id="nivel_educativo"
-                  className="campo__select"
-                  value={form.nivel_educativo}
-                  onChange={(e) => setForm((prev) => ({ ...prev, nivel_educativo: e.target.value }))}
-                >
-                  <option value="">Sin especificar</option>
-                  {NIVELES_EDUCATIVOS.map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="dato">
-                <label className="dato__k" htmlFor="materia">
-                  Materia
-                </label>
-                <select
-                  id="materia"
-                  className="campo__select"
-                  value={form.materia}
-                  onChange={(e) => setForm((prev) => ({ ...prev, materia: e.target.value }))}
-                >
-                  <option value="">Sin especificar</option>
-                  {materias.map((m) => (
-                    <option key={m.id} value={m.nombre}>
-                      {m.nombre}
-                    </option>
-                  ))}
-                  {/* Si el catálogo no cargó, la materia actual sigue elegible y no se pierde. */}
-                  {form.materia && !materias.some((m) => m.nombre === form.materia) ? (
-                    <option value={form.materia}>{form.materia}</option>
-                  ) : null}
-                </select>
-              </div>
-              <div className="dato">
-                <label className="dato__k" htmlFor="institucion_docente">
-                  Institución
-                </label>
-                <input
-                  id="institucion_docente"
-                  className="campo__input"
-                  value={form.institucion}
-                  onChange={(e) => setForm((prev) => ({ ...prev, institucion: e.target.value }))}
-                />
-              </div>
-              {/* role="alert"/"status" (Alerta): el resultado se anuncia también por lector de pantalla. */}
-              {perfilError ? <Alerta tipo="error">{perfilError}</Alerta> : null}
-              {perfilGuardado ? <Alerta tipo="ok">Perfil actualizado.</Alerta> : null}
-              <button className="boton boton--primario" type="submit" disabled={guardando}>
-                {guardando ? 'Guardando…' : 'Guardar cambios'}
-              </button>
-            </form>
+            <PerfilPedagogicoForm onCambiarCorreo={abrirCambioCorreo} onNombre={(n) => setNombreSaludo(n.split(' ')[0] ?? n)} />
           </>
         ) : null}
       </div>

@@ -1,4 +1,5 @@
 import type { CuentaRepository, IntentosLoginRepository } from './cuenta.repository';
+import type { PerfilPedagogicoRepository } from './perfil-pedagogico.repository';
 import type { SesionRepository } from './sesion.repository';
 
 export interface EmailEncolado {
@@ -64,6 +65,7 @@ export interface TokenRepository {
  */
 export interface ReposTransaccionales {
   cuentas: CuentaRepository;
+  perfiles: PerfilPedagogicoRepository;
   sesiones: SesionRepository;
   tokens: TokenRepository;
   intentos: IntentosLoginRepository;

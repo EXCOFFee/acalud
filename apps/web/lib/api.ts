@@ -189,10 +189,25 @@ export interface PerfilPropio {
   estado: string;
   es_admin: boolean;
   capacidades_limitadas: boolean;
-  nivel_educativo: string | null;
-  materia: string | null;
-  institucion: string | null;
 }
+
+/** CU-05 · "Mi perfil": datos de la cuenta, elecciones, catálogos completos y membresías (solo lectura). */
+export interface PerfilPedagogico {
+  nombre_completo: string;
+  email: string;
+  email_verificado: boolean;
+  niveles: string[];
+  materias: string[];
+  notify_offers: boolean;
+  catalogo: { niveles: OpcionPerfil[]; materias: OpcionPerfil[] };
+  instituciones: { id: string; nombre: string; rol: 'encargado' | 'docente'; estado: 'active' | 'invited' }[];
+}
+export interface OpcionPerfil {
+  id: string;
+  nombre: string;
+}
+/** Aviso a la barra de navegación de que el nombre visible cambió (CU-05 paso 10). */
+export const EVENTO_PERFIL = 'acalud:perfil';
 
 // CU-07 (v2) · Catálogo curado.
 export type OrdenCatalogo = 'relevancia' | 'calificacion' | 'precio_asc' | 'precio_desc' | 'recientes';
@@ -1916,13 +1931,14 @@ export const api = {
     pedir<{ mensaje: string }>('POST', '/me/cambio-correo', { nuevo_email, contrasena }),
   confirmarCambioCorreo: (token: string) =>
     pedir<{ mensaje: string }>('POST', '/auth/cambio-correo/confirmar', { token }),
-  actualizarPerfil: (datos: {
-    nombre: string;
-    apellido: string;
-    nivel_educativo?: string | null;
-    materia?: string | null;
-    institucion?: string | null;
-  }) => pedir<PerfilPropio>('PUT', '/me', datos),
+  /** CU-05 pasos 2 a 4. 401 si no hay sesión (A1). */
+  verPerfilPedagogico: () => pedir<PerfilPedagogico>('GET', '/me/perfil'),
+  /** CU-05 pasos 6 a 9. 422 con `errores` por campo si el nombre o una opción no valen (A4). */
+  guardarPerfilPedagogico: async (d: { nombre_completo: string; niveles: string[]; materias: string[]; notify_offers: boolean }) => {
+    const r = await pedir<PerfilPedagogico & { mensaje: string }>('PUT', '/me/perfil', d);
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(EVENTO_PERFIL, { detail: r.nombre_completo }));
+    return r;
+  },
   // CU-07 (v2): catálogo curado.
   verFiltrosCatalogo: () => pedir<FiltrosCatalogo>('GET', '/catalogo/filtros'),
   listarJuegos: (f: FiltroCatalogo = {}) => {

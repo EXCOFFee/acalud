@@ -87,13 +87,14 @@ describe('CU-30 A3 · Taxonomía pedagógica', () => {
     expect((await ctx.request.delete(`/api/v1/admin/taxonomia/habilidades/${habId}`).set(bearer(admin))).status).toBe(204);
   });
 
-  it('una materia en un perfil docente (v1 o v2) tampoco se borra', async () => {
+  it('una materia elegida en un perfil docente tampoco se borra', async () => {
     const mat = await ctx.request.post('/api/v1/admin/taxonomia/materias').set(bearer(admin)).send({ nombre: nombre('Robótica') });
     const matId = mat.body.termino.id as string;
     const u = await ctx.pg.query<{ id: string }>(
       `INSERT INTO users (email, password_hash, full_name) VALUES (gen_random_uuid() || '@x.com', 'h', 'Docente') RETURNING id`,
     );
-    await ctx.pg.query(`INSERT INTO teacher_profiles (user_id, subject_id) VALUES ($1, $2)`, [u.rows[0]!.id, matId]);
+    await ctx.pg.query(`INSERT INTO teacher_profiles (user_id) VALUES ($1)`, [u.rows[0]!.id]);
+    await ctx.pg.query(`INSERT INTO teacher_profile_subjects (teacher_user_id, subject_id) VALUES ($1, $2)`, [u.rows[0]!.id, matId]);
     const res = await ctx.request.delete(`/api/v1/admin/taxonomia/materias/${matId}`).set(bearer(admin));
     expect(res.status).toBe(409);
     expect(res.body.detail).toContain('1 perfil(es) docente(s)');

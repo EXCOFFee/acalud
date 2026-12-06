@@ -428,7 +428,7 @@ a {
   text-align: center;
   padding: 4rem 1rem;
   background: var(--superficie-2);
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   margin: 1.5rem 0;
   border: 1px dashed var(--borde);
 }
@@ -3068,4 +3068,103 @@ main:focus {
 .contexto__detalle {
   font-size: 0.85rem;
   color: var(--tinta-suave);
+}
+
+/* CU-05 · perfil pedagógico: opciones tocables (checkbox nativo con aspecto de chip). */
+.perfil {
+  display: grid;
+  gap: 1.1rem;
+}
+.perfil__titulo {
+  margin: 0;
+  font-size: 1.3rem;
+}
+.perfil__correo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.perfil__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.opciones {
+  border: 1px solid var(--borde);
+  border-radius: var(--r-sm);
+  padding: 0.8rem 1rem 1rem;
+  margin: 0;
+  min-inline-size: 0;
+}
+.opciones[data-error] {
+  border-color: var(--error);
+}
+.opciones__leyenda {
+  font-weight: 700;
+  padding-inline: 0.3rem;
+}
+.opciones__cuenta {
+  font-weight: 400;
+  color: var(--tinta-suave);
+}
+.opciones__buscador {
+  margin-block: 0.4rem 0.7rem;
+}
+.opciones__lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.opciones__vacio {
+  color: var(--tinta-suave);
+  margin: 0.3rem 0;
+}
+.opcion-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.opcion-chip input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.opcion-chip:has(:checked) {
+  background: var(--marca);
+  border-color: var(--marca);
+  color: #fff;
+}
+.opcion-chip:has(:checked)::before {
+  content: '¹3';
+  margin-inline-end: 0.4rem;
+}
+.opcion-chip:has(:focus-visible) {
+  outline: 3px solid var(--marca);
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .opcion-chip:has(:checked) {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+.nav__nombre {
+  display: inline-block;
+  max-inline-size: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }

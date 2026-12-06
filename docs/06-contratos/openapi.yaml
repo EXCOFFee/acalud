@@ -420,7 +420,8 @@ paths:
   /me:
     get:
       tags: [identidad]
-      summary: Ver perfil propio (CU-04)
+      summary: Ver cuenta propia
+      description: Datos básicos de la cuenta autenticada. El perfil pedagógico está en `GET /me/perfil` (CU-05).
       operationId: verPerfil
       responses:
         '200':
@@ -429,15 +430,33 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/PerfilPropio' }
         '401': { $ref: '#/components/responses/Problem401' }
+
+  /me/perfil:
+    get:
+      tags: [identidad]
+      summary: Ver mi perfil pedagógico (CU-05)
+      description: >
+        Nombre, correo (solo lectura), niveles y materias elegidos, preferencia de novedades, los
+        catálogos completos para elegir y las instituciones donde la cuenta es miembro (solo lectura;
+        se gestionan en CU-16 y CU-21). Sin fila previa en `teacher_profiles` (A2), vuelve vacío y con
+        `notify_offers` en false.
+      operationId: verPerfilPedagogico
+      responses:
+        '200':
+          description: Perfil de la cuenta autenticada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PerfilPedagogico' }
+        '401': { $ref: '#/components/responses/Problem401' }
     put:
       tags: [identidad]
-      summary: Actualizar perfil propio (CU-04)
+      summary: Actualizar mi perfil pedagógico (CU-05)
       description: >
-        Reemplaza nombre, apellido y datos docentes. `nivel_educativo` y `materia` deben ser
-        nombres existentes en `GET /levels` / `GET /subjects` (sin distinguir mayúsculas);
-        `null` o ausente los deja vacíos. Un nombre inexistente → 422 (antes se guardaba null
-        en silencio). Nombre/apellido de solo espacios → 422.
-      operationId: actualizarPerfil
+        En una transacción: `users.full_name`, upsert de `teacher_profiles`, sincronización exacta de
+        niveles y materias (vaciar es válido, A3) y auditoría `teacher_profile_updated`. Nunca modifica
+        correo, contraseña, rol ni estado (RN-05.2). Un nombre fuera de 3 a 150 caracteres o un id
+        inexistente da 422 con un mensaje por campo y no guarda nada (A4).
+      operationId: actualizarPerfilPedagogico
       requestBody:
         required: true
         content:
@@ -448,9 +467,19 @@ paths:
           description: Perfil actualizado
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/PerfilPropio' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PerfilPedagogico'
+                  - type: object
+                    required: [mensaje]
+                    properties:
+                      mensaje: { type: string }
         '401': { $ref: '#/components/responses/Problem401' }
-        '422': { $ref: '#/components/responses/Problem422' }
+        '422':
+          description: 'Datos inválidos: un mensaje por campo en errores (type urn:acalud:problema:perfil-invalido)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 
   /me/cambio-correo:
     post:
@@ -7463,22 +7492,53 @@ components:
       allOf:
         - $ref: '#/components/schemas/Cuenta'
         - type: object
-          required: [capacidades_limitadas, nivel_educativo, materia, institucion]
+          required: [capacidades_limitadas]
           properties:
             capacidades_limitadas: { type: boolean }
-            nivel_educativo: { type: [string, 'null'] }
-            materia: { type: [string, 'null'] }
-            institucion: { type: [string, 'null'], description: 'Nombre de escuela de texto libre (no la institución registrada; esa se consulta en GET /instituciones/mine)' }
+
+    PerfilPedagogico:
+      type: object
+      required: [nombre_completo, email, email_verificado, niveles, materias, notify_offers, catalogo, instituciones]
+      properties:
+        nombre_completo: { type: string, minLength: 3, maxLength: 150 }
+        email: { type: string, format: email, description: 'Solo lectura; se cambia en CU-06' }
+        email_verificado: { type: boolean }
+        niveles: { type: array, items: { type: string, format: uuid }, description: 'Ids de GET catalogo.niveles elegidos' }
+        materias: { type: array, items: { type: string, format: uuid } }
+        notify_offers: { type: boolean, description: 'Opt-in de novedades y catálogo (RN-05.4); nace en false' }
+        catalogo:
+          type: object
+          required: [niveles, materias]
+          properties:
+            niveles: { type: array, items: { $ref: '#/components/schemas/OpcionCatalogo' } }
+            materias: { type: array, items: { $ref: '#/components/schemas/OpcionCatalogo' } }
+        instituciones:
+          type: array
+          description: 'Membresías activas o con invitación pendiente en escuelas activas (solo lectura)'
+          items:
+            type: object
+            required: [id, nombre, rol, estado]
+            properties:
+              id: { type: string, format: uuid }
+              nombre: { type: string }
+              rol: { type: string, enum: [encargado, docente] }
+              estado: { type: string, enum: [active, invited] }
+
+    OpcionCatalogo:
+      type: object
+      required: [id, nombre]
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string }
 
     PerfilInput:
       type: object
-      required: [nombre, apellido]
+      required: [nombre_completo]
       properties:
-        nombre: { type: string, minLength: 1 }
-        apellido: { type: string, minLength: 1 }
-        nivel_educativo: { type: [string, 'null'], description: 'Nombre de un nivel de GET /levels (ej. Primaria)' }
-        materia: { type: [string, 'null'], description: 'Nombre de una materia de GET /subjects' }
-        institucion: { type: [string, 'null'] }
+        nombre_completo: { type: string, minLength: 3, maxLength: 150 }
+        niveles: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+        materias: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+        notify_offers: { type: boolean, default: false }
 
     Paginacion:
       type: object

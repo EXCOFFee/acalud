@@ -8,20 +8,6 @@ export interface DatosNuevaCuenta {
   nombreCompleto: string;
 }
 
-export interface DatosPerfilCuenta {
-  nombre: string;
-  apellido: string;
-  nivelEducativo?: string | null;
-  materia?: string | null;
-  institucion?: string | null;
-}
-
-export interface PerfilDocentePersistido {
-  nivelEducativo: string | null;
-  materia: string | null;
-  institucion: string | null;
-}
-
 export interface CuentaRepository {
   buscarPorEmail(email: string): Promise<Cuenta | null>;
   buscarPorId(id: string): Promise<Cuenta | null>;
@@ -34,14 +20,6 @@ export interface CuentaRepository {
   actualizarEmail(id: string, nuevoEmail: string): Promise<void>;
   /** Registra el instante del último acceso (CU-02 RN-003). */
   registrarUltimoLogin(id: string, ahora: Date): Promise<void>;
-  /** Actualiza nombre completo y datos pedagógicos del perfil docente. */
-  actualizarPerfil(id: string, datos: DatosPerfilCuenta): Promise<void>;
-  /** Devuelve los datos pedagógicos persistidos del docente, si existen. */
-  buscarPerfil(id: string): Promise<PerfilDocentePersistido | null>;
-  /** ¿Existe un nivel con ese nombre en `levels`? (sin distinguir mayúsculas) */
-  existeNivel(nombre: string): Promise<boolean>;
-  /** ¿Existe una materia con ese nombre en `subjects`? (sin distinguir mayúsculas) */
-  existeMateria(nombre: string): Promise<boolean>;
   /**
    * CU-02 paso 7: contextos a los que puede entrar la cuenta. Escuelas activas donde es miembro
    * activo (con su rol) y cuántas invitaciones pendientes tiene (CU-21, misma regla que su bandeja).

@@ -4,6 +4,7 @@ import { AuditoriaRepositoryPg } from './auditoria.repository.pg';
 import { CuentaRepositoryPg } from './cuenta.repository.pg';
 import { IntentosLoginRepositoryPg } from './intentos-login.repository.pg';
 import { OutboxRepositoryPg } from './outbox.repository.pg';
+import { PerfilPedagogicoRepositoryPg } from './perfil-pedagogico.repository.pg';
 import { SesionRepositoryPg } from './sesion.repository.pg';
 import { TokenRepositoryPg } from './token.repository.pg';
 
@@ -20,6 +21,7 @@ export class UnidadDeTrabajoPg implements UnidadDeTrabajo {
       await client.query('BEGIN');
       const repos: ReposTransaccionales = {
         cuentas: new CuentaRepositoryPg(client),
+        perfiles: new PerfilPedagogicoRepositoryPg(client),
         sesiones: new SesionRepositoryPg(client),
         tokens: new TokenRepositoryPg(client),
         intentos: new IntentosLoginRepositoryPg(client),

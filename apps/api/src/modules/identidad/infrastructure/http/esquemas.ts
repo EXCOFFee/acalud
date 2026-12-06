@@ -53,12 +53,11 @@ export const confirmarCambioEmailSchema = z.object({
 });
 export type ConfirmarCambioEmailInput = z.infer<typeof confirmarCambioEmailSchema>;
 
+// CU-05 (v2): el nombre y los ids se validan en el dominio, un mensaje por campo; acá solo se acota el tamaño.
 export const perfilSchema = z.object({
-  // trim antes de medir: "   " no es un nombre (antes pasaba Zod y explotaba en 500 más adentro).
-  nombre: z.string().trim().min(1),
-  apellido: z.string().trim().min(1),
-  nivel_educativo: z.string().nullable().optional(),
-  materia: z.string().nullable().optional(),
-  institucion: z.string().nullable().optional(),
+  nombre_completo: z.string().max(1000),
+  niveles: z.array(z.unknown()).max(200).optional(),
+  materias: z.array(z.unknown()).max(200).optional(),
+  notify_offers: z.boolean().optional(),
 });
 export type PerfilInput = z.infer<typeof perfilSchema>;

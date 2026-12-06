@@ -15,9 +15,7 @@ const SQL: Record<TipoTaxonomia, { tabla: string; descripcion: string; juegos: s
     tabla: 'subjects',
     descripcion: 'NULL::text',
     juegos: `SELECT p.name FROM product_subjects ps JOIN products p ON p.id = ps.product_id WHERE ps.subject_id = t.id`,
-    // v2 (selección múltiple) + la columna v1 del perfil, que todavía usa el código de CU-05 v1.
-    perfiles: `(SELECT count(*) FROM teacher_profile_subjects x WHERE x.subject_id = t.id)
-             + (SELECT count(*) FROM teacher_profiles x WHERE x.subject_id = t.id)`,
+    perfiles: `(SELECT count(*) FROM teacher_profile_subjects x WHERE x.subject_id = t.id)`,
   },
   habilidad: {
     tabla: 'soft_skills',

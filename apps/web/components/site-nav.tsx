@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Alerta, Boton, Dialogo, IconoCerrar, IconoMenu, IconoAtras } from '@/components/ui';
 import { ThemeToggle } from '@/components/theme-toggle';
-import { type AjusteCarrito, api, CLAVE_AJUSTES_CARRITO } from '@/lib/api';
+import { type AjusteCarrito, api, CLAVE_AJUSTES_CARRITO, EVENTO_PERFIL } from '@/lib/api';
 import { cantidadEnCarrito } from '@/lib/carrito';
 import { avisarCambioCarrito, EVENTO_CARRITO, vaciarCarritoLocal } from '@/lib/carrito-local';
 import {
@@ -45,6 +45,8 @@ export function SiteNav() {
   const router = useRouter();
   const pathname = usePathname();
   const [logueado, setLogueado] = useState<boolean | null>(null); // null = todavía no se sabe
+  // CU-05 paso 10: el nombre visible se actualiza apenas se guarda el perfil.
+  const [nombreVisible, setNombreVisible] = useState('');
   const [confirmando, setConfirmando] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
   const [movilAbierto, setMovilAbierto] = useState(false);
@@ -68,6 +70,7 @@ export function SiteNav() {
       .then((p) => {
         if (!vivo) return;
         setLogueado(true);
+        setNombreVisible(`${p.nombre} ${p.apellido}`.trim());
         setSinVerificar(p.capacidades_limitadas);
       })
       .catch(() => vivo && setLogueado(false));
@@ -98,6 +101,12 @@ export function SiteNav() {
       setReenviando(false);
     }
   }
+
+  useEffect(() => {
+    const alCambiar = (e: Event): void => setNombreVisible(String((e as CustomEvent<string>).detail));
+    window.addEventListener(EVENTO_PERFIL, alCambiar);
+    return () => window.removeEventListener(EVENTO_PERFIL, alCambiar);
+  }, []);
 
   // CU-10 paso 9: el contador se carga al abrir y se actualiza cuando cualquier pantalla opera el carrito.
   useEffect(() => {
@@ -191,8 +200,8 @@ export function SiteNav() {
 
   const accionSesion = logueado ? (
     <>
-      <Link className="boton boton--fantasma" href="/cuenta">
-        Mi cuenta
+      <Link className="boton boton--fantasma" href="/cuenta" aria-label={nombreVisible ? `Mi cuenta (${nombreVisible})` : undefined}>
+        {nombreVisible ? <span className="nav__nombre">{nombreVisible}</span> : 'Mi cuenta'}
       </Link>
       <Boton variante="primario" onClick={pedirSalida} cargando={saliendo}>
         Cerrar sesión
