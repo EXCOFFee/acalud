@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
-import type { DatosFacturacion, EstadoPedido } from '../../domain/pedido';
+import type { DatosFacturacion, EstadoPedido, MedioPago, ModalidadEnvio } from '../../domain/pedido';
 import type { DetalleOrdenHistorial, FiltroHistorial, HistorialRepository, OrdenHistorial, ResultadoPaginado, TipoOrden } from '../../domain/ports/historial.repository';
 
 type Ejecutor = Pool | PoolClient;
@@ -92,6 +92,9 @@ export class HistorialRepositoryPg implements HistorialRepository {
       order_type: TipoOrden;
       institution_id: string | null;
       billing_data: DatosFacturacion | null;
+      medio_pago: MedioPago;
+      modalidad_envio: ModalidadEnvio;
+      comprobante_cargado: boolean;
       lineas: { juego_id: string; nombre: string; cantidad: number; precio_unitario: number; descuento_pct: number }[];
     }>(
       `
@@ -99,6 +102,8 @@ export class HistorialRepositoryPg implements HistorialRepository {
              o.total_amount::float8 as total, o.shipping_cost::float8 as envio_costo,
              o.shipping_street, o.shipping_number, o.shipping_city, o.shipping_province, o.shipping_postal_code,
              o.tracking_code, o.order_type, o.institution_id, o.billing_data,
+             o.payment_method AS medio_pago, o.shipping_method AS modalidad_envio,
+             (o.transfer_receipt_url IS NOT NULL) AS comprobante_cargado,
              COALESCE(
                json_agg(
                  json_build_object(
@@ -135,6 +140,9 @@ export class HistorialRepositoryPg implements HistorialRepository {
       order_type: row.order_type,
       institution_id: row.institution_id,
       billing_data: row.billing_data,
+      medio_pago: row.medio_pago,
+      modalidad_envio: row.modalidad_envio,
+      comprobante_cargado: row.comprobante_cargado,
       domicilio: {
         calle: row.shipping_street,
         numero: row.shipping_number,

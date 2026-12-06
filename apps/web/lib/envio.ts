@@ -66,7 +66,8 @@ export function borrarEnvioElegido(): void {
   }
 }
 
-/** "5 días hábiles" / "1 día hábil" */
-export function plazoTexto(dias: number): string {
+/** "5 días hábiles" / "1 día hábil"; sin plazo fijo (retiro en el punto Acalud, V53) se avisa por correo. */
+export function plazoTexto(dias: number | null): string {
+  if (dias === null) return 'te avisamos por correo cuando esté listo';
   return `${dias} ${dias === 1 ? 'día hábil' : 'días hábiles'}`;
 }

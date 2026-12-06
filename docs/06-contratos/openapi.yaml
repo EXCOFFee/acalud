@@ -933,18 +933,44 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/Problem503' }
 
+  /checkout/medios-de-pago:
+    get:
+      tags: [compras]
+      summary: Medios de pago del checkout y datos para transferir (CU-12 Paso 2, A2)
+      description: >
+        Mercado Pago siempre está. La transferencia se ofrece solo si Acalud cargó su CBU
+        (ACALUD_CBU; alias, CUIT y titular son opcionales, V50); si no, `transferencia` es null.
+      operationId: verMediosDePago
+      responses:
+        '200':
+          description: Medios disponibles
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mercado_pago, transferencia]
+                properties:
+                  mercado_pago: { type: boolean }
+                  transferencia:
+                    oneOf:
+                      - type: 'null'
+                      - { $ref: '#/components/schemas/DatosTransferencia' }
+        '401': { $ref: '#/components/responses/Problem401' }
+
   /checkout:
     post:
       tags: [compras]
-      summary: Iniciar checkout y crear la preferencia de Mercado Pago (CU-12 p1-3, CU-24)
+      summary: Finalizar compra B2C (CU-12 v2, pasos 6-7, A2, A3, A7, A8)
       description: >
-        En una transacción: calcula precios en el servidor, verifica stock y crea el pedido
-        `pending` con snapshot de precios (y `billing_data` si es B2B). Fuera de la
-        transacción crea la preferencia de Checkout Pro y devuelve su `init_point` para
-        redirigir. Un solo pedido pendiente por carrito (índice único). Costo de envío: la
-        MISMA cotización de `POST /shipping/calculate` para la modalidad elegida, recalculada
-        en el servidor ANTES de la transacción (puede ser una llamada externa); adentro se
-        relee el carrito y, si cambió entre medio, responde 422 sin crear el pedido.
+        Solo B2C (RN-12.1). El envío se cotiza en el servidor igual que `POST /shipping/calculate`
+        (fuera de la transacción); el retiro en el punto Acalud cuesta 0 y no lleva domicilio
+        (V53). En UNA transacción, con las filas de `products` bloqueadas en orden de id: revalida
+        estado y stock (A3 → 409 checkout-sin-stock con `juegos`), recalcula los importes y los
+        compara con `total_esperado` (A7 → 409 importes-actualizados con `resumen`), reserva el
+        stock (RN-12.3), crea la orden `pending`, vacía el carrito y audita (`order_created` u
+        `order_created_transfer`, módulo b2c). Mercado Pago: crea la preferencia dentro de la
+        transacción; si falla → 503 y rollback completo (A8). Transferencia: devuelve los datos
+        bancarios y avisa por correo al comprador y al Backoffice.
       operationId: iniciarCheckout
       requestBody:
         required: true
@@ -952,13 +978,14 @@ paths:
           application/json:
             schema:
               type: object
-              required: [modalidad_envio, codigo_postal, domicilio]
+              required: [medio_pago, modalidad_envio, total_esperado]
               properties:
-                contexto: { type: string, format: uuid, description: institution_id (CU-24); ausente = personal }
+                medio_pago: { type: string, enum: [mercado_pago, bank_transfer] }
                 modalidad_envio: { $ref: '#/components/schemas/ModalidadEnvio' }
-                codigo_postal: { type: string, minLength: 1 }
+                codigo_postal: { type: string, minLength: 1, description: 'Obligatorio salvo en acalud_pickup' }
                 domicilio:
                   type: object
+                  description: Obligatorio salvo en acalud_pickup
                   required: [calle, numero, codigo_postal, provincia, localidad]
                   properties:
                     calle: { type: string, minLength: 1 }
@@ -966,38 +993,81 @@ paths:
                     codigo_postal: { type: string, minLength: 1 }
                     provincia: { type: string, minLength: 1 }
                     localidad: { type: string, minLength: 1 }
+                total_esperado: { type: number, minimum: 0, description: 'Total que vio el comprador en el resumen (A7)' }
       responses:
         '201':
-          description: Pedido creado; redirigir al usuario a `init_point`
+          description: Orden creada. Mercado Pago → redirigir a `init_point`; transferencia → mostrar `transferencia`.
           content:
             application/json:
               schema:
                 type: object
-                required: [pedido_id, init_point]
+                required: [pedido_id, numero, medio_pago, init_point, resumen, transferencia]
                 properties:
                   pedido_id: { type: string, format: uuid }
-                  init_point: { type: string, format: uri, description: URL de Checkout Pro }
+                  numero: { type: string }
+                  medio_pago: { type: string, enum: [mercado_pago, bank_transfer] }
+                  init_point: { type: [string, 'null'], format: uri, description: 'URL de Checkout Pro; null en transferencia' }
+                  resumen: { $ref: '#/components/schemas/ResumenImportes' }
+                  transferencia:
+                    oneOf:
+                      - type: 'null'
+                      - { $ref: '#/components/schemas/DatosTransferencia' }
         '401': { $ref: '#/components/responses/Problem401' }
-        '404':
-          description: '`contexto` institucional ajeno'
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
         '409':
-          description: Ya hay un pago en curso para este carrito
+          description: 'A3: juegos sin stock suficiente (`juegos`); A7: cambiaron los importes (`resumen`)'
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '422':
-          description: Entrada inválida, carrito vacío, sin stock suficiente, o el carrito cambió durante el checkout
+          description: Entrada inválida, carrito vacío, carrito cambiado durante el checkout, modalidad o transferencia no disponibles
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '503':
-          description: Cotizador de envíos o Mercado Pago no disponibles
+          description: Cotizador de envíos o Mercado Pago no disponibles (rollback completo)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+
+  /pedidos/{pedido_id}/comprobante:
+    post:
+      tags: [compras]
+      summary: Adjuntar el comprobante de una transferencia (CU-12 A2, CU-13 A3)
+      description: >
+        Solo en una orden propia por transferencia que siga `pending` (si no → 409). PDF, JPG o
+        PNG reales (por su firma, RNF-02) de hasta 5 MB (si no → 422). Se guarda en el bucket
+        privado de comprobantes; si ya había uno, se reemplaza (V51).
+      operationId: adjuntarComprobantePedido
+      parameters:
+        - { $ref: '#/components/parameters/pedido_id' }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [comprobante]
+              properties:
+                comprobante: { type: string, format: binary }
+      responses:
+        '201':
+          description: Comprobante adjuntado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [numero, comprobante_cargado]
+                properties:
+                  numero: { type: string }
+                  comprobante_cargado: { type: boolean, const: true }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '404': { $ref: '#/components/responses/Problem404' }
+        '409':
+          description: La orden no es por transferencia o ya no está pendiente de pago
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '422': { $ref: '#/components/responses/Problem422' }
 
   /webhooks/mercadopago/b2b:
     post:
@@ -1040,16 +1110,17 @@ paths:
   /webhooks/mercadopago:
     post:
       tags: [compras]
-      summary: Notificación de pago de Mercado Pago (CU-12 p4-6)
+      summary: Notificación de pago de Mercado Pago (CU-12 v2 paso 9, A4, A5, A6)
       description: >
         Lo llama Mercado Pago, no el frontend. Autenticación por firma, no por sesión:
         `x-signature: ts=<epoch>,v1=<hmac>` = HMAC-SHA256 con `MP_WEBHOOK_SECRET` sobre
         `id:<data.id>;request-id:<x-request-id>;ts:<ts>;`. La firma NO cubre el body, por eso
-        el servidor no lo lee: reconcilia consultando el pago a Mercado Pago. Procesamiento
-        idempotente (`payment_id` UNIQUE) en una sola transacción: estado del pedido con guard
-        `WHERE status = 'pending'`, descuento condicional de stock, inventario institucional
-        (B2B), vaciado de carrito, email por outbox y auditoría. Responde 200 ante cualquier
-        resultado de negocio para que Mercado Pago no reintente.
+        el servidor no lo lee: reconcilia consultando el pago a Mercado Pago. Idempotente por
+        `payment_id` (UNIQUE) para los estados finales. approved con el monto de la orden → paid
+        (`order_paid_mp`, correo de confirmación); rejected/cancelled → cancelled y restitución
+        del stock reservado (`order_payment_failed_cancelled`); pending → la orden sigue pending
+        con el id guardado; monto distinto → under_review. Responde 200 ante cualquier resultado
+        de negocio para que Mercado Pago no reintente.
       operationId: webhookMercadoPago
       security: []
       parameters:
@@ -1076,7 +1147,7 @@ paths:
                 properties:
                   resultado:
                     type: string
-                    enum: [paid, rejected, under_review, already_processed, order_not_found]
+                    enum: [paid, pending, cancelled, rejected, under_review, already_processed, order_not_found]
         '401':
           description: Firma inválida o ausente; se descarta sin tocar ningún pedido (A7)
           content:
@@ -6990,6 +7061,19 @@ components:
           properties:
             disponible: { type: integer }
             en_carrito: { type: integer }
+        juegos:
+          type: array
+          description: Extensión de CU-12 A3. Juegos que ya no tienen stock suficiente al confirmar.
+          items:
+            type: object
+            required: [juego_id, nombre, disponible]
+            properties:
+              juego_id: { type: string, format: uuid }
+              nombre: { type: string }
+              disponible: { type: integer }
+        resumen:
+          description: Extensión de CU-12 A7. Importes recalculados.
+          $ref: '#/components/schemas/ResumenImportes'
 
     CampoPi:
       type: object
@@ -7326,7 +7410,29 @@ components:
 
     ModalidadEnvio:
       type: string
-      enum: [home_delivery, branch_pickup]
+      description: 'acalud_pickup = retiro sin costo en el punto Acalud (V53)'
+      enum: [home_delivery, branch_pickup, acalud_pickup]
+
+    DatosTransferencia:
+      type: object
+      description: 'CU-12 A2 (V50): datos de la cuenta de Acalud y plazo de reserva del stock'
+      required: [cbu, alias, cuit, titular, vigencia_horas]
+      properties:
+        cbu: { type: string }
+        alias: { type: [string, 'null'] }
+        cuit: { type: [string, 'null'] }
+        titular: { type: [string, 'null'] }
+        vigencia_horas: { type: integer, description: Horas hábiles de reserva }
+
+    ResumenImportes:
+      type: object
+      description: 'CU-12 Paso 3: importes recalculados por el servidor'
+      required: [subtotal, descuento_total, envio_costo, total]
+      properties:
+        subtotal: { type: number, description: 'Subtotal bruto, sin descuentos' }
+        descuento_total: { type: number }
+        envio_costo: { type: number }
+        total: { type: number }
 
     EstadoPedido:
       type: string
@@ -7380,9 +7486,10 @@ components:
         modalidad: { $ref: '#/components/schemas/ModalidadEnvio' }
         nombre_servicio: { type: string }
         costo: { type: number, description: Costo total del envío (suma de todos los bultos) }
-        plazo_estimado_dias: { type: integer }
+        plazo_estimado_dias: { type: [integer, 'null'], description: 'null en acalud_pickup (se avisa por correo)' }
         tracking_disponible: { type: boolean, description: Solo con MiCorreo }
         bultos: { type: integer, minimum: 1, description: 'Paquetes en que se fracciona el envío (A6); 1 = un solo bulto' }
+        direccion_retiro: { type: string, description: 'Solo en acalud_pickup: dirección del punto Acalud (V53)' }
 
     OrdenHistorial:
       type: object
@@ -7399,7 +7506,7 @@ components:
 
     DetallePedido:
       type: object
-      required: [id, numero, fecha, estado, subtotal, envio_costo, total, tracking_code, order_type, institution_id, billing_data, domicilio, lineas]
+      required: [id, numero, fecha, estado, subtotal, envio_costo, total, tracking_code, order_type, institution_id, billing_data, medio_pago, modalidad_envio, comprobante_cargado, domicilio, lineas]
       properties:
         id: { type: string, format: uuid }
         numero: { type: string }
@@ -7420,6 +7527,9 @@ components:
               properties:
                 razon_social: { type: string }
                 cuit: { type: string }
+        medio_pago: { type: string, enum: [mercado_pago, bank_transfer] }
+        modalidad_envio: { $ref: '#/components/schemas/ModalidadEnvio' }
+        comprobante_cargado: { type: boolean, description: 'Transferencia con comprobante adjunto (CU-12 A2)' }
         domicilio:
           type: object
           properties:

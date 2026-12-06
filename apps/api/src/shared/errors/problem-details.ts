@@ -13,6 +13,10 @@ export interface ProblemDetails {
   errores?: { campo: number | string | null; mensaje: string }[];
   /** Extensión (CU-10 A2): stock comercial y unidades ya en el carrito, para "ajustar al máximo". */
   stock?: { disponible: number; en_carrito: number };
+  /** CU-12 A3: juegos que ya no tienen stock suficiente al confirmar la compra. */
+  juegos?: { juego_id: string; nombre: string; disponible: number }[];
+  /** CU-12 A7: importes recalculados por el servidor. */
+  resumen?: { subtotal: number; descuento_total: number; envio_costo: number; total: number };
 }
 
 /**

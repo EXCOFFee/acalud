@@ -1,13 +1,14 @@
 import { randomBytes } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { renderizar } from '../../../../platform/outbox/plantillas';
-import type { LineaConJuego, TramoDescuento } from '../../domain/carrito';
-import { PedidoPendienteExistente } from '../../domain/errores';
+import type { LineaConJuego } from '../../domain/carrito';
 import { AdminOrdenesRepositoryPg } from './admin-ordenes.repository.pg';
-import type { EstadoPedido, NuevoPedido, PedidoParaPago } from '../../domain/pedido';
+import { COLUMNAS_JUEGO } from './carrito.repository.pg';
+import type { EstadoPedido, MedioPago, NuevoPedido, PedidoParaPago } from '../../domain/pedido';
 import type {
   AuditoriaCheckout,
   CarritoCheckout,
+  EventoAuditoriaOrden,
   InventarioInstitucionalCheckout,
   OutboxCheckout,
   PagoRepositorio,
@@ -17,23 +18,16 @@ import type {
   UnidadDeTrabajoCompras,
 } from '../../domain/ports/checkout.repository';
 
-// Un encargado tiene dos carritos vivos: personal e institucional (CU-24). La unicidad usa dos
-// índices —compuesto e índice parcial para el personal—, así que el upsert elige el árbitro.
-const CONFLICTO_PERSONAL = 'ON CONFLICT (user_id) WHERE institution_context_id IS NULL';
-const CONFLICTO_INSTITUCIONAL = 'ON CONFLICT (user_id, institution_context_id)';
-
 /**
- * Nombres exactos de objetos y valores de la base de los que depende este adapter. Están acá,
- * en un solo lugar, para que un renombre en una migración se refleje en un punto y no rompa en
- * silencio: así fue como el 409 de "pago en curso" degradó a 500 al renombrar su índice.
- * Prohibido comparar subcadenas de mensajes de error.
+ * Nombres exactos de valores de la base de los que depende este adapter, en un solo lugar para que
+ * un renombre en una migración se refleje en un punto y no rompa en silencio.
  */
-const PG_VIOLACION_UNICIDAD = '23505';
-const IDX_UN_PEDIDO_PENDIENTE_POR_CARRITO = 'uq_orders_pending_per_cart';
 const VALOR_ORDER_TYPE_B2C = 'b2c';
-const VALOR_ORDER_TYPE_B2B = 'b2b';
 const VALOR_ORIGEN_COTIZACION_LOCAL = 'local_fallback';
 const VALOR_MOVIMIENTO_VENTA = 'sale';
+
+/** Carrito B2C = el personal (V45). */
+const CARRITO_PERSONAL = 'c.user_id = $1 AND c.institution_context_id IS NULL';
 
 function nuevoNumero(): string {
   return `ACA-${Date.now().toString(36).toUpperCase()}-${randomBytes(2).toString('hex').toUpperCase()}`;
@@ -44,48 +38,35 @@ class PedidoRepositorioPg implements PedidoRepositorio {
 
   async crear(datos: NuevoPedido): Promise<{ id: string; numero: string }> {
     const numero = nuevoNumero();
-    // CHECK ck_orders_buyer_coherence: b2b exige institution_id no nulo, b2c lo exige nulo.
-    const orderType = datos.institution_id !== null ? VALOR_ORDER_TYPE_B2B : VALOR_ORDER_TYPE_B2C;
-    let id: string;
-    try {
-      const r = await this.db.query<{ id: string }>(
-        // `shipping_quote_source` guarda qué adaptador cotizó, no el transportista:
-        // `shipping_carrier` es un campo distinto que entra con CU-13.
-        `INSERT INTO orders
-           (order_number, order_type, user_id, institution_id, cart_id,
-            shipping_street, shipping_number, shipping_city, shipping_province, shipping_postal_code,
-            shipping_method, shipping_cost, shipping_quote_source, total_amount, billing_data)
-         VALUES ($1, $13::order_type, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $14::shipping_quote_source, $12, $15::jsonb)
-         RETURNING id`,
-        [
-          numero,
-          datos.cuenta_id,
-          datos.institution_id,
-          datos.carrito_id,
-          datos.domicilio_snapshot.calle,
-          datos.domicilio_snapshot.numero,
-          datos.domicilio_snapshot.localidad,
-          datos.domicilio_snapshot.provincia,
-          datos.domicilio_snapshot.codigo_postal,
-          datos.envio_modalidad,
-          datos.envio_costo,
-          datos.monto_total,
-          orderType,
-          VALOR_ORIGEN_COTIZACION_LOCAL,
-          datos.billing_data ? JSON.stringify(datos.billing_data) : null,
-        ],
-      );
-      id = r.rows[0]!.id;
-    } catch (e) {
-      // Idempotencia por pedido (CU-12): el índice parcial admite un solo pedido pendiente de
-      // pago por carrito-origen. Se compara el nombre exacto del índice —no una subcadena— para
-      // que un renombre no vuelva a degradar este 409 en un 500.
-      const err = e as { code?: string; constraint?: string };
-      if (err.code === PG_VIOLACION_UNICIDAD && err.constraint === IDX_UN_PEDIDO_PENDIENTE_POR_CARRITO) {
-        throw new PedidoPendienteExistente();
-      }
-      throw e;
-    }
+    const d = datos.domicilio_snapshot;
+    // RN-12.1: solo B2C (CHECK ck_orders_buyer_coherence exige institution_id nulo). `cart_id`
+    // queda nulo: el carrito se vació en esta misma transacción (en v1 se vaciaba al pagar).
+    // `shipping_quote_source` guarda qué adaptador cotizó, no el transportista.
+    const r = await this.db.query<{ id: string }>(
+      `INSERT INTO orders
+         (order_number, order_type, user_id, payment_method,
+          shipping_street, shipping_number, shipping_city, shipping_province, shipping_postal_code,
+          shipping_method, shipping_cost, shipping_quote_source, total_amount)
+       VALUES ($1, $2::order_type, $3, $4, $5, $6, $7, $8, $9, $10::shipping_modality, $11,
+               $12::shipping_quote_source, $13)
+       RETURNING id`,
+      [
+        numero,
+        VALOR_ORDER_TYPE_B2C,
+        datos.cuenta_id,
+        datos.medio_pago,
+        d?.calle ?? null,
+        d?.numero ?? null,
+        d?.localidad ?? null,
+        d?.provincia ?? null,
+        d?.codigo_postal ?? null,
+        datos.envio_modalidad,
+        datos.envio_costo,
+        datos.envio_modalidad === 'acalud_pickup' ? null : VALOR_ORIGEN_COTIZACION_LOCAL,
+        datos.monto_total,
+      ],
+    );
+    const id = r.rows[0]!.id;
     for (const l of datos.lineas) {
       await this.db.query(
         `INSERT INTO order_items
@@ -103,13 +84,12 @@ class PedidoRepositorioPg implements PedidoRepositorio {
       numero: string;
       estado: EstadoPedido;
       monto_total: number;
-      carrito_id: string | null;
       email: string;
       institution_id: string | null;
       lineas: { juego_id: string; cantidad: number }[];
     }>(
       `SELECT p.id, p.order_number AS numero, p.status AS estado, p.total_amount::float8 AS monto_total,
-              p.cart_id AS carrito_id, p.institution_id, u.email,
+              p.institution_id, u.email,
               COALESCE(
                 json_agg(json_build_object('juego_id', pl.product_id, 'cantidad', pl.quantity) ORDER BY pl.id)
                   FILTER (WHERE pl.id IS NOT NULL), '[]'
@@ -118,7 +98,7 @@ class PedidoRepositorioPg implements PedidoRepositorio {
          JOIN users u ON u.id = p.user_id
          LEFT JOIN order_items pl ON pl.order_id = p.id
         WHERE p.id = $1
-        GROUP BY p.id, p.order_number, p.status, p.total_amount, p.cart_id, p.institution_id, u.email`,
+        GROUP BY p.id, p.order_number, p.status, p.total_amount, p.institution_id, u.email`,
       [pedidoId],
     );
     return r.rows[0] ?? null;
@@ -139,11 +119,48 @@ class PedidoRepositorioPg implements PedidoRepositorio {
     return (r.rowCount ?? 0) > 0;
   }
 
+  async guardarPagoPendiente(pedidoId: string, paymentIdMp: string): Promise<void> {
+    await this.db.query(
+      `UPDATE orders SET payment_id_mp = $2, updated_at = now() WHERE id = $1 AND status = 'pending'::order_status`,
+      [pedidoId, paymentIdMp],
+    );
+  }
+
   async guardarPreferencia(pedidoId: string, preferenciaId: string): Promise<void> {
     await this.db.query('UPDATE orders SET payment_preference_id = $2 WHERE id = $1', [
       pedidoId,
       preferenciaId,
     ]);
+  }
+
+  async correoDeCuenta(cuentaId: string): Promise<string | null> {
+    const r = await this.db.query<{ email: string }>(`SELECT email FROM users WHERE id = $1`, [cuentaId]);
+    return r.rows[0]?.email ?? null;
+  }
+
+  async correosBackoffice(): Promise<string[]> {
+    const r = await this.db.query<{ email: string }>(
+      `SELECT email FROM users WHERE role = 'admin' ORDER BY email`,
+    );
+    return r.rows.map((x) => x.email);
+  }
+
+  async bloquearPropia(
+    pedidoId: string,
+    cuentaId: string,
+  ): Promise<{ id: string; numero: string; estado: EstadoPedido; medio: MedioPago; comprobante: string | null } | null> {
+    const r = await this.db.query<{ id: string; order_number: string; status: EstadoPedido; payment_method: MedioPago; transfer_receipt_url: string | null }>(
+      `SELECT id, order_number, status, payment_method, transfer_receipt_url
+         FROM orders WHERE id = $1 AND user_id = $2 AND order_type = 'b2c'::order_type
+          FOR UPDATE`,
+      [pedidoId, cuentaId],
+    );
+    const o = r.rows[0];
+    return o ? { id: o.id, numero: o.order_number, estado: o.status, medio: o.payment_method, comprobante: o.transfer_receipt_url } : null;
+  }
+
+  async guardarComprobante(pedidoId: string, ruta: string): Promise<void> {
+    await this.db.query(`UPDATE orders SET transfer_receipt_url = $2, updated_at = now() WHERE id = $1`, [pedidoId, ruta]);
   }
 }
 
@@ -165,6 +182,14 @@ class StockRepositorioPg implements StockRepositorio {
        VALUES ($1, $4::stock_movement_type, $2, $3)`,
       [juegoId, -cantidad, referencia, VALOR_MOVIMIENTO_VENTA],
     );
+  }
+
+  async ventaRegistrada(referencia: string): Promise<boolean> {
+    const r = await this.db.query(
+      `SELECT 1 FROM stock_movements WHERE reference = $1 AND movement_type = $2::stock_movement_type LIMIT 1`,
+      [referencia, VALOR_MOVIMIENTO_VENTA],
+    );
+    return r.rows.length > 0;
   }
 }
 
@@ -191,62 +216,41 @@ class PagoRepositorioPg implements PagoRepositorio {
 class CarritoCheckoutPg implements CarritoCheckout {
   constructor(private readonly db: PoolClient) {}
 
-  private async asegurar(cuentaId: string, contexto: string | null): Promise<string> {
-    const r = await this.db.query<{ id: string }>(
-      `INSERT INTO carts (user_id, institution_context_id)
-       VALUES ($1, $2)
-       ${contexto === null ? CONFLICTO_PERSONAL : CONFLICTO_INSTITUCIONAL}
-       DO UPDATE SET updated_at = now()
-       RETURNING id`,
-      [cuentaId, contexto],
+  async leer(cuentaId: string): Promise<LineaConJuego[]> {
+    const r = await this.db.query<LineaConJuego>(
+      `SELECT ${COLUMNAS_JUEGO}, ci.quantity AS cantidad
+         FROM carts c
+         JOIN cart_items ci ON ci.cart_id = c.id
+         JOIN products p ON p.id = ci.product_id
+         LEFT JOIN editorial_partners e ON e.id = p.editorial_partner_id
+        WHERE ${CARRITO_PERSONAL}
+        ORDER BY ci.created_at, ci.id`,
+      [cuentaId],
     );
-    return r.rows[0]!.id;
+    return r.rows;
   }
 
-  async leer(
-    cuentaId: string,
-    contexto: string | null,
-  ): Promise<{ carritoId: string; lineas: LineaConJuego[] }> {
-    const carritoId = await this.asegurar(cuentaId, contexto);
-    const r = await this.db.query<LineaConJuego & { tramos: TramoDescuento[] }>(
-      // Δ2 · un solo tramo de descuento, en columnas del producto (CU-10/CU-22).
-      `SELECT cl.product_id AS juego_id, p.name AS nombre, cl.quantity AS cantidad,
-              p.price::float8 AS precio_lista, p.stock AS stock_actual,
-              CASE WHEN p.wholesale_threshold IS NOT NULL THEN
-                json_build_array(json_build_object(
-                  'cantidad_minima', p.wholesale_threshold,
-                  'descuento_pct', p.wholesale_discount_percent))
-              ELSE '[]'::json END AS tramos
-         FROM cart_items cl
-         JOIN products p ON p.id = cl.product_id AND p.is_active = true
-        WHERE cl.cart_id = $1
-        ORDER BY cl.created_at`,
-      [carritoId],
+  async leerBloqueando(cuentaId: string): Promise<LineaConJuego[]> {
+    // RNF-03: FOR UPDATE solo sobre `products`, en orden de id (sin interbloqueos entre compras).
+    const r = await this.db.query<LineaConJuego>(
+      `SELECT ${COLUMNAS_JUEGO}, ci.quantity AS cantidad
+         FROM carts c
+         JOIN cart_items ci ON ci.cart_id = c.id
+         JOIN products p ON p.id = ci.product_id
+         LEFT JOIN editorial_partners e ON e.id = p.editorial_partner_id
+        WHERE ${CARRITO_PERSONAL}
+        ORDER BY p.id
+          FOR UPDATE OF p`,
+      [cuentaId],
     );
-    return { carritoId, lineas: r.rows };
+    return r.rows;
   }
 
-  async vaciar(carritoId: string): Promise<void> {
-    await this.db.query(`DELETE FROM cart_items WHERE cart_id = $1`, [carritoId]);
-  }
-
-  async esEncargadoActivo(userId: string, institutionId: string): Promise<boolean> {
-    const r = await this.db.query(
-      `SELECT 1 FROM institution_members
-        WHERE institution_id = $1 AND user_id = $2 AND role = 'encargado' AND status = 'active'`,
-      [institutionId, userId],
+  async vaciarDeCuenta(cuentaId: string): Promise<void> {
+    await this.db.query(
+      `DELETE FROM cart_items ci USING carts c WHERE ci.cart_id = c.id AND ${CARRITO_PERSONAL}`,
+      [cuentaId],
     );
-    return r.rows.length > 0;
-  }
-
-  /** CU-24 RN-007: mismo precedente que `esEncargadoActivo` de leer `institutions` desde Compras. */
-  async datosFacturacion(institutionId: string): Promise<{ razonSocial: string; cuit: string } | null> {
-    const r = await this.db.query<{ legal_name: string; tax_id: string }>(
-      `SELECT legal_name, tax_id FROM institutions WHERE id = $1`,
-      [institutionId],
-    );
-    const fila = r.rows[0];
-    return fila ? { razonSocial: fila.legal_name, cuit: fila.tax_id } : null;
   }
 }
 
@@ -289,15 +293,19 @@ class OutboxCheckoutPg implements OutboxCheckout {
 class AuditoriaCheckoutPg implements AuditoriaCheckout {
   constructor(private readonly db: PoolClient) {}
 
-  async registrar(evento: {
-    tipo: string;
-    sujetoId: string;
-    datos?: Record<string, unknown>;
-  }): Promise<void> {
+  async registrar(evento: EventoAuditoriaOrden): Promise<void> {
+    // v2 (RNF-06): entity_type 'orders' y module 'b2c'. Los eventos heredados de v1 conservan 'order'.
     await this.db.query(
-      `INSERT INTO audit_log (action, entity_type, entity_id, new_values)
-       VALUES ($1, 'order', $2, $3::jsonb)`,
-      [evento.tipo, evento.sujetoId, JSON.stringify(evento.datos ?? {})],
+      `INSERT INTO audit_log (action, entity_type, entity_id, actor_user_id, new_values, module)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6)`,
+      [
+        evento.tipo,
+        evento.modulo ? 'orders' : 'order',
+        evento.sujetoId,
+        evento.actorId ?? null,
+        JSON.stringify(evento.datos ?? {}),
+        evento.modulo ?? null,
+      ],
     );
   }
 }

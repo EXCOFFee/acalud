@@ -8,9 +8,10 @@ interface RespuestaOpcionEnvio {
   modalidad: string;
   nombre_servicio: string;
   costo: number;
-  plazo_estimado_dias: number;
+  plazo_estimado_dias: number | null;
   tracking_disponible: boolean;
   bultos: number;
+  direccion_retiro?: string;
 }
 
 function mapearError(error: unknown): never {
@@ -31,6 +32,7 @@ function aRespuesta(o: OpcionEnvio): RespuestaOpcionEnvio {
     plazo_estimado_dias: o.plazoEstimadoDias,
     tracking_disponible: o.trackingDisponible,
     bultos: o.bultos,
+    ...(o.direccionRetiro ? { direccion_retiro: o.direccionRetiro } : {}),
   };
 }
 

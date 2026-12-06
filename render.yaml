@@ -67,11 +67,16 @@ services:
         sync: false
       - key: ACALUD_CONDICION_IVA
         sync: false
-      # Datos para transferir que ve el Encargado al aprobar un presupuesto (CU-18 paso 6).
-      # Opcionales: sin ellos la pantalla sugiere orden de compra o Mercado Pago.
+      # Datos para transferir que ve el Encargado al aprobar un presupuesto (CU-18 paso 6) y el
+      # comprador B2C que elige Transferencia (CU-12 A2, V50; titular = ACALUD_RAZON_SOCIAL).
+      # Opcionales: sin CBU, CU-18 sugiere orden de compra o Mercado Pago y CU-12 no ofrece transferencia.
       - key: ACALUD_CBU
         sync: false
       - key: ACALUD_ALIAS
+        sync: false
+      # Dirección del punto Acalud para "Retiro en punto Acalud" sin costo (CU-12, V53). Opcional:
+      # sin ella la opción no aparece en el cálculo de envío ni en el checkout.
+      - key: ACALUD_PUNTO_RETIRO
         sync: false
       # Mercado Pago (CU-12, ADR-006: selección fija, sin fallback). Access token de PRUEBA
       # (sandbox) desde "Tus integraciones" → credenciales de prueba; el webhook secret se

@@ -96,6 +96,37 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         ),
       };
     }
+    // CU-12 A2: pedido por transferencia registrado, con los datos para pagar (V50).
+    case 'pedido_transferencia': {
+      const numero = escaparHtml(String(payload['numero'] ?? ''));
+      const total = Number(payload['total'] ?? 0).toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 2 });
+      const dato = (etiqueta: string, clave: string): string =>
+        payload[clave] ? `<li style="margin:0 0 4px;">${etiqueta}: <strong>${escaparHtml(String(payload[clave]))}</strong></li>` : '';
+      return {
+        asunto: enLinea(`Registramos tu pedido ${String(payload['numero'] ?? '')}: datos para la transferencia`),
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">¡Pedido ${numero} registrado!</h1>
+           <p style="margin:0 0 12px;">Transferí <strong>${total}</strong> a esta cuenta de Acalud:</p>
+           <ul style="margin:0 0 12px;padding-left:20px;">${dato('CBU', 'cbu')}${dato('Alias', 'alias')}${dato('CUIT', 'cuit')}${dato('Titular', 'titular')}</ul>
+           <p style="margin:0 0 12px;">Reservamos los juegos durante ${escaparHtml(String(payload['vigencia_horas'] ?? 48))} horas hábiles. Si todavía no adjuntaste el comprobante, podés hacerlo desde tus pedidos.</p>
+           <p style="margin:0 0 20px;">Verificaremos tu transferencia y te avisaremos en cuanto confirmemos el pago.</p>
+           <p style="margin:0;">${boton(`${WEB}/cuenta/pedidos`, 'Ver mis pedidos')}</p>`,
+        ),
+      };
+    }
+    // CU-12 A2: aviso al Backoffice para validar la transferencia en CU-32.
+    case 'transferencia_a_verificar': {
+      const numero = escaparHtml(String(payload['numero'] ?? ''));
+      const total = Number(payload['total'] ?? 0).toLocaleString('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 2 });
+      return {
+        asunto: enLinea(`Transferencia a verificar · Pedido ${String(payload['numero'] ?? '')}`),
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">Nueva compra por transferencia</h1>
+           <p style="margin:0 0 20px;">El pedido <strong>${numero}</strong> por <strong>${total}</strong> espera la verificación del pago.</p>
+           <p style="margin:0;">${boton(`${WEB}/admin/ordenes`, 'Ir a Órdenes')}</p>`,
+        ),
+      };
+    }
     case 'cuenta-existente':
       return {
         asunto: 'Ya tenés una cuenta en Acalud',

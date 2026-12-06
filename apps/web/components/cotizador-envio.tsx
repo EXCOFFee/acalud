@@ -168,12 +168,13 @@ export function CotizadorEnvio({ items, seleccionable = false, onElegida }: Prop
               <label key={o.modalidad} className="cotizador__opcion">
                 <input type="radio" name={`${uid}-modalidad`} checked={elegida === o.modalidad} onChange={() => elegir(o.modalidad)} />
                 <span>
-                  <strong>{o.nombre_servicio}</strong> · {precioARS(o.costo)}
+                  <strong>{o.nombre_servicio}</strong> · {o.costo === 0 ? 'Sin costo' : precioARS(o.costo)}
                   <span className="juego__meta">
                     {' '}
                     · {plazoTexto(o.plazo_estimado_dias)}
                     {o.bultos > 1 ? ` · ${o.bultos} bultos` : ''}
                   </span>
+                  {o.direccion_retiro ? <span className="juego__meta checkout__retiro">{o.direccion_retiro}</span> : null}
                 </span>
               </label>
             ))}
@@ -185,8 +186,9 @@ export function CotizadorEnvio({ items, seleccionable = false, onElegida }: Prop
                 <span>
                   {o.nombre_servicio} · {plazoTexto(o.plazo_estimado_dias)}
                   {o.bultos > 1 ? ` · ${o.bultos} bultos` : ''}
+                  {o.direccion_retiro ? ` · ${o.direccion_retiro}` : ''}
                 </span>
-                <strong>{precioARS(o.costo)}</strong>
+                <strong>{o.costo === 0 ? 'Sin costo' : precioARS(o.costo)}</strong>
               </li>
             ))}
           </ul>

@@ -121,3 +121,28 @@ describe('CU-11 · CalcularEnvio', () => {
     expect(p.llamadas).toHaveLength(6);
   });
 });
+
+describe('CU-12 · Retiro en punto Acalud (V53)', () => {
+  it('con ACALUD_PUNTO_RETIRO se agrega al final, sin costo, sin plazo fijo y con la dirección', async () => {
+    const r = await new CalcularEnvio(repo({ a: producto() }), new Proveedor(), { puntoRetiro: ' Av. Corrientes 1234, CABA ' }).ejecutar('1856', [
+      { productoId: 'a', cantidad: 1 },
+    ]);
+    expect(r).toHaveLength(3);
+    expect(r.at(-1)).toEqual({
+      modalidad: 'acalud_pickup',
+      nombreServicio: 'Retiro en punto Acalud',
+      costo: 0,
+      plazoEstimadoDias: null,
+      trackingDisponible: false,
+      bultos: 1,
+      direccionRetiro: 'Av. Corrientes 1234, CABA',
+    });
+  });
+
+  it('sin la variable (o vacía) no se ofrece', async () => {
+    for (const puntoRetiro of [null, '   ']) {
+      const r = await new CalcularEnvio(repo({ a: producto() }), new Proveedor(), { puntoRetiro }).ejecutar('1856', [{ productoId: 'a', cantidad: 1 }]);
+      expect(r.some((o) => o.modalidad === 'acalud_pickup')).toBe(false);
+    }
+  });
+});

@@ -141,22 +141,18 @@ describe('Idempotencia y unicidad (2.3 §6)', () => {
     expect(n).toBe(2);
   });
 
-  it('un solo pedido pendiente_pago por carrito-origen (idempotencia por pedido, CU-012)', async () => {
+  it('0048 (CU-12 v2, V54): un comprador puede tener varios pedidos pendientes (el carrito se vacía al crear la orden)', async () => {
     const cuenta = await crearCuenta();
-    const carrito = primeraFila(
-      await db.query<{ id: string }>(`INSERT INTO carts (user_id) VALUES ($1) RETURNING id`, [
-        cuenta,
-      ]),
-    ).id;
-    const nuevoPedido = (estado: string): Promise<unknown> =>
+    const nuevoPedido = (): Promise<unknown> =>
       db.query(
-        `INSERT INTO orders (order_number, order_type, user_id, cart_id, status, shipping_street, shipping_method)
-         VALUES ($1, 'b2c', $2, $3, $4::order_status, 'Calle 1', 'home_delivery')`,
-        [randomUUID(), cuenta, carrito, estado],
+        `INSERT INTO orders (order_number, order_type, user_id, status, shipping_street, shipping_method)
+         VALUES ($1, 'b2c', $2, 'pending', 'Calle 1', 'home_delivery')`,
+        [randomUUID(), cuenta],
       );
-    await nuevoPedido('pending');
-    await expect(nuevoPedido('pending')).rejects.toThrow(/duplicate key|unique/i);
-    await nuevoPedido('paid'); // otro estado no colisiona con el índice parcial
+    await nuevoPedido();
+    await nuevoPedido();
+    const indice = await db.query(`SELECT 1 FROM pg_indexes WHERE indexname = 'uq_orders_pending_per_cart'`);
+    expect(indice.rows).toHaveLength(0);
   });
 });
 

@@ -55,13 +55,23 @@ const domicilioSchema = z.object({
   localidad: z.string().min(1),
 });
 
-/** Cuerpo de POST /checkout (CU-012): domicilio + envío; el cliente NO manda precios. */
-export const checkoutSchema = z.object({
-  contexto: z.string().uuid().optional(),
-  modalidad_envio: z.enum(['home_delivery', 'branch_pickup']),
-  codigo_postal: z.string().min(1),
-  domicilio: domicilioSchema,
-});
+/**
+ * Cuerpo de POST /checkout (CU-12 v2): entrega, medio de pago y el total que vio el comprador (A7).
+ * El cliente NO manda precios. El retiro en el punto Acalud no lleva domicilio ni código postal.
+ */
+export const checkoutSchema = z
+  .object({
+    medio_pago: z.enum(['mercado_pago', 'bank_transfer']),
+    modalidad_envio: z.enum(['home_delivery', 'branch_pickup', 'acalud_pickup']),
+    codigo_postal: z.string().min(1).optional(),
+    domicilio: domicilioSchema.optional(),
+    total_esperado: z.number().nonnegative(),
+  })
+  .superRefine((b, ctx) => {
+    if (b.modalidad_envio === 'acalud_pickup') return;
+    if (b.codigo_postal === undefined) ctx.addIssue({ code: 'custom', path: ['codigo_postal'], message: 'Ingresá el código postal.' });
+    if (b.domicilio === undefined) ctx.addIssue({ code: 'custom', path: ['domicilio'], message: 'Completá el domicilio de entrega.' });
+  });
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
 
 /**

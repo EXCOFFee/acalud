@@ -52,6 +52,50 @@ export interface ProblemDetails {
   errores?: { campo: number | string | null; mensaje: string }[];
   /** CU-10 A2: stock comercial y unidades que ya había en el carrito (para "ajustar al máximo"). */
   stock?: { disponible: number; en_carrito: number };
+  /** CU-12 A3: juegos que ya no tienen stock suficiente al confirmar la compra. */
+  juegos?: { juego_id: string; nombre: string; disponible: number }[];
+  /** CU-12 A7: importes recalculados por el servidor. */
+  resumen?: ResumenImportes;
+}
+
+/** CU-12 A3 / A7: problemas del checkout que la pantalla distingue sin comparar textos. */
+export const PROBLEMA_CHECKOUT_SIN_STOCK = 'urn:acalud:problema:checkout-sin-stock';
+export const PROBLEMA_IMPORTES_ACTUALIZADOS = 'urn:acalud:problema:importes-actualizados';
+
+/** CU-12 Paso 3: importes recalculados por el servidor. */
+export interface ResumenImportes {
+  subtotal: number;
+  descuento_total: number;
+  envio_costo: number;
+  total: number;
+}
+
+/** CU-12 A2 (V50): cuenta de Acalud y plazo de reserva del stock. */
+export interface DatosTransferenciaAcalud {
+  cbu: string;
+  alias: string | null;
+  cuit: string | null;
+  titular: string | null;
+  vigencia_horas: number;
+}
+
+export type MedioPago = 'mercado_pago' | 'bank_transfer';
+
+export interface CheckoutCreado {
+  pedido_id: string;
+  numero: string;
+  medio_pago: MedioPago;
+  init_point: string | null;
+  resumen: ResumenImportes;
+  transferencia: DatosTransferenciaAcalud | null;
+}
+
+export interface DomicilioEntrega {
+  calle: string;
+  numero: string;
+  codigo_postal: string;
+  provincia: string;
+  localidad: string;
 }
 
 /** CU-10: tipos de problema que la pantalla del carrito distingue sin comparar textos. */
@@ -294,19 +338,23 @@ export interface OperacionCarrito {
   cantidad: number;
 }
 
-export type ModalidadEnvio = 'home_delivery' | 'branch_pickup';
+/** acalud_pickup = retiro sin costo en el punto Acalud (V53). */
+export type ModalidadEnvio = 'home_delivery' | 'branch_pickup' | 'acalud_pickup';
 
 export interface OpcionEnvio {
   modalidad: ModalidadEnvio;
   nombre_servicio: string;
   costo: number;
-  plazo_estimado_dias: number;
+  /** null en el retiro por el punto Acalud (se avisa por correo). */
+  plazo_estimado_dias: number | null;
   tracking_disponible: boolean;
   /** CU-11 A6: paquetes en que se fracciona el envío (1 = un solo bulto). */
   bultos: number;
+  /** Solo en acalud_pickup: dirección del punto Acalud. */
+  direccion_retiro?: string;
 }
 
-export type EstadoPedido = 'pending' | 'paid' | 'shipped' | 'delivered' | 'cancelled' | 'under_review';
+export type EstadoPedido = 'pending' | 'paid' | 'preparing' | 'shipped' | 'delivered' | 'cancelled' | 'under_review';
 export type TipoOrden = 'b2c' | 'b2b';
 
 export interface OrdenHistorial {
@@ -347,6 +395,10 @@ export interface DetalleOrdenHistorial {
   order_type: TipoOrden;
   institution_id: string | null;
   billing_data: { razon_social: string; cuit: string } | null;
+  /** CU-12: medio de pago, modalidad de entrega y si ya se adjuntó el comprobante (A2). */
+  medio_pago: MedioPago;
+  modalidad_envio: ModalidadEnvio;
+  comprobante_cargado: boolean;
   domicilio: {
     calle: string | null;
     numero: string | null;
@@ -1784,18 +1836,18 @@ export const api = {
   // CU-11: cotización en tiempo real, sin autenticación (también la usa un usuario anónimo).
   calcularEnvio: (codigo_postal: string, items: { product_id: string; quantity: number }[]) =>
     pedir<{ opciones: OpcionEnvio[] }>('POST', '/shipping/calculate', { codigo_postal, items }),
+  // CU-12 v2 · Finalizar compra B2C.
+  mediosDePago: () =>
+    pedir<{ mercado_pago: boolean; transferencia: DatosTransferenciaAcalud | null }>('GET', '/checkout/medios-de-pago'),
   iniciarCheckout: (d: {
+    medio_pago: MedioPago;
     modalidad_envio: ModalidadEnvio;
-    codigo_postal: string;
-    domicilio: {
-      calle: string;
-      numero: string;
-      codigo_postal: string;
-      provincia: string;
-      localidad: string;
-    };
-    contexto?: string;
-  }) => pedir<{ pedido_id: string; init_point: string }>('POST', '/checkout', d),
+    codigo_postal?: string;
+    domicilio?: DomicilioEntrega;
+    total_esperado: number;
+  }) => pedir<CheckoutCreado>('POST', '/checkout', d),
+  adjuntarComprobante: (pedidoId: string, archivo: File) =>
+    subirMultipart<{ numero: string; comprobante_cargado: true }>(`/pedidos/${pedidoId}/comprobante`, 'comprobante', archivo),
   listarPedidos: (filtro?: FiltroPedidos) => {
     const qs = new URLSearchParams();
     if (filtro?.estado) qs.set('estado', filtro.estado);

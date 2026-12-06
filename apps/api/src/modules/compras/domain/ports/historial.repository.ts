@@ -1,4 +1,4 @@
-import type { DatosFacturacion, EstadoPedido } from '../pedido';
+import type { DatosFacturacion, EstadoPedido, MedioPago, ModalidadEnvio } from '../pedido';
 
 export type TipoOrden = 'b2c' | 'b2b';
 
@@ -43,6 +43,10 @@ export interface DetalleOrdenHistorial {
   institution_id: string | null;
   /** CU-24 RN-007: null en órdenes personales (order_type='b2c'). */
   billing_data: DatosFacturacion | null;
+  /** CU-12: medio de pago, modalidad de entrega y si ya se adjuntó el comprobante (A2). */
+  medio_pago: MedioPago;
+  modalidad_envio: ModalidadEnvio;
+  comprobante_cargado: boolean;
   domicilio: {
     calle: string | null;
     numero: string | null;

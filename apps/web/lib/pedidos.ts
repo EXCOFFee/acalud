@@ -7,6 +7,7 @@ export const ESTADO_PEDIDO: Record<EstadoPedido, { etiqueta: string; variante: '
   pending: { etiqueta: 'Pendiente de pago', variante: 'default' },
   under_review: { etiqueta: 'En revisión', variante: 'default' },
   paid: { etiqueta: 'Pagado', variante: 'ok' },
+  preparing: { etiqueta: 'En preparación', variante: 'ok' },
   shipped: { etiqueta: 'Enviado', variante: 'marca' },
   delivered: { etiqueta: 'Entregado', variante: 'ok' },
   cancelled: { etiqueta: 'Cancelado', variante: 'off' },

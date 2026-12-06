@@ -1,58 +1,85 @@
 import {
   Body,
   Controller,
+  Get,
   Headers,
   HttpCode,
   HttpException,
   Logger,
+  Param,
   Post,
   Query,
   Req,
   UnauthorizedException,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthGuard } from '../../../../platform/auth/auth.guard';
 import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
 import { firmaWebhookMpEsValida } from '../../../../platform/security/mp-webhook-signature';
+import { AdjuntarComprobantePedido, VerMediosDePago } from '../../application/comprobante-pedido';
 import { type CheckoutIniciado, IniciarCheckout } from '../../application/iniciar-checkout';
 import { ProcesarPago } from '../../application/procesar-pago';
 import {
   CarritoNoCheckouteable,
   CodigoPostalInvalido,
+  ComprobanteInvalido,
+  ComprobanteNoAdmitido,
+  ImportesActualizados,
   ItemsEnvioNoDisponibles,
+  OrdenNoEncontrada,
   PagoIndisponible,
-  PedidoPendienteExistente,
   ProveedorLogisticoNoDisponible,
-  SinPermisosInstitucionales,
+  StockAlConfirmar,
+  TransferenciaNoDisponible,
 } from '../../domain/errores';
 import type { ResultadoPago } from '../../domain/pedido';
 import { type CheckoutInput, checkoutSchema, type WebhookQuery, webhookQuerySchema } from './esquemas';
 
+/** CU-12 A3: algún juego se quedó sin stock al confirmar. */
+export const PROBLEMA_CHECKOUT_SIN_STOCK = 'urn:acalud:problema:checkout-sin-stock';
+/** CU-12 A7: cambiaron los importes entre el resumen y la confirmación. */
+export const PROBLEMA_IMPORTES_ACTUALIZADOS = 'urn:acalud:problema:importes-actualizados';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Archivo que deja multer en memoria. */
+interface ArchivoSubido {
+  buffer: Buffer;
+}
+
 function mapearError(error: unknown): never {
-  if (error instanceof PedidoPendienteExistente) {
-    throw new HttpException({ title: 'Pago en curso', detail: error.message }, 409);
+  if (error instanceof StockAlConfirmar) {
+    throw new HttpException({ type: PROBLEMA_CHECKOUT_SIN_STOCK, title: 'Sin stock', detail: error.message, juegos: error.juegos }, 409);
   }
-  if (error instanceof CarritoNoCheckouteable) {
+  if (error instanceof ImportesActualizados) {
+    throw new HttpException({ type: PROBLEMA_IMPORTES_ACTUALIZADOS, title: 'Importes actualizados', detail: error.message, resumen: error.resumen }, 409);
+  }
+  if (
+    error instanceof CarritoNoCheckouteable ||
+    error instanceof CodigoPostalInvalido ||
+    error instanceof ItemsEnvioNoDisponibles ||
+    error instanceof TransferenciaNoDisponible ||
+    error instanceof ComprobanteInvalido
+  ) {
     throw new HttpException({ title: 'No se puede continuar', detail: error.message }, 422);
   }
-  if (error instanceof CodigoPostalInvalido || error instanceof ItemsEnvioNoDisponibles) {
-    throw new HttpException({ title: 'No se puede continuar', detail: error.message }, 422);
-  }
-  if (error instanceof SinPermisosInstitucionales) {
-    throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
-  }
+  if (error instanceof OrdenNoEncontrada) throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
+  if (error instanceof ComprobanteNoAdmitido) throw new HttpException({ title: 'No se puede adjuntar', detail: error.message }, 409);
   if (error instanceof PagoIndisponible) {
     throw new HttpException({ title: 'Pago indisponible', detail: error.message }, 503);
   }
-  // CU-11 A2: el checkout cotiza el envío igual que /shipping/calculate.
+  // CU-11 A4: el checkout cotiza el envío igual que /shipping/calculate.
   if (error instanceof ProveedorLogisticoNoDisponible) {
     throw new HttpException({ title: 'Servicio no disponible', detail: error.message }, 503);
   }
   throw error;
 }
 
-/** BC Compras · Checkout (CU-012). POST /checkout (autenticado) + webhook de pago. */
+/** BC Compras · Checkout B2C (CU-12 v2): medios de pago, confirmación, comprobante y webhook. */
 @Controller()
 export class CheckoutController {
   private readonly logger = new Logger(CheckoutController.name);
@@ -60,7 +87,16 @@ export class CheckoutController {
   constructor(
     private readonly iniciar: IniciarCheckout,
     private readonly procesar: ProcesarPago,
+    private readonly medios: VerMediosDePago,
+    private readonly adjuntar: AdjuntarComprobantePedido,
   ) {}
+
+  /** Paso 3 (Paso 2 del checkout) y A2: medios de pago y datos para transferir. */
+  @Get('checkout/medios-de-pago')
+  @UseGuards(AuthGuard)
+  mediosDePago() {
+    return this.medios.ejecutar();
+  }
 
   @Post('checkout')
   @UseGuards(AuthGuard)
@@ -73,10 +109,11 @@ export class CheckoutController {
     try {
       return await this.iniciar.ejecutar({
         cuentaId: req.autenticado.id,
-        contexto: body.contexto ?? null, // CU-24: institution_id si es compra institucional
+        medioPago: body.medio_pago,
         modalidadEnvio: body.modalidad_envio,
-        codigoPostal: body.codigo_postal,
-        domicilio: body.domicilio,
+        codigoPostal: body.codigo_postal ?? null,
+        domicilio: body.domicilio ?? null,
+        totalEsperado: body.total_esperado,
       });
     } catch (error) {
       mapearError(error);
@@ -84,10 +121,32 @@ export class CheckoutController {
   }
 
   /**
-   * Webhook de pago (CU-12 RN-004/RNF-002). Idempotente y siempre 200 si la firma es válida (MP
-   * no debe reintentar). La firma (`x-signature`) NO cubre el body — se verifica contra
-   * `data.id` (query), `x-request-id` y el `ts` del propio header (A7: firma inválida → 401, se
-   * descarta la notificación sin tocar ningún pedido).
+   * CU-12 A2 / CU-13 A3 (V51): comprobante de la transferencia (multipart, campo `comprobante`).
+   * El tope de multer es más alto que el de negocio (5 MB) para responder con el error del CU.
+   */
+  @Post('pedidos/:id/comprobante')
+  @UseGuards(AuthGuard)
+  @HttpCode(201)
+  @UseInterceptors(FileInterceptor('comprobante', { limits: { fileSize: 6 * 1024 * 1024, files: 1 } }))
+  async comprobante(
+    @Req() req: RequestAutenticada,
+    @Param('id') pedidoId: string,
+    @UploadedFile() archivo: ArchivoSubido | undefined,
+  ): Promise<{ numero: string; comprobante_cargado: true }> {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    if (!UUID_RE.test(pedidoId)) mapearError(new OrdenNoEncontrada());
+    try {
+      const r = await this.adjuntar.ejecutar({ cuentaId: req.autenticado.id, pedidoId, archivo: archivo?.buffer ?? null });
+      return { numero: r.numero, comprobante_cargado: true };
+    } catch (error) {
+      mapearError(error);
+    }
+  }
+
+  /**
+   * Webhook de pago (CU-12 paso 9, A5, RNF-04). Idempotente y siempre 200 si la firma es válida
+   * (MP no debe reintentar). La firma (`x-signature`) NO cubre el body — se verifica contra
+   * `data.id` (query), `x-request-id` y el `ts` del propio header (firma inválida → 401 y alerta).
    */
   @Post('webhooks/mercadopago')
   @HttpCode(200)

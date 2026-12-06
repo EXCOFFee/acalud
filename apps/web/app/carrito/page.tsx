@@ -306,9 +306,9 @@ export default function CarritoPage() {
               )}
 
               {anonimo ? (
-                // A1: para finalizar la compra hay que iniciar sesión o registrarse; el carrito se conserva
+                // CU-10 A1 / CU-12 A1: texto literal del CU; el carrito se conserva y se suma al iniciar sesión
                 <div className="carrito__cta">
-                  <p className="juego__meta">Iniciá sesión o creá tu cuenta para finalizar la compra. Tu carrito se conserva.</p>
+                  <p className="juego__meta">Iniciá sesión o creá tu cuenta para completar tu compra; conservamos los productos de tu carrito.</p>
                   <Boton bloque href="/login?volver=/checkout">
                     Iniciar sesión para finalizar
                   </Boton>

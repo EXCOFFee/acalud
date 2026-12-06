@@ -8,18 +8,6 @@ export class JuegoNoDisponible extends ErrorDeDominio {
   }
 }
 
-/**
- * CU-24 A1/A3 / RN-001: el usuario no está vinculado a esa institución, o no es su encargado
- * principal (`role = 'encargado'`, membresía `active`). Recurso ajeno = 404 (mismo criterio que
- * `SinPermisosDeEncargado` del lado institucional): no se revela si la institución existe.
- */
-export class SinPermisosInstitucionales extends ErrorDeDominio {
-  readonly clase = 'BUSINESS_RULE' as const;
-  constructor() {
-    super('No tenés permisos de encargado institucional para esta operación');
-  }
-}
-
 /** El carrito está vacío o alguna línea no está disponible (stock/publicación). → 422 (CU-012). */
 export class CarritoNoCheckouteable extends ErrorDeDominio {
   readonly clase = 'VALIDATION' as const;
@@ -28,11 +16,71 @@ export class CarritoNoCheckouteable extends ErrorDeDominio {
   }
 }
 
-/** Ya hay un pedido pendiente_pago para este carrito (idempotencia por pedido). → 409 (CU-012). */
-export class PedidoPendienteExistente extends ErrorDeDominio {
+/** Juego que no se puede comprar al confirmar (CU-12 A3), con lo que queda disponible. */
+export interface JuegoSinStock {
+  juego_id: string;
+  nombre: string;
+  disponible: number;
+}
+
+/**
+ * CU-12 A3: al confirmar, algún juego se agotó o fue desactivado (condición de carrera). Rollback
+ * completo. → 409 `urn:acalud:problema:checkout-sin-stock`, con `juegos` para nombrarlos.
+ */
+export class StockAlConfirmar extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly juegos: JuegoSinStock[]) {
+    super(
+      juegos.length === 1
+        ? `'${juegos[0]!.nombre}' ya no tiene stock suficiente. Ajustá tu carrito para continuar.`
+        : `Estos juegos ya no tienen stock suficiente: ${juegos.map((j) => `'${j.nombre}'`).join(', ')}. Ajustá tu carrito para continuar.`,
+    );
+  }
+}
+
+/** Importes de la compra recalculados por el servidor (CU-12 paso 3, Paso 3 del checkout). */
+export interface ResumenImportes {
+  subtotal: number;
+  descuento_total: number;
+  envio_costo: number;
+  total: number;
+}
+
+/**
+ * CU-12 A7: entre la carga del resumen y la confirmación cambió un precio o el costo de envío.
+ * No se crea la orden. → 409 `urn:acalud:problema:importes-actualizados`, con el `resumen` nuevo.
+ */
+export class ImportesActualizados extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly resumen: ResumenImportes) {
+    super('Los importes de tu compra cambiaron. Revisá el resumen actualizado y confirmá de nuevo.');
+  }
+}
+
+/** CU-12 A2 (V50): la transferencia no se ofrece si Acalud no cargó su CBU. → 422. */
+export class TransferenciaNoDisponible extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor() {
+    super('El pago por transferencia no está disponible en este momento. Elegí Mercado Pago.');
+  }
+}
+
+/**
+ * CU-12 A2 / CU-13 A3 (V51): el comprobante solo se adjunta a una orden propia por transferencia
+ * que sigue pendiente de pago. → 409.
+ */
+export class ComprobanteNoAdmitido extends ErrorDeDominio {
   readonly clase = 'BUSINESS_RULE' as const;
   constructor() {
-    super('Ya tenés un pago en curso para este carrito');
+    super('Solo podés adjuntar el comprobante a un pedido por transferencia que esté pendiente de pago.');
+  }
+}
+
+/** CU-12 A8 / RNF-02: comprobante vacío, de más de 5 MB o que no es un PDF, JPG o PNG real. → 422. */
+export class ComprobanteInvalido extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(mensaje: string) {
+    super(mensaje);
   }
 }
 

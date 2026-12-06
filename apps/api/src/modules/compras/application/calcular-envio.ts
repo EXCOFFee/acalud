@@ -1,7 +1,8 @@
 import { CodigoPostalInvalido, ItemsEnvioNoDisponibles, ProveedorLogisticoNoDisponible } from '../domain/errores';
 import { MENSAJE_CODIGO_POSTAL_INVALIDO, normalizarCodigoPostal } from '../domain/codigo-postal';
 import type { EnvioRepository } from '../domain/ports/envio.repository';
-import type { CotizacionEnvio, ModalidadEnvio, ShippingProvider } from '../domain/ports/shipping-provider.port';
+import type { ModalidadEnvio } from '../domain/pedido';
+import type { CotizacionEnvio, ModalidadCorreo, ShippingProvider } from '../domain/ports/shipping-provider.port';
 
 export interface ItemEnvio {
   productoId: string;
@@ -13,10 +14,13 @@ export interface OpcionEnvio {
   nombreServicio: string;
   /** Costo total del envío (suma de todos los bultos). */
   costo: number;
-  plazoEstimadoDias: number;
+  /** null en el retiro por el punto Acalud: se avisa por correo cuando está listo (V53). */
+  plazoEstimadoDias: number | null;
   trackingDisponible: boolean;
   /** CU-11 A6: cantidad de bultos en que se fracciona el envío (1 = un solo paquete). */
   bultos: number;
+  /** Solo en el retiro por el punto Acalud (V53): dónde se retira. */
+  direccionRetiro?: string;
 }
 
 /** V48: si un juego no tiene `weight_grams` se asume el peso promedio de un juego de mesa. */
@@ -28,16 +32,15 @@ const TIMEOUT_MS = 2_500;
 /** CU-11 RNF-05: caché breve por (código postal, bultos, peso por bulto en kg, volumen). */
 const CACHE_TTL_MS = 60_000;
 
-// El proveedor no devuelve una lista abierta de servicios: las dos modalidades son un dominio cerrado
-// ya establecido por CU-12 (`ModalidadEnvio`), así que se cotiza cada una. El retiro en el punto Acalud
-// se suma en CU-12, que es quien lo guarda en el pedido (V49).
-const MODALIDADES: ModalidadEnvio[] = ['home_delivery', 'branch_pickup'];
-const NOMBRE_SERVICIO: Record<ModalidadEnvio, string> = {
+// El proveedor no devuelve una lista abierta de servicios: las dos modalidades del correo son un dominio
+// cerrado, así que se cotiza cada una. El retiro en el punto Acalud (V49, V53) no pasa por el correo.
+const MODALIDADES: ModalidadCorreo[] = ['home_delivery', 'branch_pickup'];
+const NOMBRE_SERVICIO: Record<ModalidadCorreo, string> = {
   home_delivery: 'Envío a domicilio',
   branch_pickup: 'Retiro en sucursal',
 };
 // Plazo de entrega: dato de presentación, no lo devuelve el `ShippingProvider` fake.
-const PLAZO_ESTIMADO_DIAS: Record<ModalidadEnvio, number> = {
+const PLAZO_ESTIMADO_DIAS: Record<ModalidadCorreo, number> = {
   home_delivery: 5,
   branch_pickup: 2,
 };
@@ -52,7 +55,12 @@ interface OpcionesCalculo {
   timeoutMs?: number;
   ttlCacheMs?: number;
   ahora?: () => number;
+  /** V53: dirección del punto Acalud (ACALUD_PUNTO_RETIRO). Sin ella no se ofrece el retiro. */
+  puntoRetiro?: string | null;
 }
+
+/** V53: nombre del servicio de retiro sin costo. */
+export const NOMBRE_RETIRO_ACALUD = 'Retiro en punto Acalud';
 
 /**
  * CU-11 · Calcular costo de envío. Cotiza en tiempo real contra el `ShippingProvider` el conjunto
@@ -108,20 +116,38 @@ export class CalcularEnvio {
       MODALIDADES.map((modalidad) => this.cotizarBulto(cp, modalidad, pesoPorBulto, volumenPorBulto)),
     );
 
-    return MODALIDADES.map((modalidad, i) => ({
+    const correo: OpcionEnvio[] = MODALIDADES.map((modalidad, i) => ({
       modalidad,
       nombreServicio: NOMBRE_SERVICIO[modalidad],
       costo: Math.round(cotizaciones[i]!.monto * bultos * 100) / 100,
       plazoEstimadoDias: PLAZO_ESTIMADO_DIAS[modalidad],
       trackingDisponible: cotizaciones[i]!.origen === 'micorreo',
       bultos,
-    })).sort((a, b) => a.costo - b.costo);
+    }));
+    const retiro = this.retiro();
+    // El retiro va al final: la opción preseleccionada sigue siendo el correo más económico.
+    return [...correo.sort((a, b) => a.costo - b.costo), ...(retiro ? [retiro] : [])];
+  }
+
+  /** V53: el retiro en el punto Acalud, si está configurado. Sin costo y sin plazo fijo. */
+  retiro(): OpcionEnvio | null {
+    const direccion = this.opciones.puntoRetiro?.trim();
+    if (!direccion) return null;
+    return {
+      modalidad: 'acalud_pickup',
+      nombreServicio: NOMBRE_RETIRO_ACALUD,
+      costo: 0,
+      plazoEstimadoDias: null,
+      trackingDisponible: false,
+      bultos: 1,
+      direccionRetiro: direccion,
+    };
   }
 
   /** Una cotización por bulto, con caché breve y tope de espera (A4, RNF-05). */
   private async cotizarBulto(
     cp: string,
-    modalidad: ModalidadEnvio,
+    modalidad: ModalidadCorreo,
     pesoGramos: number,
     volumenCm3: number | null,
   ): Promise<CotizacionEnvio> {

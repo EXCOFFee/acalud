@@ -35,6 +35,8 @@ import { crearShippingProvider } from './shipping-provider.factory';
 import { AvanzarOrden, CancelarOrden, CorregirTrackingOrden, VerBandejaOrdenes, VerComprobanteOrden, VerOrdenAdmin } from '../application/admin-ordenes';
 import { AdminOrdenesController } from './http/admin-ordenes.controller';
 import { STORAGE_PROVIDER, type StorageProvider } from '../../../platform/storage/storage-provider.port';
+import { AdjuntarComprobantePedido, VerMediosDePago } from '../application/comprobante-pedido';
+import { leerDatosTransferencia } from '../domain/transferencia';
 
 export const HISTORIAL_REPOSITORY = Symbol('HistorialRepository');
 export const TRACKING_REPOSITORY = Symbol('TrackingRepository');
@@ -91,12 +93,20 @@ export const TRACKING_REPOSITORY = Symbol('TrackingRepository');
     {
       provide: IniciarCheckout,
       // CU-11 ↔ CU-12: el checkout cobra la misma cotización que muestra /shipping/calculate.
+      // CU-12 A2 (V50): datos para transferir desde las variables de entorno de CU-18.
       useFactory: (
         uow: UnidadDeTrabajoCompras,
         pagos: PaymentProvider,
         envio: CalcularEnvio,
-      ): IniciarCheckout => new IniciarCheckout(uow, pagos, envio),
+      ): IniciarCheckout => new IniciarCheckout(uow, pagos, envio, leerDatosTransferencia(process.env)),
       inject: [UNIDAD_DE_TRABAJO_COMPRAS, PAYMENT_PROVIDER, CalcularEnvio],
+    },
+    { provide: VerMediosDePago, useFactory: (): VerMediosDePago => new VerMediosDePago(leerDatosTransferencia(process.env)) },
+    {
+      provide: AdjuntarComprobantePedido,
+      useFactory: (uow: UnidadDeTrabajoCompras, storage: StorageProvider): AdjuntarComprobantePedido =>
+        new AdjuntarComprobantePedido(uow, storage),
+      inject: [UNIDAD_DE_TRABAJO_COMPRAS, STORAGE_PROVIDER],
     },
     {
       provide: ProcesarPago,
@@ -135,7 +145,11 @@ export const TRACKING_REPOSITORY = Symbol('TrackingRepository');
     {
       provide: CalcularEnvio,
       useFactory: (repo: EnvioRepository, shipping: ShippingProvider): CalcularEnvio =>
-        new CalcularEnvio(repo, shipping, { advertir: (m) => new Logger('Envio').warn(m) }),
+        // V53: el retiro en el punto Acalud se ofrece solo si ACALUD_PUNTO_RETIRO está cargada.
+        new CalcularEnvio(repo, shipping, {
+          advertir: (m) => new Logger('Envio').warn(m),
+          puntoRetiro: process.env.ACALUD_PUNTO_RETIRO ?? null,
+        }),
       inject: [ENVIO_REPOSITORY, SHIPPING_PROVIDER],
     },
     // CU-32 (v2): Backoffice de órdenes B2C y despachos.

@@ -8,19 +8,15 @@ import { type CtxApp, levantarApp } from './helpers/app';
 describe('GET /pedidos · historial distinguible (order_type/institution_id/billing_data)', () => {
   let ctx: CtxApp;
   const PW = 'correcta-bateria-caballo-grapa';
-  const DOM = {
-    calle: 'Av. Siempre Viva',
-    numero: '742',
-    codigo_postal: '1900',
-    provincia: 'Buenos Aires',
-    localidad: 'La Plata',
-  };
   let productoId: string;
   let institucionId: string;
 
   const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
 
   beforeAll(async () => {
+    // El pedido personal sale por transferencia y retiro en el punto Acalud: sin correo ni pasarela.
+    process.env.ACALUD_CBU = '0000003100000000000001';
+    process.env.ACALUD_PUNTO_RETIRO = 'Av. Corrientes 1234, CABA';
     ctx = await levantarApp();
 
     const producto = await ctx.pg.query(
@@ -39,9 +35,7 @@ describe('GET /pedidos · historial distinguible (order_type/institution_id/bill
     await ctx?.detener();
   });
 
-  /** Encargado nuevo por test: cada uno necesita un carrito personal e institucional propios —
-   *  el índice parcial `uq_orders_pending_per_cart` rechaza un segundo checkout sobre el mismo
-   *  carrito mientras el primer pedido siga `pending`. */
+  /** Encargado nuevo por test, con su membresía de la institución. */
   const usuarioDe = new Map<string, string>();
 
   async function nuevoEncargado(): Promise<{ token: string }> {
@@ -60,31 +54,27 @@ describe('GET /pedidos · historial distinguible (order_type/institution_id/bill
 
   async function checkout(token: string, contexto: string | undefined): Promise<string> {
     if (contexto) {
-      // V45: el carrito institucional ya no se arma por la API (Fase 2), pero las órdenes B2B
-      // existentes siguen en el historial. Se siembra el carrito como dato heredado.
-      const userId = usuarioDe.get(token)!;
-      const cart = await ctx.pg.query<{ id: string }>(
-        `INSERT INTO carts (user_id, institution_context_id) VALUES ($1, $2)
-         ON CONFLICT (user_id, institution_context_id) DO UPDATE SET updated_at = now() RETURNING id`,
-        [userId, contexto],
+      // RN-12.1 / V45: el checkout v2 es solo B2C. Las órdenes B2B de v1 siguen en el historial:
+      // se siembran como dato heredado, con la facturación a nombre de la institución.
+      const res = await ctx.pg.query<{ id: string }>(
+        `INSERT INTO orders (order_number, order_type, user_id, institution_id, shipping_method, shipping_cost,
+                             total_amount, billing_data)
+         VALUES ($1, 'b2b', $2, $3, 'home_delivery', 0, 1000, $4::jsonb) RETURNING id`,
+        [
+          `ACA-B2B-${randomUUID().slice(0, 8)}`,
+          usuarioDe.get(token)!,
+          contexto,
+          JSON.stringify({ razon_social: 'Escuela Historial Test', cuit: '30-73333333-3' }),
+        ],
       );
-      await ctx.pg.query(
-        `INSERT INTO cart_items (cart_id, product_id, quantity) VALUES ($1, $2, 1)
-         ON CONFLICT (cart_id, product_id) DO NOTHING`,
-        [cart.rows[0]!.id, productoId],
-      );
-    } else {
-      await ctx.request.post('/api/v1/carrito/lineas').set(bearer(token)).send({ producto_id: productoId, cantidad: 1 });
+      return res.rows[0]!.id;
     }
+    await ctx.request.post('/api/v1/carrito/lineas').set(bearer(token)).send({ producto_id: productoId, cantidad: 1 });
+    const total = (await ctx.request.get('/api/v1/carrito').set(bearer(token))).body.total as number;
     const res = await ctx.request
       .post('/api/v1/checkout')
       .set(bearer(token))
-      .send({
-        ...(contexto ? { contexto } : {}),
-        modalidad_envio: 'home_delivery',
-        codigo_postal: DOM.codigo_postal,
-        domicilio: DOM,
-      });
+      .send({ medio_pago: 'bank_transfer', modalidad_envio: 'acalud_pickup', total_esperado: total });
     expect(res.status).toBe(201);
     return res.body.pedido_id as string;
   }

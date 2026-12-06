@@ -1,25 +1,43 @@
 import type { LineaConJuego } from '../domain/carrito';
-import { CarritoNoCheckouteable, PagoIndisponible, SinPermisosInstitucionales } from '../domain/errores';
-import type { Domicilio, LineaPedido, ModalidadEnvio, NuevoPedido } from '../domain/pedido';
-import type { UnidadDeTrabajoCompras } from '../domain/ports/checkout.repository';
+import {
+  CarritoNoCheckouteable,
+  ImportesActualizados,
+  PagoIndisponible,
+  StockAlConfirmar,
+  TransferenciaNoDisponible,
+  type JuegoSinStock,
+  type ResumenImportes,
+} from '../domain/errores';
+import type { Domicilio, LineaPedido, MedioPago, ModalidadEnvio } from '../domain/pedido';
+import type { ReposCheckout, UnidadDeTrabajoCompras } from '../domain/ports/checkout.repository';
 import type { PaymentProvider } from '../../../platform/pagos/payment-provider.port';
 import { calcularCarrito, redondear2 } from '../domain/precio';
+import { type DatosTransferencia, VIGENCIA_TRANSFERENCIA_HORAS } from '../domain/transferencia';
 import type { CalcularEnvio } from './calcular-envio';
 
 export interface IniciarCheckoutInput {
   cuentaId: string;
-  contexto: string | null;
+  medioPago: MedioPago;
   modalidadEnvio: ModalidadEnvio;
-  codigoPostal: string;
-  domicilio: Domicilio;
+  /** null solo en el retiro por el punto Acalud. */
+  codigoPostal: string | null;
+  domicilio: Domicilio | null;
+  /** CU-12 A7: el total que el comprador vio en el resumen (Paso 3). */
+  totalEsperado: number;
 }
 
 export interface CheckoutIniciado {
   pedido_id: string;
-  init_point: string;
+  numero: string;
+  medio_pago: MedioPago;
+  /** Mercado Pago: a dónde redirigir. null en transferencia. */
+  init_point: string | null;
+  resumen: ResumenImportes;
+  /** Transferencia (A2): datos para pagar y plazo de reserva. null en Mercado Pago. */
+  transferencia: (DatosTransferencia & { vigencia_horas: number }) | null;
 }
 
-/** Huella del carrito para detectar cambios entre la cotización y la transacción. */
+/** Huella del carrito para detectar cambios entre la cotización del envío y la transacción. */
 function huella(lineas: LineaConJuego[]): string {
   return lineas
     .map((l) => `${l.juego_id}:${l.cantidad}`)
@@ -27,73 +45,68 @@ function huella(lineas: LineaConJuego[]): string {
     .join('|');
 }
 
+/** CU-12 A3: juegos inactivos (o de editorial inactiva, V42) o sin stock comercial suficiente. */
+function sinStock(lineas: LineaConJuego[]): JuegoSinStock[] {
+  return lineas
+    .filter((l) => !(l.activo ?? true) || l.stock_actual < l.cantidad)
+    .map((l) => ({ juego_id: l.juego_id, nombre: l.nombre, disponible: (l.activo ?? true) ? Math.max(l.stock_actual, 0) : 0 }));
+}
+
 /**
- * CU-12 (pasos 1-3) · Iniciar checkout. Congela el snapshot de precios server-side, crea el
- * Pedido `pendiente_pago` (idempotencia por carrito) y crea la preferencia de pago. El cliente
- * jamás manda precios.
+ * CU-12 v2 · Finalizar compra B2C (pasos 2 y 6–7, A2, A3, A7, A8).
  *
- * Envío (CU-11 ↔ CU-12): se cobra la MISMA cotización que muestra `POST /shipping/calculate`
- * (`CalcularEnvio`), recalculada acá en el servidor — nunca el costo que haya visto el cliente.
- * La cotización puede ser una llamada externa (MiCorreo), así que va FUERA de la transacción;
- * adentro se relee el carrito y, si cambió entre medio, se rechaza para no cobrar un envío
- * calculado sobre otro peso.
+ * El envío se cotiza FUERA de la transacción (puede ser una llamada al correo). Adentro, con las
+ * filas de `products` bloqueadas en orden de id (RNF-03), se revalida stock y estado, se recalculan
+ * los importes (RN-12.2) y se comparan con lo que vio el comprador (A7); se reserva el stock
+ * (RN-12.3), se crea la orden `pending`, se vacía el carrito y se audita.
  *
- * Las precondiciones de CU-12 están enumeradas de forma cerrada —sesión iniciada, carrito con
- * productos, envío calculado, stock disponible e integración de pago configurada— y NO incluyen
- * el correo verificado: la verificación no condiciona el acceso (la cuenta queda operativa desde
- * el registro, CU-01).
+ * La preferencia de Mercado Pago se crea DENTRO de la transacción, al final: si la pasarela falla,
+ * el rollback deja todo como estaba (A8: ni stock descontado ni carrito vacío). Una preferencia
+ * huérfana por un COMMIT fallido no tiene efecto: su webhook no encontraría la orden.
  */
 export class IniciarCheckout {
   constructor(
     private readonly uow: UnidadDeTrabajoCompras,
     private readonly pagos: PaymentProvider,
     private readonly envio: CalcularEnvio,
+    private readonly transferencia: DatosTransferencia | null,
   ) {}
 
   async ejecutar(input: IniciarCheckoutInput): Promise<CheckoutIniciado> {
-    // 1) Cotización del envío, fuera de la tx. Lanza ProveedorLogisticoNoDisponible (503).
-    const previa = await this.uow.transaccion(async (repos) => {
-      await this.verificarPermiso(repos.carrito, input);
-      return (await repos.carrito.leer(input.cuentaId, input.contexto)).lineas;
-    });
+    if (input.medioPago === 'bank_transfer' && this.transferencia === null) throw new TransferenciaNoDisponible();
+
+    // Paso 2: revalidación previa (sin bloquear) y cotización del envío fuera de la transacción.
+    const previa = await this.uow.transaccion((repos) => repos.carrito.leer(input.cuentaId));
     if (previa.length === 0) throw new CarritoNoCheckouteable('Tu carrito está vacío');
-    const opciones = await this.envio.ejecutar(
-      input.codigoPostal,
-      previa.map((l) => ({ productoId: l.juego_id, cantidad: l.cantidad })),
-    );
-    const opcion = opciones.find((o) => o.modalidad === input.modalidadEnvio);
-    if (opcion === undefined) {
-      throw new CarritoNoCheckouteable('La modalidad de envío elegida no está disponible');
-    }
-    const envioCosto = redondear2(opcion.costo);
+    const faltantes = sinStock(previa);
+    if (faltantes.length > 0) throw new StockAlConfirmar(faltantes);
+    const envioCosto = await this.costoEnvio(input, previa);
 
-    // 2) Pedido + snapshot, todo atómico.
-    const creado = await this.uow.transaccion(async (repos) => {
-      // CU-24 RN-001/A1/A3: solo el encargado institucional puede finalizar la compra B2B.
-      await this.verificarPermiso(repos.carrito, input);
-
-      // CU-24 RN-007: la factura va a nombre de la institución, no del encargado individual.
-      const billingData =
-        input.contexto !== null
-          ? await repos.carrito.datosFacturacion(input.contexto).then((d) =>
-              d ? { razon_social: d.razonSocial, cuit: d.cuit } : null,
-            )
-          : null;
-
-      const { carritoId, lineas } = await repos.carrito.leer(input.cuentaId, input.contexto);
+    return this.uow.transaccion(async (repos) => {
+      // Paso 6: bloqueo pesimista ordenado + revalidación estricta (A3).
+      const lineas = await repos.carrito.leerBloqueando(input.cuentaId);
       if (lineas.length === 0) throw new CarritoNoCheckouteable('Tu carrito está vacío');
       if (huella(lineas) !== huella(previa)) {
-        throw new CarritoNoCheckouteable(
-          'Tu carrito cambió mientras confirmabas la compra. Revisá el envío y volvé a intentar.',
-        );
+        throw new CarritoNoCheckouteable('Tu carrito cambió mientras confirmabas la compra. Revisá el resumen y volvé a intentar.');
+      }
+      const sinStockAhora = sinStock(lineas);
+      if (sinStockAhora.length > 0) throw new StockAlConfirmar(sinStockAhora);
+
+      // Recálculo autoritativo (RN-12.2) y A7: si cambió algún importe, no se crea la orden.
+      const vista = calcularCarrito(lineas, null);
+      const resumen: ResumenImportes = {
+        subtotal: vista.subtotal,
+        descuento_total: vista.descuento_total,
+        envio_costo: envioCosto,
+        total: redondear2(vista.total + envioCosto),
+      };
+      if (redondear2(input.totalEsperado) !== resumen.total) throw new ImportesActualizados(resumen);
+
+      // RN-12.3: reserva atómica del stock comercial (las filas ya están bloqueadas).
+      for (const l of lineas) {
+        if (!(await repos.stock.decrementar(l.juego_id, l.cantidad))) throw new StockAlConfirmar(sinStock([l]));
       }
 
-      const vista = calcularCarrito(lineas, input.contexto);
-      if (vista.lineas.some((l) => !l.disponible)) {
-        throw new CarritoNoCheckouteable('Alguna línea no tiene stock suficiente');
-      }
-
-      const montoTotal = redondear2(vista.total + envioCosto);
       const lineasPedido: LineaPedido[] = vista.lineas.map((l) => ({
         juego_id: l.juego_id,
         nombre_snapshot: l.nombre,
@@ -101,58 +114,78 @@ export class IniciarCheckout {
         precio_unitario_snapshot: l.precio_unitario,
         descuento_pct_snapshot: l.descuento_pct,
       }));
-
-      const nuevo: NuevoPedido = {
+      const pedido = await repos.pedidos.crear({
         cuenta_id: input.cuentaId,
-        institution_id: input.contexto,
-        carrito_id: carritoId,
-        domicilio_snapshot: input.domicilio,
+        medio_pago: input.medioPago,
+        domicilio_snapshot: input.modalidadEnvio === 'acalud_pickup' ? null : input.domicilio,
         envio_modalidad: input.modalidadEnvio,
         envio_costo: envioCosto,
-        monto_total: montoTotal,
+        monto_total: resumen.total,
         lineas: lineasPedido,
-        billing_data: billingData,
-      };
-      const pedido = await repos.pedidos.crear(nuevo); // lanza PedidoPendienteExistente (409) si ya hay uno
-      await repos.auditoria.registrar({
-        // RN-008/RNF-008 (CU-24): institution_id viaja en `datos` — audit_log no tiene columna
-        // propia para eso (es de alcance transversal, D-27), igual que en el resto del proyecto.
-        tipo: input.contexto !== null ? 'B2BOrderCreated' : 'PedidoCreado',
-        sujetoId: pedido.id,
-        datos: {
-          numero: pedido.numero,
-          monto_total: montoTotal,
-          ...(input.contexto !== null ? { institution_id: input.contexto } : {}),
-        },
       });
-      return { pedidoId: pedido.id, numero: pedido.numero, montoTotal };
-    });
+      for (const l of lineas) await repos.stock.movimientoVenta(l.juego_id, l.cantidad, pedido.id);
+      await repos.carrito.vaciarDeCuenta(input.cuentaId);
 
-    // Preferencia de pago FUERA de la tx (F2). Sin fallback: si el adapter falla → 503 (ADR-006).
-    let pref;
-    try {
-      pref = await this.pagos.crearPreferencia({
-        pedido_id: creado.pedidoId,
-        monto_total: creado.montoTotal,
-        descripcion: `Pedido ${creado.numero}`,
+      const transferencia = input.medioPago === 'bank_transfer';
+      await repos.auditoria.registrar({
+        tipo: transferencia ? 'order_created_transfer' : 'order_created',
+        sujetoId: pedido.id,
+        actorId: input.cuentaId,
+        modulo: 'b2c',
+        datos: { numero: pedido.numero, medio_pago: input.medioPago, envio: input.modalidadEnvio, ...resumen },
       });
-    } catch {
-      throw new PagoIndisponible();
-    }
-    // CU-12 (paso 14): guardar el preference_id es trazabilidad, no crítico para el pago — si
-    // falla, no tumba el checkout (la preferencia ya existe en Mercado Pago de todos modos).
-    await this.uow
-      .transaccion((repos) => repos.pedidos.guardarPreferencia(creado.pedidoId, pref.preferencia_id))
-      .catch(() => undefined);
-    return { pedido_id: creado.pedidoId, init_point: pref.init_point };
+
+      if (transferencia) {
+        const datos = { ...this.transferencia!, vigencia_horas: VIGENCIA_TRANSFERENCIA_HORAS };
+        await this.avisarTransferencia(repos, input.cuentaId, pedido.numero, resumen.total, datos);
+        return { pedido_id: pedido.id, numero: pedido.numero, medio_pago: input.medioPago, init_point: null, resumen, transferencia: datos };
+      }
+
+      // Paso 7: preferencia de pago (sin datos de tarjeta, RNF-04). Si falla → rollback total (A8).
+      let pref;
+      try {
+        pref = await this.pagos.crearPreferencia({
+          pedido_id: pedido.id,
+          monto_total: resumen.total,
+          descripcion: `Pedido ${pedido.numero}`,
+        });
+      } catch {
+        throw new PagoIndisponible();
+      }
+      await repos.pedidos.guardarPreferencia(pedido.id, pref.preferencia_id);
+      return { pedido_id: pedido.id, numero: pedido.numero, medio_pago: input.medioPago, init_point: pref.init_point, resumen, transferencia: null };
+    });
   }
 
-  private async verificarPermiso(
-    carrito: { esEncargadoActivo(cuentaId: string, institucionId: string): Promise<boolean> },
-    input: IniciarCheckoutInput,
+  /** Paso 3 (Paso 1 del checkout): el costo es la cotización del servidor (CU-11), nunca la del cliente. */
+  private async costoEnvio(input: IniciarCheckoutInput, lineas: LineaConJuego[]): Promise<number> {
+    if (input.modalidadEnvio === 'acalud_pickup') {
+      if (this.envio.retiro() === null) throw new CarritoNoCheckouteable('La modalidad de envío elegida no está disponible');
+      return 0;
+    }
+    const opciones = await this.envio.ejecutar(
+      input.codigoPostal ?? '',
+      lineas.map((l) => ({ productoId: l.juego_id, cantidad: l.cantidad })),
+    );
+    const opcion = opciones.find((o) => o.modalidad === input.modalidadEnvio);
+    if (opcion === undefined) throw new CarritoNoCheckouteable('La modalidad de envío elegida no está disponible');
+    return redondear2(opcion.costo);
+  }
+
+  /** A2 paso 4: correo al comprador (datos bancarios y número) y al Backoffice (validar en CU-32). */
+  private async avisarTransferencia(
+    repos: ReposCheckout,
+    cuentaId: string,
+    numero: string,
+    total: number,
+    datos: DatosTransferencia & { vigencia_horas: number },
   ): Promise<void> {
-    if (input.contexto !== null && !(await carrito.esEncargadoActivo(input.cuentaId, input.contexto))) {
-      throw new SinPermisosInstitucionales();
+    const email = await repos.pedidos.correoDeCuenta(cuentaId);
+    if (email !== null) {
+      await repos.outbox.encolar({ tipo: 'pedido_transferencia', destinatario: email, payload: { numero, total, ...datos } });
+    }
+    for (const admin of await repos.pedidos.correosBackoffice()) {
+      await repos.outbox.encolar({ tipo: 'transferencia_a_verificar', destinatario: admin, payload: { numero, total } });
     }
   }
 }

@@ -16,7 +16,7 @@ const CONFLICTO_PERSONAL = 'ON CONFLICT (user_id) WHERE institution_context_id I
  * de editorial inactiva no está disponible (V42). El descuento por volumen es un solo tramo en
  * columnas del producto (Δ2).
  */
-const COLUMNAS_JUEGO = `
+export const COLUMNAS_JUEGO = `
   p.id AS juego_id, p.name AS nombre, p.price::float8 AS precio_lista, p.stock AS stock_actual,
   p.image_url AS imagen_url, e.name AS editorial,
   (p.is_active AND (e.id IS NULL OR e.is_active)) AS activo,

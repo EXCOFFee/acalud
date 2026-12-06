@@ -5,7 +5,8 @@
  * módulo `logistica` separado sólo tendría sentido el día que otro BC además de compras lo use.
  * Adapters: MiCorreo (ambiente test) con fallback a Tabla local, por `SHIPPING_ADAPTER`.
  */
-export type ModalidadEnvio = 'home_delivery' | 'branch_pickup';
+/** Servicios del correo. El retiro en el punto Acalud (V53) no pasa por el proveedor. */
+export type ModalidadCorreo = 'home_delivery' | 'branch_pickup';
 export type OrigenCotizacion = 'micorreo' | 'local_fallback';
 
 export interface CotizarInput {
@@ -13,7 +14,7 @@ export interface CotizarInput {
   /** CU-11 paso 6: volumen consolidado del bulto; `null` si algún juego no tiene medidas cargadas. */
   readonly volumen_cm3?: number | null;
   readonly codigo_postal: string;
-  readonly modalidad: ModalidadEnvio;
+  readonly modalidad: ModalidadCorreo;
 }
 
 export interface CotizacionEnvio {
