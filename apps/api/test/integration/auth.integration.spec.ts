@@ -223,74 +223,151 @@ describe('CU-01 v2 · A5/A6 verificar y reenviar el correo', () => {
   });
 });
 
-describe('CU-002 · Iniciar sesión', () => {
-  it('@scenario:AUT-CU002-HAPPY-001 · credenciales válidas crean sesión (token + cookie + evento)', async () => {
+describe('CU-02 v2 · Iniciar sesión', () => {
+  const desdeIp = (ip: string, email: string, contrasena: string) =>
+    ctx.request.post('/api/v1/auth/sesion').set('X-Forwarded-For', ip).send({ email, contrasena });
+
+  it('éxito: cookie HttpOnly, último acceso, auditoría user_logged_in (módulo auth) y contexto B2C', async () => {
     const email = emailNuevo();
     await registrar(email);
+    await ctx.pg.query(`UPDATE users SET last_login = NULL WHERE email = $1`, [email]);
 
-    const res = await login(email);
+    const res = await login(` ${email.toUpperCase()} `); // se normaliza el correo
     expect(res.status).toBe(200);
-    expect(typeof res.body.token).toBe('string');
     expect(res.body.cuenta.email).toBe(email);
+    expect(res.body.contexto).toEqual({ es_admin: false, escuelas: [], invitaciones_pendientes: 0 });
+    const cookie = (res.headers['set-cookie'] as unknown as string[] | undefined)?.find((c) => c.startsWith('acalud_sesion='));
+    expect(cookie?.toLowerCase()).toContain('httponly');
+    expect(cookie?.toLowerCase()).toContain('samesite=lax');
 
-    // Sesión dual: además del token (Bearer/APK), viene la cookie httpOnly (web).
-    const setCookie = res.headers['set-cookie'] as unknown as string[] | undefined;
-    expect(setCookie?.some((c) => c.startsWith('acalud_sesion='))).toBe(true);
-    expect(setCookie?.some((c) => c.toLowerCase().includes('httponly'))).toBe(true);
-
-    const evento = await ctx.pg.query(
-      `SELECT 1 FROM audit_log WHERE action = 'SesionIniciada' AND entity_id =
-         (SELECT id FROM users WHERE email = $1)`,
+    const u = await ctx.pg.query<{ last_login: Date | null }>(`SELECT last_login FROM users WHERE email = $1`, [email]);
+    expect(u.rows[0]?.last_login).not.toBeNull();
+    const ev = await ctx.pg.query<{ module: string; entity_type: string }>(
+      `SELECT module, entity_type FROM audit_log WHERE action = 'user_logged_in' AND entity_id = (SELECT id FROM users WHERE email = $1)`,
       [email],
     );
-    expect(evento.rows).toHaveLength(1);
-
-    // CU-02 RN-003: el último acceso se registra en cada inicio de sesión exitoso.
-    const ultimo = await ctx.pg.query<{ last_login: Date | null }>(
-      `SELECT last_login FROM users WHERE email = $1`,
-      [email],
-    );
-    expect(ultimo.rows[0]?.last_login).not.toBeNull();
+    expect(ev.rows).toEqual([{ module: 'auth', entity_type: 'users' }]);
   });
 
-  it('@scenario:AUT-CU002-ALT-001 · cuenta no verificada inicia sesión con capacidades limitadas', async () => {
+  it('A6 · una cuenta sin verificar entra con capacidades limitadas', async () => {
     const email = emailNuevo();
-    await registrar(email); // queda no_verificada
+    await registrar(email);
     const res = await login(email);
     expect(res.status).toBe(200);
     expect(res.body.capacidades_limitadas).toBe(true);
   });
 
-  it('@scenario:AUT-CU002-EXC-001 · 3 intentos fallidos bloquean el ingreso 15 min (CU-02 A2.6/A3)', async () => {
+  it('paso 7 · el contexto trae escuelas activas con su rol e invitaciones pendientes; admin se marca', async () => {
     const email = emailNuevo();
     await registrar(email);
+    const uid = (await ctx.pg.query<{ id: string }>(`SELECT id FROM users WHERE email = $1`, [email])).rows[0]!.id;
+    const escuela = async (nombre: string, status = 'active') =>
+      (await ctx.pg.query<{ id: string }>(
+        `INSERT INTO institutions (legal_name, tax_id, email, status) VALUES ($1, $2, $3, $4::institution_status) RETURNING id`,
+        [nombre, String(Math.floor(Math.random() * 1e11)).padStart(11, '3'), `${randomUUID()}@escuela.edu.ar`, status],
+      )).rows[0]!.id;
+    const activa = await escuela('Escuela Norte');
+    const otra = await escuela('Colegio Sur');
+    const suspendida = await escuela('Escuela Suspendida', 'suspended');
+    await ctx.pg.query(`INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at) VALUES ($1, $2, $3, 'encargado', 'active', now())`, [activa, uid, email]);
+    await ctx.pg.query(`INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at) VALUES ($1, $2, $3, 'docente', 'active', now())`, [suspendida, uid, email]);
+    await ctx.pg.query(`INSERT INTO institution_members (institution_id, user_id, invited_email, role, status) VALUES ($1, $2, $3, 'docente', 'invited')`, [otra, uid, email]);
 
-    // Los dos primeros fallos responden credenciales inválidas (mensaje genérico).
-    for (let i = 0; i < 2; i++) {
-      const r = await login(email, 'password-incorrecta-larga');
+    const res = await login(email);
+    expect(res.body.contexto).toEqual({
+      es_admin: false,
+      escuelas: [{ id: activa, nombre: 'Escuela Norte', rol: 'encargado' }],
+      invitaciones_pendientes: 1,
+    });
+    const viaMe = await ctx.request.get('/api/v1/me/contexto').set('Authorization', `Bearer ${res.body.token}`);
+    expect(viaMe.body).toEqual(res.body.contexto);
+    expect((await ctx.request.get('/api/v1/me/contexto')).status).toBe(401);
+
+    await ctx.pg.query(`UPDATE users SET role = 'admin' WHERE id = $1`, [uid]);
+    expect((await login(email)).body.contexto.es_admin).toBe(true);
+  });
+
+  it('A2 / RN-02.1 · correo inexistente y contraseña incorrecta responden lo mismo; solo la cuenta existente queda auditada', async () => {
+    const email = emailNuevo();
+    await registrar(email);
+    const mala = await login(email, 'Otra-clave-incorrecta1');
+    const fantasma = await login(emailNuevo(), 'Otra-clave-incorrecta1');
+    for (const r of [mala, fantasma]) {
       expect(r.status).toBe(401);
+      expect(r.body.type).toBe('urn:acalud:problema:credenciales-invalidas');
+      expect(r.body.detail).toBe('El correo electrónico o la contraseña son incorrectos.');
+      expect(r.headers['set-cookie']).toBeUndefined();
     }
-    // El 3º fallo alcanza el umbral y bloquea → 423.
-    const tercero = await login(email, 'password-incorrecta-larga');
-    expect(tercero.status).toBe(423);
-
-    // Un intento posterior, incluso con la contraseña correcta, no evalúa credenciales → 423.
-    const conCorrecta = await login(email, CONTRASENA_OK);
-    expect(conCorrecta.status).toBe(423);
-
-    // El bloqueo se sostiene en el registro de intentos (Δ3), no en una columna de la cuenta.
-    const fallos = await ctx.pg.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM login_attempts
-        WHERE lower(email) = lower($1) AND result = 'failed'`,
+    const ev = await ctx.pg.query<{ new_values: { motivo: string } }>(
+      `SELECT new_values FROM audit_log WHERE action = 'login_failed' AND entity_id = (SELECT id FROM users WHERE email = $1)`,
       [email],
     );
-    expect(fallos.rows[0]?.n).toBe(3);
+    expect(ev.rows.map((r) => r.new_values.motivo)).toEqual(['credenciales']);
+    expect(JSON.stringify(ev.rows)).not.toContain('Otra-clave-incorrecta1'); // nunca la contraseña
+  });
 
-    const aviso = await ctx.pg.query(
-      `SELECT 1 FROM outbox_emails WHERE recipient = $1 AND template = 'aviso-bloqueo'`,
-      [email],
-    );
+  it('A3 · 5 fallos por correo bloquean 15 min (incluso con la contraseña correcta) y avisan al titular una vez', async () => {
+    const email = emailNuevo();
+    await registrar(email);
+    for (let i = 0; i < 4; i++) expect((await login(email, 'Otra-clave-incorrecta1')).status).toBe(401);
+    const quinto = await login(email, 'Otra-clave-incorrecta1');
+    expect(quinto.status).toBe(423);
+    expect(quinto.body.detail).toBe('Superaste el máximo de intentos fallidos. Esperá unos minutos o restablecé tu contraseña.');
+    expect((await login(email, CONTRASENA_OK)).status).toBe(423);
+
+    const fallos = await ctx.pg.query<{ n: number }>(`SELECT count(*)::int AS n FROM login_attempts WHERE email = $1 AND result = 'failed'`, [email]);
+    expect(fallos.rows[0]?.n).toBe(5);
+    const aviso = await ctx.pg.query(`SELECT 1 FROM outbox_emails WHERE recipient = $1 AND template = 'aviso-bloqueo'`, [email]);
     expect(aviso.rows).toHaveLength(1);
+
+    // Pasada la ventana, vuelve a entrar.
+    await ctx.pg.query(`UPDATE login_attempts SET attempted_at = now() - interval '16 minutes' WHERE email = $1`, [email]);
+    expect((await login(email, CONTRASENA_OK)).status).toBe(200);
+  });
+
+  it('A3 · 30 fallos desde una misma IP la bloquean para cualquier correo; otra IP sigue entrando', async () => {
+    const ip = '203.0.113.77';
+    for (let i = 0; i < 30; i++) await desdeIp(ip, emailNuevo(), 'Otra-clave-incorrecta1');
+    const email = emailNuevo();
+    await registrar(email);
+    expect((await desdeIp(ip, email, CONTRASENA_OK)).status).toBe(423);
+    expect((await desdeIp('203.0.113.78', email, CONTRASENA_OK)).status).toBe(200);
+  });
+
+  it('A4 · cuenta desactivada: con la contraseña correcta informa la desactivación; con otra, el mensaje genérico', async () => {
+    const email = emailNuevo();
+    const alta = await registrar(email);
+    await ctx.pg.query(`UPDATE users SET is_active = false WHERE email = $1`, [email]);
+
+    expect((await login(email, 'Otra-clave-incorrecta1')).status).toBe(401); // no revela nada sin la contraseña
+    const res = await login(email);
+    expect(res.status).toBe(403);
+    expect(res.body.type).toBe('urn:acalud:problema:cuenta-desactivada');
+    expect(res.body.detail).toBe('Tu cuenta se encuentra desactivada. Contactá al soporte de Acalud para más información.');
+    expect(res.headers['set-cookie']).toBeUndefined();
+    const ev = await ctx.pg.query<{ new_values: { motivo: string } }>(
+      `SELECT new_values FROM audit_log WHERE action = 'login_failed' AND entity_id = (SELECT id FROM users WHERE email = $1) ORDER BY created_at`,
+      [email],
+    );
+    expect(ev.rows.map((r) => r.new_values.motivo)).toEqual(['credenciales', 'cuenta_desactivada']);
+
+    // La sesión que se abrió al registrarse deja de servir (V70).
+    expect((await ctx.request.get('/api/v1/me').set('Authorization', `Bearer ${alta.body.token}`)).status).toBe(401);
+  });
+
+  it('RN-02.4 · una cuenta admin no absorbe el carrito del navegador', async () => {
+    const email = emailNuevo();
+    await registrar(email);
+    await ctx.pg.query(`UPDATE users SET role = 'admin' WHERE email = $1`, [email]);
+    const token = (await login(email)).body.token as string;
+    const prod = await ctx.pg.query<{ id: string }>(`SELECT id FROM products WHERE is_active AND stock > 0 LIMIT 1`);
+    const lineas = prod.rows[0] ? [{ producto_id: prod.rows[0].id, cantidad: 1 }] : [];
+    const r = await ctx.request.post('/api/v1/carrito/fusionar').set('Authorization', `Bearer ${token}`).send({ lineas });
+    expect(r.status).toBe(200);
+    expect(r.body.lineas).toEqual([]);
+    expect(r.body.ajustes).toEqual([]);
+    const carts = await ctx.pg.query(`SELECT 1 FROM carts WHERE user_id = (SELECT id FROM users WHERE email = $1)`, [email]);
+    expect(carts.rows).toHaveLength(0);
   });
 });
 

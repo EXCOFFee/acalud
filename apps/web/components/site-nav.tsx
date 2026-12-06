@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Boton, Dialogo, IconoCerrar, IconoMenu, IconoAtras } from '@/components/ui';
+import { Alerta, Boton, Dialogo, IconoCerrar, IconoMenu, IconoAtras } from '@/components/ui';
 import { ThemeToggle } from '@/components/theme-toggle';
-import { api } from '@/lib/api';
+import { type AjusteCarrito, api, CLAVE_AJUSTES_CARRITO } from '@/lib/api';
 import { cantidadEnCarrito } from '@/lib/carrito';
 import { EVENTO_CARRITO } from '@/lib/carrito-local';
 
@@ -35,17 +35,50 @@ export function SiteNav() {
   const [saliendo, setSaliendo] = useState(false);
   const [movilAbierto, setMovilAbierto] = useState(false);
   const [enCarrito, setEnCarrito] = useState(0); // CU-10 paso 9: contador del ícono del carrito
+  // CU-02 A6: cuenta con el correo sin verificar → aviso discreto con "Reenviar enlace".
+  const [sinVerificar, setSinVerificar] = useState(false);
+  const [reenvio, setReenvio] = useState<string | null>(null);
+  const [reenviando, setReenviando] = useState(false);
+  // CU-02 A5: ítems del carrito ajustados al fusionarlo; se avisan una sola vez.
+  const [ajustes, setAjustes] = useState<AjusteCarrito[]>([]);
 
   useEffect(() => {
     let vivo = true;
     api
       .me()
-      .then(() => vivo && setLogueado(true))
+      .then((p) => {
+        if (!vivo) return;
+        setLogueado(true);
+        setSinVerificar(p.capacidades_limitadas);
+      })
       .catch(() => vivo && setLogueado(false));
+    try {
+      const crudo = sessionStorage.getItem(CLAVE_AJUSTES_CARRITO);
+      if (crudo !== null) {
+        sessionStorage.removeItem(CLAVE_AJUSTES_CARRITO);
+        const lista: unknown = JSON.parse(crudo);
+        if (Array.isArray(lista)) setAjustes(lista as AjusteCarrito[]);
+      }
+    } catch {
+      /* sin sessionStorage o contenido dañado: no hay aviso */
+    }
     return () => {
       vivo = false;
     };
   }, []);
+
+  async function reenviarVerificacion(): Promise<void> {
+    setReenviando(true);
+    try {
+      const r = await api.reenviarVerificacion();
+      setReenvio(r.mensaje);
+      if (r.ya_verificada) setSinVerificar(false);
+    } catch {
+      setReenvio('No pudimos reenviar el correo ahora. Probá de nuevo en unos minutos.');
+    } finally {
+      setReenviando(false);
+    }
+  }
 
   // CU-10 paso 9: el contador se carga al abrir y se actualiza cuando cualquier pantalla opera el carrito.
   useEffect(() => {
@@ -144,6 +177,37 @@ export function SiteNav() {
         </button>
         </div>
       </header>
+
+      {sinVerificar ? (
+        <div className="aviso-verificacion" role="region" aria-label="Verificación del correo">
+          <p>
+            Verificá tu correo para habilitar las funciones institucionales.{' '}
+            <button type="button" className="enlace-boton" onClick={() => void reenviarVerificacion()} disabled={reenviando}>
+              {reenviando ? 'Reenviando…' : 'Reenviar enlace'}
+            </button>
+          </p>
+          <p role="status" className="aviso-verificacion__estado">
+            {reenvio}
+          </p>
+        </div>
+      ) : null}
+
+      {ajustes.length > 0 ? (
+        <div className="contenedor" style={{ paddingTop: '1rem' }}>
+          <Alerta tipo="aviso">
+            Ajustamos tu carrito al ingresar:
+            <ul style={{ margin: '0.4rem 0 0', paddingLeft: '1.2rem' }}>
+              {ajustes.map((a) => (
+                <li key={a.producto_id}>
+                  {a.motivo === 'no_disponible'
+                    ? `${a.nombre ?? 'Un juego'}: ya no está disponible, así que no lo sumamos.`
+                    : `${a.nombre ?? 'Un juego'}: sumamos ${a.aplicado} de ${a.solicitado} unidades, que es lo que hay en stock.`}
+                </li>
+              ))}
+            </ul>
+          </Alerta>
+        </div>
+      ) : null}
 
       {movilAbierto ? (
         <nav id="nav-movil" className="nav__movil" aria-label="Principal (mobile)">

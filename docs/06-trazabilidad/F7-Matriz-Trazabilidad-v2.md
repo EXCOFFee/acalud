@@ -106,7 +106,7 @@ A medida que se termina cada CU, se completa la columna **Avance** con el archiv
 | Orden | CU | Nombre | RF | Estado vs v1 | Tablas v2 | Rutas v1 que se reutilizan o reemplazan | Pantalla v1 | Decisiones | Avance |
 |---|---|---|---|---|---|---|---|---|---|
 | 1.1 | CU-01 | Registrar Usuario | RF-01 | Existe con cambios | `users` (rol `buyer`, 0050), `user_tokens` (purpose `email_verification`), `carts`/`cart_items` (vía fusión), `audit_log` (módulo auth: `user_registered`, `email_verified`), `outbox_emails` | `POST /auth/registro` (sesión + cookie HttpOnly), `POST /auth/verificacion`, `POST /auth/verificacion/reenvio`, `POST /carrito/fusionar` (+`ajustes`) | `/registro`, `/verificar` | V8, V65–V68 | Hecho (rama `v2/cu-01`) · `auth.integration.spec.ts` + `registro-usuario.spec.ts`. Sin prueba E2E en navegador. Pendiente: textos legales de Términos/Privacidad (la casilla no enlaza a ninguna página) y anti-bot tipo captcha |
-| 1.2 | CU-02 | Iniciar Sesión | RF-01/03 | Existe con cambios | `users`, `institution_members`, `carts` (+ `sessions` y `login_attempts` de v1) | `POST /auth/sesion` | `/login` | — | Pendiente |
+| 1.2 | CU-02 | Iniciar Sesión | RF-01/03 | Existe con cambios | `users` (+`is_active`, 0051), `institution_members`, `institutions`, `carts`, `sessions`, `login_attempts` (+índice por IP, 0051), `audit_log` (módulo auth: `user_logged_in`, `login_failed`), `outbox_emails` (`aviso-bloqueo`) | `POST /auth/sesion` (+`contexto`; 401/403/423), `GET /me/contexto`, `POST /carrito/fusionar` (admin: sin fusión) | `/login`, `/elegir-contexto`, aviso de verificación y de ajustes del carrito en la navegación | V69–V73 | Hecho (rama `v2/cu-02`) · `auth.integration.spec.ts` (bloque CU-02 v2) + `cuenta.spec.ts`. Sin prueba E2E en navegador |
 | 1.3 | CU-03 | Cerrar Sesión | RF-01 | Existe con cambios | `sessions` (v1) | `DELETE /auth/sesion` | Cabecera | — | Pendiente |
 | 1.4 | CU-04 | Recuperar Contraseña | RF-01 | Existe con cambios | `auth_tokens`, `users` | `POST /auth/recuperacion`, `POST /auth/recuperacion/restablecer` | `/recuperar`, `/restablecer` | — | Pendiente |
 | 1.5 | CU-05 | Actualizar Perfil Pedagógico | RF-02 | Existe con cambios | `teacher_profiles`, `teacher_profile_levels`, `teacher_profile_subjects`, `educational_levels`, `subjects` | `GET/PUT /me`, `GET /levels`, `GET /subjects` | `/cuenta` | — | Pendiente |
@@ -259,6 +259,11 @@ Decisión: primero se **ocultan** y al final se **borran**, dejando una etiqueta
 | V66 | CU-01: la aceptación de Términos y Privacidad (Ley 25.326) se guarda en la auditoría del alta (`user_registered`, con la fecha), sin columna nueva | 1 |
 | V67 | CU-01 paso 2: contraseña del alta de 8 a 128 caracteres con mayúscula, minúscula y número, más el rechazo de contraseñas filtradas (lista local ampliada con comunes de 8–11). La recuperación (CU-04) sigue con la política de v1 hasta su unidad | 1 |
 | V68 | CU-01 RN-01.1: el rol base pasa de `docente` a `buyer` (migración 0050, `RENAME VALUE`, sin tocar filas). El registro abre la sesión (cookie HttpOnly + token para la APK); el carrito del navegador se suma al de la cuenta y devuelve `ajustes` para avisar (A4) | 1 |
+| V69 | CU-02 A3: bloqueo de 15 minutos tras 5 intentos fallidos por correo, más un tope de 30 fallos por IP en la misma ventana (contra el barrido de muchos correos desde un mismo origen). El intento que dispara el bloqueo encola una sola vez el correo `aviso-bloqueo` al titular | 2 |
+| V70 | CU-02 A4: nueva columna `users.is_active` (migración 0051, por defecto TRUE). La cuenta desactivada se informa solo después de comprobar la contraseña (403), para no revelar qué correos existen; con contraseña incorrecta recibe el mismo 401 que cualquiera. Las sesiones abiertas de una cuenta desactivada dejan de valer | 2 |
+| V71 | CU-02 A2: `login_failed` se audita solo cuando la cuenta existe (`audit_log` exige una entidad); los intentos con correos inexistentes quedan en `login_attempts` con correo, IP y momento. El mensaje es idéntico en ambos casos (RN-02.1) | 2 |
+| V72 | CU-02: la web nunca guarda el token (solo cookie HttpOnly, SameSite=Lax, Secure en producción); el token viaja en la respuesta para la APK, que lo usa como Bearer | 2 |
+| V73 | CU-02 paso 10: pantalla nueva "Elegí dónde entrar" (`/elegir-contexto`) para quien tiene escuelas activas o invitaciones pendientes; admin va a `/admin`; comprador sin escuelas, al catálogo. La ruta de retorno (`?volver=`) solo acepta rutas internas (RN-02.3). El admin no fusiona carrito (RN-02.4) | 2 |
 
 ---
 
@@ -304,6 +309,7 @@ Rama: `v2/fase2-esquema`. Todavía no está en `main`, así que no se aplicó en
 | ~~`institutional_teachers` → `institution_members`~~ — hecho en 0034 (CU-21). Quedan las columnas FK `institutional_teacher_id` de `game_sessions` / `institutional_assignments` | CU-23 a CU-26 |
 | `levels` → `educational_levels` | CU-30 / CU-05 |
 | ~~`users.role` `docente` → `buyer`~~ — hecho en 0050 (CU-01); la columna sigue llamándose `role`, solo cambió el valor del enum | — |
+| ~~`users.is_active` e índice de `login_attempts` por IP~~ — hecho en 0051 (CU-02) | — |
 | `user_tokens` → `auth_tokens` | CU-04 / CU-06 |
 | `teacher_profiles.email_notifications` → `notify_offers`; retirar `level_id`, `subject_id`, `school_name` | CU-05 |
 | `products.stock` → `retail_stock`, `price` → `retail_price`, `name` → `title`; umbral mayorista ≥ 2; NOT NULL de la ficha | CU-10 / CU-30 |

@@ -16,7 +16,7 @@ import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
 import { ActualizarPerfil } from '../../application/actualizar-perfil';
 import { SolicitarCambioEmail } from '../../application/solicitar-cambio-email';
-import { CUENTA_REPOSITORY, type CuentaRepository } from '../../domain/ports/cuenta.repository';
+import { type ContextoCuenta, CUENTA_REPOSITORY, type CuentaRepository } from '../../domain/ports/cuenta.repository';
 import {
   ContrasenaIncorrecta,
   EmailIgualAlActual,
@@ -79,6 +79,13 @@ export class MeController {
       materia: perfilPersistido?.materia ?? null,
       institucion: perfilPersistido?.institucion ?? null,
     };
+  }
+
+  /** CU-02 paso 7 y A1 · Contextos de la cuenta: escuelas activas, invitaciones pendientes y si es admin. */
+  @Get('contexto')
+  async contexto(@Req() req: RequestAutenticada): Promise<ContextoCuenta> {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    return this.cuentas.contextoDe(req.autenticado.id);
   }
 
   @Put()

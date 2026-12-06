@@ -146,10 +146,14 @@ export class CarritoController {
   @Post('fusionar')
   @HttpCode(200)
   @UseGuards(AuthGuard)
-  fusionarCarrito(
+  async fusionarCarrito(
     @Req() req: RequestAutenticada,
     @Body(new ZodValidationPipe(fusionarSchema)) body: FusionarInput,
   ): Promise<CarritoView & { ajustes: AjusteFusion[] }> {
+    // CU-02 RN-02.4 / A5: una cuenta admin no absorbe el carrito anónimo del navegador.
+    if (req.autenticado?.es_admin === true) {
+      return { ...(await this.ver.ejecutar(this.cuentaId(req))), ajustes: [] };
+    }
     return this.fusionar.ejecutar(this.cuentaId(req), body.lineas);
   }
 

@@ -8,6 +8,8 @@ export interface DatosCuenta {
   readonly apellido: string;
   readonly estado: EstadoCuenta;
   readonly esAdmin: boolean;
+  /** CU-02 A4: una cuenta desactivada no puede iniciar sesión. */
+  readonly activa?: boolean;
 }
 
 export interface PerfilCuenta {
@@ -44,6 +46,9 @@ export class Cuenta {
   }
   get esAdmin(): boolean {
     return this.datos.esAdmin;
+  }
+  get activa(): boolean {
+    return this.datos.activa ?? true;
   }
 
   /** El correo aún no fue confirmado. La verificación NO condiciona el acceso (addendum II §2). */

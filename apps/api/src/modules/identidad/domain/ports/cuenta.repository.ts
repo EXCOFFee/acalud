@@ -42,6 +42,23 @@ export interface CuentaRepository {
   existeNivel(nombre: string): Promise<boolean>;
   /** ¿Existe una materia con ese nombre en `subjects`? (sin distinguir mayúsculas) */
   existeMateria(nombre: string): Promise<boolean>;
+  /**
+   * CU-02 paso 7: contextos a los que puede entrar la cuenta. Escuelas activas donde es miembro
+   * activo (con su rol) y cuántas invitaciones pendientes tiene (CU-21, misma regla que su bandeja).
+   */
+  contextoDe(cuentaId: string): Promise<ContextoCuenta>;
+}
+
+export interface EscuelaDeCuenta {
+  id: string;
+  nombre: string;
+  rol: 'encargado' | 'docente';
+}
+
+export interface ContextoCuenta {
+  es_admin: boolean;
+  escuelas: EscuelaDeCuenta[];
+  invitaciones_pendientes: number;
 }
 
 export const CUENTA_REPOSITORY = Symbol('CuentaRepository');
@@ -54,6 +71,8 @@ export interface IntentosLoginRepository {
   registrar(email: string, ip: string | null, resultado: ResultadoIntento): Promise<void>;
   /** Intentos fallidos para ese email desde el instante dado (ventana del bloqueo). */
   contarFallosDesde(email: string, desde: Date): Promise<number>;
+  /** Intentos fallidos desde esa IP, para cualquier correo (CU-02 A3, V69). */
+  contarFallosDesdeIp(ip: string, desde: Date): Promise<number>;
 }
 
 export const INTENTOS_LOGIN_REPOSITORY = Symbol('IntentosLoginRepository');

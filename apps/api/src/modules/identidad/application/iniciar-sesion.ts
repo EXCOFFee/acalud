@@ -1,10 +1,10 @@
 import type { PerfilCuenta } from '../domain/cuenta';
 import { normalizarEmail } from '../domain/email';
-import { CredencialesInvalidas, CuentaBloqueada } from '../domain/errores';
-import type { CuentaRepository, IntentosLoginRepository } from '../domain/ports/cuenta.repository';
+import { CredencialesInvalidas, CuentaBloqueada, CuentaDesactivada } from '../domain/errores';
+import type { ContextoCuenta, CuentaRepository, IntentosLoginRepository } from '../domain/ports/cuenta.repository';
 import type { GeneradorTokenOpaco, HasherContrasena, Reloj } from '../domain/ports/servicios';
 import type { UnidadDeTrabajo } from '../domain/ports/unidad-de-trabajo';
-import { estaBloqueadoPorIntentos, ventanaDesde } from '../domain/politica-bloqueo';
+import { estaBloqueadoPorIntentos, ipBloqueada, ventanaDesde } from '../domain/politica-bloqueo';
 
 export interface IniciarSesionInput {
   email: string;
@@ -14,21 +14,29 @@ export interface IniciarSesionInput {
 }
 
 export interface SesionCreada {
-  token: string; // token opaco: va como Bearer (APK) y como cookie httpOnly (web)
+  token: string; // token opaco: cookie HttpOnly en la web, Bearer en la APK
   perfil: PerfilCuenta;
   capacidadesLimitadas: boolean;
+  /** CU-02 paso 7: a qué contextos puede entrar (decide la redirección del paso 10). */
+  contexto: ContextoCuenta;
 }
 
 const VIGENCIA_SESION_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
- * CU-02 · Iniciar sesión. Verifica credenciales en tiempo constante y aplica el bloqueo por
- * fuerza bruta (RN-007: tres intentos, quince minutos) contando los fallos recientes en
- * `login_attempts`. La sesión es opaca con estado en el servidor (ADR-004): el token se
- * transporta dual —cookie en web, Bearer en la APK—. Mensajes genéricos (anti-enumeración).
+ * CU-02 (v2) · Iniciar sesión.
  *
- * Cada intento se asienta en `login_attempts`, exitoso o fallido: sostiene el bloqueo y deja
- * el rastro auditable con el que se resuelve `last_login` (RN-003).
+ *  1. Bloqueo vigente (A3, V69): 5 fallos por correo o 30 por IP en 15 minutos. Con el bloqueo
+ *     vigente no se evalúan credenciales.
+ *  2. Credenciales en tiempo constante (A2): con un correo inexistente se calcula igual un hash.
+ *     El mensaje es el mismo exista o no la cuenta (RN-02.1).
+ *  3. Cuenta desactivada (A4): se informa solo DESPUÉS de comprobar la contraseña, para no revelar
+ *     a un tercero qué correos tienen cuenta.
+ *  4. Éxito: último acceso, sesión y auditoría `user_logged_in` en una transacción (RNF-03).
+ *
+ * Auditoría (V71): `login_failed` se asienta cuando la cuenta existe; los intentos con correos
+ * inexistentes quedan en `login_attempts` (correo, IP y momento), porque `audit_log` exige una
+ * entidad a la que apuntar.
  */
 export class IniciarSesion {
   constructor(
@@ -43,14 +51,16 @@ export class IniciarSesion {
   async ejecutar(input: IniciarSesionInput): Promise<SesionCreada> {
     const email = normalizarEmail(input.email);
     const ahora = this.reloj.ahora();
+    const desde = ventanaDesde(ahora);
 
-    // Bloqueo vigente: no se evalúan credenciales ni se extiende el bloqueo (A3).
-    const fallosPrevios = await this.intentos.contarFallosDesde(email, ventanaDesde(ahora));
+    const fallosPrevios = await this.intentos.contarFallosDesde(email, desde);
     if (estaBloqueadoPorIntentos(fallosPrevios)) throw new CuentaBloqueada();
+    if (input.ip !== null && ipBloqueada(await this.intentos.contarFallosDesdeIp(input.ip, desde))) {
+      throw new CuentaBloqueada();
+    }
 
     const cuenta = await this.cuentas.buscarPorEmail(email);
     if (cuenta === null) {
-      // Anti-enumeración por timing: se ejecuta el hash igual, con un dummy.
       await this.hasher.verificar(await this.hasher.hashDummy(), input.contrasena);
       await this.intentos.registrar(email, input.ip, 'failed');
       throw new CredencialesInvalidas();
@@ -60,20 +70,38 @@ export class IniciarSesion {
     if (!passwordOk) {
       await this.intentos.registrar(email, input.ip, 'failed');
       const recienBloqueada = estaBloqueadoPorIntentos(fallosPrevios + 1);
-      if (recienBloqueada) {
-        // Aviso al titular de la cuenta, una sola vez: es el intento que gatilla el bloqueo.
-        await this.uow.transaccion(async (repos) => {
-          await repos.outbox.encolar({ tipo: 'aviso-bloqueo', destinatario: email, payload: {} });
+      await this.uow.transaccion(async (repos) => {
+        await repos.auditoria.registrar({
+          tipo: 'login_failed',
+          sujetoTipo: 'users',
+          sujetoId: cuenta.id,
+          modulo: 'auth',
+          datos: { motivo: 'credenciales', bloqueo: recienBloqueada },
+          ip: input.ip,
         });
-      }
-      // Si este intento alcanzó el umbral, el mensaje ya informa el bloqueo (A2.6 → A3).
+        // Aviso al titular, una sola vez: es el intento que dispara el bloqueo.
+        if (recienBloqueada) await repos.outbox.encolar({ tipo: 'aviso-bloqueo', destinatario: email, payload: {} });
+      });
       throw recienBloqueada ? new CuentaBloqueada() : new CredencialesInvalidas();
+    }
+
+    if (!cuenta.activa) {
+      await this.uow.transaccion((repos) =>
+        repos.auditoria.registrar({
+          tipo: 'login_failed',
+          sujetoTipo: 'users',
+          sujetoId: cuenta.id,
+          modulo: 'auth',
+          datos: { motivo: 'cuenta_desactivada' },
+          ip: input.ip,
+        }),
+      );
+      throw new CuentaDesactivada();
     }
 
     await this.intentos.registrar(email, input.ip, 'success');
 
-    // Éxito: registra el último acceso (RN-003), crea la sesión y audita, todo atómico.
-    return this.uow.transaccion(async (repos) => {
+    const sesion = await this.uow.transaccion(async (repos) => {
       await repos.cuentas.registrarUltimoLogin(cuenta.id, ahora);
       const token = this.generador.generar();
       await repos.sesiones.crear({
@@ -84,17 +112,22 @@ export class IniciarSesion {
         expiraEn: new Date(ahora.getTime() + VIGENCIA_SESION_MS),
       });
       await repos.auditoria.registrar({
-        tipo: 'SesionIniciada',
-        sujetoTipo: 'cuenta',
+        tipo: 'user_logged_in',
+        sujetoTipo: 'users',
         sujetoId: cuenta.id,
+        actorId: cuenta.id,
+        modulo: 'auth',
         datos: { ip: input.ip, userAgent: input.userAgent },
         ip: input.ip,
       });
-      return {
-        token: token.valor,
-        perfil: cuenta.aPerfil(),
-        capacidadesLimitadas: cuenta.capacidadesLimitadas,
-      };
+      return token.valor;
     });
+
+    return {
+      token: sesion,
+      perfil: cuenta.aPerfil(),
+      capacidadesLimitadas: cuenta.capacidadesLimitadas,
+      contexto: await this.cuentas.contextoDe(cuenta.id),
+    };
   }
 }

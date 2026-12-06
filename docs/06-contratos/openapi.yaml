@@ -281,12 +281,13 @@ paths:
   /auth/sesion:
     post:
       tags: [identidad]
-      summary: Iniciar sesión (CU-02)
+      summary: Iniciar sesión (CU-02 v2)
       description: >
-        Sesión opaca server-side (ADR-004), transporte dual: el token sale en la cookie
-        httpOnly (web) y en el cuerpo (APK → Bearer). Vigencia 7 días deslizante. Bloqueo por
-        fuerza bruta: 3 fallos en 15 minutos (RN-007). Mensajes genéricos y tiempo constante
-        (anti-enumeración).
+        Sesión opaca server-side (ADR-004). La web usa solo la cookie HttpOnly y nunca guarda el
+        token; la APK lo toma del cuerpo y lo envía como Bearer (V72). Vigencia 7 días deslizante.
+        Bloqueo por fuerza bruta (V69): 5 fallos por correo o 30 por IP en 15 minutos. Mensaje
+        idéntico exista o no el correo y tiempo constante (RN-02.1). `contexto` indica a dónde
+        redirigir (paso 10).
       operationId: iniciarSesion
       security: []
       requestBody:
@@ -306,11 +307,26 @@ paths:
             Set-Cookie: { $ref: '#/components/headers/SetCookieSesion' }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SesionIniciada' }
-        '401': { $ref: '#/components/responses/Problem401' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SesionIniciada'
+                  - type: object
+                    required: [contexto]
+                    properties:
+                      contexto: { $ref: '#/components/schemas/ContextoCuenta' }
+        '401':
+          description: 'Correo o contraseña incorrectos (type urn:acalud:problema:credenciales-invalidas)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403':
+          description: 'Cuenta desactivada (type urn:acalud:problema:cuenta-desactivada)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '422': { $ref: '#/components/responses/Problem422' }
         '423':
-          description: Cuenta temporalmente bloqueada por intentos fallidos
+          description: 'Ingreso bloqueado por intentos fallidos (type urn:acalud:problema:cuenta-bloqueada)'
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -325,6 +341,20 @@ paths:
       responses:
         '204':
           description: Sesión cerrada (o no había)
+
+  /me/contexto:
+    get:
+      tags: [identidad]
+      summary: Contextos a los que puede entrar la cuenta (CU-02 paso 7, A1)
+      description: Escuelas activas donde es miembro activo (con su rol), invitaciones pendientes y si es admin.
+      operationId: verContextoCuenta
+      responses:
+        '200':
+          description: Contexto de la cuenta
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContextoCuenta' }
+        '401': { $ref: '#/components/responses/Problem401' }
 
   /me:
     get:
@@ -7319,6 +7349,22 @@ components:
         contrasena: { type: string, minLength: 8, maxLength: 128, description: 'CU-01: con al menos una mayúscula, una minúscula y un número' }
         confirmar_contrasena: { type: string, description: 'Debe coincidir con la contraseña' }
         acepta_terminos: { type: boolean, description: 'Debe ser true (Términos y Política de Privacidad, Ley 25.326)' }
+
+    ContextoCuenta:
+      type: object
+      required: [es_admin, escuelas, invitaciones_pendientes]
+      properties:
+        es_admin: { type: boolean }
+        escuelas:
+          type: array
+          items:
+            type: object
+            required: [id, nombre, rol]
+            properties:
+              id: { type: string, format: uuid }
+              nombre: { type: string }
+              rol: { type: string, enum: [encargado, docente] }
+        invitaciones_pendientes: { type: integer, minimum: 0 }
 
     SesionRegistrada:
       allOf:

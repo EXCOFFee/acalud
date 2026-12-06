@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { Cuenta } from '../../domain/cuenta';
 import type {
+  ContextoCuenta,
   CuentaRepository,
   DatosNuevaCuenta,
   DatosPerfilCuenta,
@@ -16,9 +17,10 @@ interface FilaUsuario {
   full_name: string;
   email_verified: boolean;
   role: 'buyer' | 'admin';
+  is_active: boolean;
 }
 
-const COLUMNAS = `id, email, password_hash, full_name, email_verified, role`;
+const COLUMNAS = `id, email, password_hash, full_name, email_verified, role, is_active`;
 
 /**
  * El esquema objetivo guarda un único `full_name`; el dominio todavía distingue nombre y
@@ -39,6 +41,7 @@ function aCuenta(fila: FilaUsuario): Cuenta {
     apellido,
     estado: fila.email_verified ? 'verificada' : 'no_verificada',
     esAdmin: fila.role === 'admin',
+    activa: fila.is_active,
   });
 }
 
@@ -148,5 +151,38 @@ export class CuentaRepositoryPg implements CuentaRepository {
   async existeMateria(nombre: string): Promise<boolean> {
     const r = await this.db.query(`SELECT 1 FROM subjects WHERE lower(name) = lower($1)`, [nombre]);
     return (r.rowCount ?? 0) > 0;
+  }
+
+  /**
+   * CU-02 paso 7. Solo escuelas activas. Las invitaciones se cuentan con la misma regla que la
+   * bandeja del docente (CU-21 A3, V8): por cuenta, o por correo si la cuenta lo tiene verificado.
+   * Usa idx_institution_members_user (RNF-05).
+   */
+  async contextoDe(cuentaId: string): Promise<ContextoCuenta> {
+    const u = await this.db.query<{ role: string; email: string; email_verified: boolean }>(
+      `SELECT role::text AS role, email, email_verified FROM users WHERE id = $1`,
+      [cuentaId],
+    );
+    const cuenta = u.rows[0];
+    if (cuenta === undefined) return { es_admin: false, escuelas: [], invitaciones_pendientes: 0 };
+    const escuelas = await this.db.query<{ id: string; nombre: string; rol: 'encargado' | 'docente' }>(
+      `SELECT i.id, i.legal_name AS nombre, m.role AS rol
+         FROM institution_members m JOIN institutions i ON i.id = m.institution_id
+        WHERE m.user_id = $1 AND m.status = 'active' AND i.status = 'active'
+        ORDER BY lower(i.legal_name)`,
+      [cuentaId],
+    );
+    const invitaciones = await this.db.query<{ n: number }>(
+      `SELECT count(*)::int AS n
+         FROM institution_members m JOIN institutions i ON i.id = m.institution_id
+        WHERE m.status = 'invited' AND i.status = 'active'
+          AND (m.user_id = $1 OR ($3::boolean AND m.user_id IS NULL AND lower(m.invited_email) = lower($2)))`,
+      [cuentaId, cuenta.email, cuenta.email_verified],
+    );
+    return {
+      es_admin: cuenta.role === 'admin',
+      escuelas: escuelas.rows,
+      invitaciones_pendientes: invitaciones.rows[0]?.n ?? 0,
+    };
   }
 }

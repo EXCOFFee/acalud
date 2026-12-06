@@ -164,6 +164,24 @@ async function subirMultipart<T>(ruta: string, campo: string, archivo: File): Pr
   return (await res.json()) as T;
 }
 
+/** CU-02 paso 7 · A qué contextos puede entrar la cuenta (decide la redirección tras ingresar). */
+export interface ContextoCuenta {
+  es_admin: boolean;
+  escuelas: { id: string; nombre: string; rol: 'encargado' | 'docente' }[];
+  invitaciones_pendientes: number;
+}
+
+/** CU-01/CU-02 A5 · Ajustes del carrito al fusionarlo; la barra los muestra una vez al entrar a la tienda. */
+export const CLAVE_AJUSTES_CARRITO = 'acalud_ajustes_carrito';
+function recordarAjustes(ajustes: AjusteCarrito[]): void {
+  if (ajustes.length === 0) return;
+  try {
+    sessionStorage.setItem(CLAVE_AJUSTES_CARRITO, JSON.stringify(ajustes));
+  } catch {
+    /* sin sessionStorage: el aviso se pierde, el carrito igual quedó bien */
+  }
+}
+
 export interface PerfilPropio {
   nombre: string;
   apellido: string;
@@ -1845,12 +1863,23 @@ export const api = {
   },
   /** CU-01 A5/A6 · Pide un correo de verificación nuevo (invalida el anterior). */
   reenviarVerificacion: () => pedir<{ mensaje: string; ya_verificada: boolean }>('POST', '/auth/verificacion/reenvio'),
+  /**
+   * CU-02 v2 · En la web la sesión viaja solo en la cookie HttpOnly: el token del cuerpo se ignora
+   * (lo guarda únicamente la APK). Un admin no absorbe el carrito del navegador (RN-02.4): se descarta.
+   */
   login: async (d: { email: string; contrasena: string }) => {
-    const r = await pedir<{ token: string; capacidades_limitadas: boolean }>('POST', '/auth/sesion', d);
+    const r = await pedir<{ token: string; capacidades_limitadas: boolean; contexto: ContextoCuenta }>('POST', '/auth/sesion', d);
     guardarTokenSesion(r.token); // no-op en web; guarda el Bearer en la APK
-    await fusionarCarritoLocal();
-    return r;
+    if (r.contexto.es_admin) {
+      vaciarCarritoLocal();
+      avisarCambioCarrito(0);
+    } else {
+      recordarAjustes(await fusionarCarritoLocal());
+    }
+    return { capacidades_limitadas: r.capacidades_limitadas, contexto: r.contexto };
   },
+  /** CU-02 A1 y selector de contexto. */
+  contexto: () => pedir<ContextoCuenta>('GET', '/me/contexto'),
   verificar: async (token: string) => {
     const r = await pedir<{ token: string; capacidades_limitadas: boolean }>('POST', '/auth/verificacion', { token });
     guardarTokenSesion(r.token);

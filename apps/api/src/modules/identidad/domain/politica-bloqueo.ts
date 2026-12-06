@@ -1,13 +1,15 @@
 /**
- * Política de bloqueo por fuerza bruta (CU-02 A2.6/A3.1-A3.2 y RN-007): al superar tres
- * intentos fallidos para el mismo email, el ingreso queda bloqueado quince minutos.
+ * Política de bloqueo por fuerza bruta (CU-02 v2 A3, V69).
+ *
+ *  · Por correo: 5 intentos fallidos en 15 minutos bloquean ese correo (el ejemplo del CU).
+ *  · Por IP: 30 fallos en 15 minutos bloquean esa dirección. El tope es alto a propósito: muchas
+ *    escuelas salen a internet por una sola IP y no deben quedar todas afuera por un docente.
  *
  * El estado NO se guarda en la fila del usuario: se calcula contando los intentos fallidos
- * recientes en `login_attempts` (decisión Δ3). Además de responder al esquema, el registro es
- * auditable —informa desde qué dirección y con qué frecuencia se intentó—, en línea con
- * RNF-SIS-016.
+ * recientes en `login_attempts` (decisión Δ3), que además deja el rastro de dirección y frecuencia.
  */
-export const UMBRAL_INTENTOS_FALLIDOS = 3;
+export const UMBRAL_INTENTOS_FALLIDOS = 5;
+export const UMBRAL_FALLOS_POR_IP = 30;
 export const VENTANA_BLOQUEO_MS = 15 * 60 * 1000;
 
 export type ResultadoIntento = 'success' | 'failed';
@@ -17,7 +19,12 @@ export function ventanaDesde(ahora: Date): Date {
   return new Date(ahora.getTime() - VENTANA_BLOQUEO_MS);
 }
 
-/** ¿La cantidad de fallos recientes alcanza el umbral que bloquea el ingreso? */
+/** ¿La cantidad de fallos recientes de un correo alcanza el umbral que bloquea el ingreso? */
 export function estaBloqueadoPorIntentos(fallosRecientes: number): boolean {
   return fallosRecientes >= UMBRAL_INTENTOS_FALLIDOS;
+}
+
+/** ¿La cantidad de fallos recientes desde una IP alcanza su umbral? */
+export function ipBloqueada(fallosRecientes: number): boolean {
+  return fallosRecientes >= UMBRAL_FALLOS_POR_IP;
 }

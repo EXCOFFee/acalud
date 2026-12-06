@@ -10,9 +10,11 @@ import {
   CorreoYaRegistrado,
   CredencialesInvalidas,
   CuentaBloqueada,
+  CuentaDesactivada,
   DatosRegistroInvalidos,
   TokenInvalido,
 } from '../../domain/errores';
+import type { ContextoCuenta } from '../../domain/ports/cuenta.repository';
 import { MENSAJE_REGISTRO_OK } from '../../domain/registro';
 import { CerrarSesion } from '../../application/cerrar-sesion';
 import { ConfirmarCambioEmail } from '../../application/confirmar-cambio-email';
@@ -42,6 +44,9 @@ const VIGENCIA_SESION_MS = 7 * 24 * 60 * 60 * 1000; // PA-05
 
 export const PROBLEMA_CORREO_REGISTRADO = 'urn:acalud:problema:correo-registrado';
 export const PROBLEMA_REGISTRO_INVALIDO = 'urn:acalud:problema:registro-invalido';
+export const PROBLEMA_CREDENCIALES = 'urn:acalud:problema:credenciales-invalidas';
+export const PROBLEMA_CUENTA_BLOQUEADA = 'urn:acalud:problema:cuenta-bloqueada';
+export const PROBLEMA_CUENTA_DESACTIVADA = 'urn:acalud:problema:cuenta-desactivada';
 
 /** RNF-02: tope de altas por IP y hora (ajustable con ACALUD_LIMITE_REGISTRO_POR_HORA). */
 const limiteRegistro = limiteDeTasa({ nombre: 'registro', variableMax: 'ACALUD_LIMITE_REGISTRO_POR_HORA', maxPorDefecto: 10, ventanaMs: 60 * 60 * 1000 });
@@ -68,10 +73,13 @@ function mapearError(error: unknown): never {
     throw new HttpException({ type: PROBLEMA_CORREO_REGISTRADO, title: 'Correo ya registrado', detail: error.message }, 409);
   }
   if (error instanceof CredencialesInvalidas) {
-    throw new HttpException({ title: 'No autorizado', detail: error.message }, 401);
+    throw new HttpException({ type: PROBLEMA_CREDENCIALES, title: 'No autorizado', detail: error.message }, 401);
   }
   if (error instanceof CuentaBloqueada) {
-    throw new HttpException({ title: 'Cuenta bloqueada', detail: error.message }, 423);
+    throw new HttpException({ type: PROBLEMA_CUENTA_BLOQUEADA, title: 'Ingreso bloqueado', detail: error.message }, 423);
+  }
+  if (error instanceof CuentaDesactivada) {
+    throw new HttpException({ type: PROBLEMA_CUENTA_DESACTIVADA, title: 'Cuenta desactivada', detail: error.message }, 403);
   }
   if (error instanceof TokenInvalido) {
     throw new HttpException({ title: 'Enlace inválido', detail: error.message }, 410);
@@ -192,14 +200,18 @@ export class AuthController {
     return { mensaje: '¡Correo electrónico actualizado exitosamente!' };
   }
 
-  /** CU-002. Sesión dual: token en el cuerpo (Bearer/APK) + cookie httpOnly (web). */
+  /**
+   * CU-02 (v2). La web usa solo la cookie HttpOnly (nunca guarda el token: V72); la APK toma el
+   * token del cuerpo y lo manda como Bearer, porque su WebView es de otro origen. `contexto` le
+   * dice al cliente a dónde redirigir (paso 10).
+   */
   @Post('sesion')
   @HttpCode(200)
   async login(
     @Body(new ZodValidationPipe(loginSchema)) input: LoginInput,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<RespuestaLogin> {
+  ): Promise<RespuestaLogin & { contexto: ContextoCuenta }> {
     try {
       const sesion = await this.iniciar.ejecutar({
         email: input.email,
@@ -212,6 +224,7 @@ export class AuthController {
         token: sesion.token,
         cuenta: sesion.perfil,
         capacidades_limitadas: sesion.capacidadesLimitadas,
+        contexto: sesion.contexto,
       };
     } catch (error) {
       mapearError(error);

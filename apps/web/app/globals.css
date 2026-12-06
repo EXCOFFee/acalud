@@ -2990,3 +2990,82 @@ main:focus {
 .checkout__resumen-final {
   margin-top: 1rem;
 }
+
+/* ---------- CU-02 A6: aviso de correo sin verificar ---------- */
+.aviso-verificacion {
+  background: color-mix(in oklab, var(--marca) 10%, var(--superficie));
+  border-block-end: 1px solid var(--borde);
+  padding: 0.55rem clamp(1rem, 4vw, 2rem);
+  font-size: 0.9rem;
+}
+.aviso-verificacion p {
+  margin: 0;
+}
+.aviso-verificacion__estado:empty {
+  display: none;
+}
+.enlace-boton {
+  background: none;
+  border: 0;
+  padding: 0.2rem 0;
+  min-height: 1.5rem;
+  color: var(--marca);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+.enlace-boton:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.enlace-boton:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+/* ---------- CU-02 paso 10: selector de contexto ---------- */
+.contextos {
+  list-style: none;
+  margin: 1.2rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.9rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+}
+.contexto {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-height: 4.5rem;
+  padding: 1rem 1.1rem;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sombra);
+  color: var(--tinta);
+  text-decoration: none;
+}
+.contexto:hover {
+  border-color: var(--marca);
+}
+.contexto:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: 3px;
+}
+.contexto svg {
+  color: var(--marca);
+  flex: none;
+}
+.contexto__texto {
+  display: grid;
+  gap: 0.15rem;
+}
+.contexto__titulo {
+  font-weight: 700;
+}
+.contexto__detalle {
+  font-size: 0.85rem;
+  color: var(--tinta-suave);
+}

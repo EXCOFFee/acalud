@@ -13,7 +13,7 @@ export class ContrasenaFiltrada extends ErrorDeDominio {
 export class CredencialesInvalidas extends ErrorDeDominio {
   readonly clase = 'BUSINESS_RULE' as const;
   constructor() {
-    super('Email o contraseña incorrectos');
+    super('El correo electrónico o la contraseña son incorrectos.');
   }
 }
 
@@ -21,7 +21,7 @@ export class CredencialesInvalidas extends ErrorDeDominio {
 export class CuentaBloqueada extends ErrorDeDominio {
   readonly clase = 'BUSINESS_RULE' as const;
   constructor() {
-    super('Cuenta temporalmente bloqueada');
+    super('Superaste el máximo de intentos fallidos. Esperá unos minutos o restablecé tu contraseña.');
   }
 }
 
@@ -87,5 +87,13 @@ export class CorreoYaRegistrado extends ErrorDeDominio {
   readonly clase = 'BUSINESS_RULE' as const;
   constructor() {
     super(MENSAJE_CORREO_REGISTRADO);
+  }
+}
+
+/** CU-02 A4: la cuenta existe y la contraseña es correcta, pero está desactivada. → 403 */
+export class CuentaDesactivada extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Tu cuenta se encuentra desactivada. Contactá al soporte de Acalud para más información.');
   }
 }

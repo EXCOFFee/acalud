@@ -26,4 +26,13 @@ export class IntentosLoginRepositoryPg implements IntentosLoginRepository {
     );
     return r.rows[0]?.n ?? 0;
   }
+
+  async contarFallosDesdeIp(ip: string, desde: Date): Promise<number> {
+    const r = await this.db.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM login_attempts
+        WHERE ip_address = $1 AND result = 'failed' AND attempted_at >= $2`,
+      [ip, desde],
+    );
+    return r.rows[0]?.n ?? 0;
+  }
 }

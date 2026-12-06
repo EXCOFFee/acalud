@@ -1,41 +1,72 @@
 'use client';
 
-import { type ChangeEvent, type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AuthShell } from '@/components/auth-shell';
 import { Alerta, Campo } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
+import { destinoTrasIngreso, volverDeLaUrl } from '@/lib/destino';
 
+type ErroresLogin = { email?: string | undefined; contrasena?: string | undefined };
+type ErrorIngreso = { texto: string; recuperar?: boolean } | null;
+
+/**
+ * CU-02 (v2) · Iniciar sesión. Un único ingreso para comprador, docente, encargado y admin; el
+ * servidor devuelve el contexto de la cuenta y la pantalla elige el destino (paso 10).
+ * Modern Web Guidance (autofill-sign-in-form): `autocomplete="username"` y `current-password`,
+ * ambos `required`, contraseña con botón para mostrarla y enlace a "¿Olvidaste tu contraseña?".
+ */
 export default function LoginPage() {
   const router = useRouter();
   const [datos, setDatos] = useState({ email: '', contrasena: '' });
-  const [error, setError] = useState<string | null>(null);
+  const [errores, setErrores] = useState<ErroresLogin>({});
+  const [error, setError] = useState<ErrorIngreso>(null);
   const [cargando, setCargando] = useState(false);
+  const [registro, setRegistro] = useState('/registro');
 
-  const set =
-    (campo: keyof typeof datos) =>
-    (e: ChangeEvent<HTMLInputElement>): void =>
-      setDatos((d) => ({ ...d, [campo]: e.target.value }));
+  useEffect(() => {
+    const volver = volverDeLaUrl();
+    if (volver) setRegistro(`/registro?volver=${encodeURIComponent(volver)}`);
+    // A1 · con una sesión vigente no se piden credenciales: se va al destino de su rol.
+    api
+      .contexto()
+      .then((c) => router.replace(destinoTrasIngreso(c, volver)))
+      .catch(() => undefined);
+  }, [router]);
+
+  function validar(): ErroresLogin {
+    const e: ErroresLogin = {};
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(datos.email.trim())) e.email = 'Ingresá un correo electrónico válido, con el formato vos@escuela.edu.ar.';
+    if (datos.contrasena === '') e.contrasena = 'Ingresá tu contraseña.';
+    return e;
+  }
 
   async function enviar(e: FormEvent<HTMLFormElement>): Promise<void> {
     e.preventDefault();
     setError(null);
+    // A7 · campos incompletos o correo con formato inválido: se marca el campo y no se envía.
+    const hallados = validar();
+    setErrores(hallados);
+    if (hallados.email || hallados.contrasena) {
+      document.getElementById(hallados.email ? 'email' : 'contrasena')?.focus();
+      return;
+    }
     setCargando(true);
     try {
-      await api.login(datos);
-      // Volver a donde el usuario venía (ej. /carrito); solo rutas internas (anti open-redirect).
-      const volver = new URLSearchParams(window.location.search).get('volver');
-      router.push(volver && volver.startsWith('/') ? volver : '/cuenta');
+      const r = await api.login(datos);
+      router.replace(destinoTrasIngreso(r.contexto, volverDeLaUrl()));
     } catch (err) {
-      if (err instanceof ApiError) {
-        if (err.status === 401) setError('Email o contraseña incorrectos.');
-        else if (err.status === 423)
-          setError('Cuenta bloqueada temporalmente por seguridad. Probá en unos minutos.');
-        else setError('No pudimos iniciar sesión. Intentá otra vez.');
+      // A2 · se borra la contraseña y se conserva el correo.
+      setDatos((d) => ({ ...d, contrasena: '' }));
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        setError({ texto: err.problema.detail ?? 'El correo electrónico o la contraseña son incorrectos.' });
+      } else if (err instanceof ApiError && err.status === 423) {
+        setError({ texto: err.problema.detail ?? 'Superaste el máximo de intentos fallidos.', recuperar: true });
       } else {
-        setError('No pudimos conectar. Revisá tu conexión.');
+        setError({ texto: 'No pudimos iniciar tu sesión en este momento. Intentá nuevamente.' });
       }
+      document.getElementById('contrasena')?.focus();
       setCargando(false);
     }
   }
@@ -43,33 +74,56 @@ export default function LoginPage() {
   return (
     <AuthShell
       titulo="Ingresar"
-      bajada="Volvé a tu cuenta de docente."
+      bajada="Un solo ingreso para la tienda y para las escuelas donde trabajás."
       pie={
         <>
-          ¿No tenés cuenta? <Link href="/registro">Creá una</Link>
+          ¿No tenés cuenta? <Link href={registro}>Creá una</Link>
         </>
       }
     >
-      <form onSubmit={enviar} noValidate>
-        {error ? <Alerta tipo="error">{error}</Alerta> : null}
+      <form onSubmit={(e) => void enviar(e)} noValidate>
+        {error ? (
+          <Alerta tipo="error">
+            {error.texto}
+            {error.recuperar ? (
+              <>
+                {' '}
+                <Link href="/recuperar">Restablecer mi contraseña</Link>
+              </>
+            ) : null}
+          </Alerta>
+        ) : null}
         <Campo
           id="email"
-          etiqueta="Email"
+          name="email"
+          etiqueta="Correo electrónico"
           type="email"
-          autoComplete="email"
+          autoComplete="username"
+          spellCheck={false}
+          enterKeyHint="next"
           required
           placeholder="vos@escuela.edu.ar"
+          error={errores.email}
           value={datos.email}
-          onChange={set('email')}
+          onChange={(e) => {
+            setDatos((d) => ({ ...d, email: e.target.value }));
+            setErrores((x) => ({ ...x, email: undefined }));
+          }}
         />
         <Campo
           id="contrasena"
+          name="contrasena"
           etiqueta="Contraseña"
           type="password"
           autoComplete="current-password"
+          enterKeyHint="go"
           required
+          error={errores.contrasena}
           value={datos.contrasena}
-          onChange={set('contrasena')}
+          onChange={(e) => {
+            setDatos((d) => ({ ...d, contrasena: e.target.value }));
+            setErrores((x) => ({ ...x, contrasena: undefined }));
+          }}
         />
         <button className="boton boton--primario boton--bloque" type="submit" disabled={cargando}>
           {cargando ? 'Ingresando…' : 'Ingresar'}

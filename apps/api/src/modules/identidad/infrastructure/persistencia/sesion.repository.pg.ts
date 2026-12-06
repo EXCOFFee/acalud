@@ -40,7 +40,7 @@ export class SesionRepositoryPg implements SesionRepository {
       `SELECT s.id AS sesion_id, u.id, u.email, u.full_name, u.email_verified, u.role
          FROM sessions s
          JOIN users u ON u.id = s.user_id
-        WHERE s.token_hash = $1 AND s.expires_at > $2`,
+        WHERE s.token_hash = $1 AND s.expires_at > $2 AND u.is_active`,
       [tokenHash, ahora],
     );
     const fila = r.rows[0];
