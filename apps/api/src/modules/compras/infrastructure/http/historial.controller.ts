@@ -8,8 +8,6 @@ import { FiltroHistorialSchema, FiltroHistorialDto } from './esquemas';
 import {
   OrdenNoEncontrada,
   OrdenSinComprobante,
-  PedidoNoDespachado,
-  PedidoSinTracking,
   RangoDeFechasInvalido,
   ProveedorLogisticoNoDisponible,
 } from '../../domain/errores';
@@ -22,9 +20,6 @@ function mapearError(error: unknown): never {
   }
   if (error instanceof RangoDeFechasInvalido) {
     throw new HttpException({ title: 'Datos inválidos', detail: error.message }, 422);
-  }
-  if (error instanceof PedidoSinTracking || error instanceof PedidoNoDespachado) {
-    throw new HttpException({ title: 'Conflicto', detail: error.message }, 409);
   }
   if (error instanceof ProveedorLogisticoNoDisponible) {
     throw new HttpException({ title: 'Servicio no disponible', detail: error.message }, 503);
@@ -92,25 +87,15 @@ export class HistorialController {
     }
   }
 
-  // CU-13: RNF-009 — el código de tracking no va en la URL, se resuelve server-side desde order_id.
+  // CU-14: RNF-009 — el código de tracking no va en la URL, se resuelve server-side desde order_id.
+  // Siempre responde 200 con el estado interno; la falla del correo se informa dentro de `movimientos` (RN-14.4).
   @Get(':id/tracking')
   async tracking(@Req() req: RequestAutenticada, @Param('id') pedidoId: string) {
+    if (!UUID_RE.test(pedidoId)) throw new HttpException({ title: 'No encontrado', detail: 'No encontramos el pedido solicitado.' }, 404);
     try {
-      const seguimiento = await this.verSeguimiento.ejecutar(req.autenticado!.id, pedidoId);
-      return {
-        estado_actual: seguimiento.estadoActual,
-        eventos: seguimiento.eventos.map((e) => ({
-          estado: e.estado,
-          ubicacion: e.ubicacion,
-          descripcion: e.descripcion,
-          fecha: e.fecha,
-        })),
-        fecha_estimada_entrega: seguimiento.fechaEstimadaEntrega,
-        direccion_entrega: seguimiento.direccionEntrega,
-        ultima_actualizacion: seguimiento.ultimaActualizacion,
-        desde_cache: seguimiento.desdeCache,
-      };
+      return await this.verSeguimiento.ejecutar(req.autenticado!.id, pedidoId);
     } catch (error) {
+      if (error instanceof OrdenNoEncontrada) throw new HttpException({ title: 'No encontrado', detail: 'No encontramos el pedido solicitado.' }, 404);
       mapearError(error);
     }
   }

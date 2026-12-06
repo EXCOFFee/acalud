@@ -156,8 +156,12 @@ export const TRACKING_REPOSITORY = Symbol('TrackingRepository');
     { provide: SHIPPING_PROVIDER, useFactory: () => crearShippingProvider() },
     {
       provide: VerSeguimientoPedido,
+      // CU-14 A3 (V53, V59): dirección y horario del punto de retiro desde el entorno.
       useFactory: (repo: TrackingRepository, shipping: ShippingProvider): VerSeguimientoPedido =>
-        new VerSeguimientoPedido(repo, shipping),
+        new VerSeguimientoPedido(repo, shipping, {
+          direccion: process.env.ACALUD_PUNTO_RETIRO?.trim() || null,
+          horario: process.env.ACALUD_HORARIO_RETIRO?.trim() || null,
+        }),
       inject: [TRACKING_REPOSITORY, SHIPPING_PROVIDER],
     },
     {

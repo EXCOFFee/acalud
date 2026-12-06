@@ -1265,29 +1265,24 @@ paths:
   /pedidos/{pedido_id}/tracking:
     get:
       tags: [compras]
-      summary: Seguimiento logístico de un pedido propio (CU-13)
+      summary: Seguimiento logístico de un pedido propio (CU-14)
       description: >
-        El código de tracking se resuelve en el servidor (no viaja en la URL, RNF-009). Caché
-        de 5 min en `order_tracking_events` (RN-003); si el proveedor falla se devuelve el
-        último estado conocido (`desde_cache = true`, RNF-007). Con el adapter `tabla` no hay
-        proveedor de tracking: sin caché previa responde 503.
+        Solo lectura sobre las órdenes. Devuelve siempre el estado interno con los hitos de Acalud
+        (A2, A3, A4); si la orden está despachada con código, suma los movimientos del correo
+        (caché de 5 min y tope de 2 s, RNF-05). Si el correo falla, responde 200 con
+        `movimientos.estado = no_disponible` (o el último estado conocido con `desde_cache`) y
+        el código de seguimiento (RN-14.4, A5). El código no viaja en la URL.
       operationId: verSeguimientoPedido
       parameters:
         - { $ref: '#/components/parameters/pedido_id' }
       responses:
         '200':
-          description: Estado y eventos
+          description: Seguimiento del pedido
           content:
             application/json:
               schema: { $ref: '#/components/schemas/SeguimientoPedido' }
         '401': { $ref: '#/components/responses/Problem401' }
         '404': { $ref: '#/components/responses/Problem404' }
-        '409':
-          description: El pedido no tiene código de tracking o todavía no se despachó (A1/A4)
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
-        '503': { $ref: '#/components/responses/Problem503' }
 
   # ───────────────────────── INSTITUCIONAL ─────────────────────────
   /instituciones/mine:
@@ -7599,23 +7594,64 @@ components:
 
     SeguimientoPedido:
       type: object
-      required: [estado_actual, eventos, fecha_estimada_entrega, direccion_entrega, ultima_actualizacion, desde_cache]
+      required: [numero, estado, modalidad_envio, hitos, cancelado_en, mensaje, despacho, retiro, movimientos]
       properties:
-        estado_actual: { type: string }
-        eventos:
+        numero: { type: string }
+        estado: { $ref: '#/components/schemas/EstadoPedido' }
+        modalidad_envio: { $ref: '#/components/schemas/ModalidadEnvio' }
+        hitos:
           type: array
+          description: 'Línea de progreso de Acalud (bloque 1): creado, pagado, preparacion, despachado, entregado'
           items:
             type: object
-            required: [estado, ubicacion, descripcion, fecha]
+            required: [clave, fecha]
             properties:
-              estado: { type: string }
-              ubicacion: { type: [string, 'null'] }
-              descripcion: { type: string }
-              fecha: { type: [string, 'null'], format: date-time }
-        fecha_estimada_entrega: { type: [string, 'null'], description: Solo en respuesta fresca }
-        direccion_entrega: { type: [string, 'null'], description: Solo en respuesta fresca }
-        ultima_actualizacion: { type: [string, 'null'], format: date-time }
-        desde_cache: { type: boolean }
+              clave: { type: string, enum: [creado, pagado, preparacion, despachado, entregado] }
+              fecha: { type: [string, 'null'], format: date-time, description: 'null si todavía no ocurrió o no quedó registrado' }
+        cancelado_en: { type: [string, 'null'], format: date-time, description: Solo en pedidos cancelados (A4) }
+        mensaje: { type: [string, 'null'], description: 'Mensaje informativo según el estado (A2, A5)' }
+        despacho:
+          description: Datos de despacho por correo (bloque 2); null si el pedido no se despachó por correo
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [operador, tracking_code, enlace_oficial, direccion_destino]
+              properties:
+                operador: { type: string }
+                tracking_code: { type: [string, 'null'] }
+                enlace_oficial: { type: string, description: Portal oficial del correo como respaldo }
+                direccion_destino: { type: [string, 'null'] }
+        retiro:
+          description: Retiro en el punto Acalud (A3); null en envíos por correo
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [direccion, horario, codigo_orden]
+              properties:
+                direccion: { type: [string, 'null'] }
+                horario: { type: [string, 'null'] }
+                codigo_orden: { type: string }
+        movimientos:
+          type: object
+          description: Movimientos informados por el correo (bloque 3)
+          required: [estado, estado_actual, eventos, fecha_estimada_entrega, desde_cache, ultima_actualizacion]
+          properties:
+            estado: { type: string, enum: [ok, sin_eventos, no_disponible, no_aplica] }
+            estado_actual: { type: [string, 'null'] }
+            eventos:
+              type: array
+              description: Cronología inversa, el más reciente primero
+              items:
+                type: object
+                required: [estado, ubicacion, descripcion, fecha]
+                properties:
+                  estado: { type: string }
+                  ubicacion: { type: [string, 'null'] }
+                  descripcion: { type: string }
+                  fecha: { type: [string, 'null'], format: date-time }
+            fecha_estimada_entrega: { type: [string, 'null'], description: Solo en respuesta fresca }
+            desde_cache: { type: boolean }
+            ultima_actualizacion: { type: [string, 'null'], format: date-time }
 
     ItemCatalogo:
       type: object

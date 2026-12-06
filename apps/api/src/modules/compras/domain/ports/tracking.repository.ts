@@ -1,10 +1,21 @@
-import type { EstadoPedido } from '../pedido';
+import type { EstadoPedido, ModalidadEnvio } from '../pedido';
 
-/** Datos de la orden necesarios para autorizar y resolver el seguimiento (CU-13). */
+/** Datos de la orden necesarios para autorizar y armar el seguimiento (CU-14 paso 3). */
 export interface OrdenParaTracking {
   id: string;
+  numero: string;
   estado: EstadoPedido;
+  modalidad: ModalidadEnvio;
   trackingCode: string | null;
+  domicilio: { calle: string | null; numero: string | null; localidad: string | null; provincia: string | null; codigoPostal: string | null };
+  creadaEn: Date;
+  actualizadaEn: Date;
+}
+
+/** Fecha de un hito interno, tomada de `audit_log`. */
+export interface HitoAuditado {
+  accion: string;
+  fecha: Date;
 }
 
 /** Fila de `order_tracking_events` ya persistida. */
@@ -24,12 +35,12 @@ export interface NuevoEventoTracking {
 }
 
 export interface TrackingRepository {
-  /** null si la orden no existe o no pertenece al usuario (recurso ajeno = 404, CU-13). */
+  /** null si la orden no existe o no pertenece al usuario (RN-14.1). */
   buscarOrdenPropia(usuarioId: string, ordenId: string): Promise<OrdenParaTracking | null>;
-  /** Cronología ascendente (más antiguo primero) de la última consulta cacheada (RN-003/RNF-002/D-25). */
+  /** Eventos de auditoría que marcan los hitos internos de la orden (pago, preparación, despacho, entrega, cancelación). */
+  hitosAuditados(ordenId: string): Promise<HitoAuditado[]>;
+  /** Cronología ascendente (más antiguo primero) de la última consulta cacheada (RNF-05). */
   obtenerEventosCacheados(ordenId: string): Promise<EventoTrackingCacheado[]>;
   /** Reemplaza el snapshot cacheado: el proveedor devuelve la cronología completa en cada consulta. */
   reemplazarEventos(ordenId: string, eventos: NuevoEventoTracking[]): Promise<void>;
-  /** RN-008: la orden pasa a `delivered` si el proveedor confirma la entrega. */
-  marcarEntregada(ordenId: string): Promise<void>;
 }

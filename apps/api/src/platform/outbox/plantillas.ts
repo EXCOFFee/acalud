@@ -462,6 +462,9 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
       const titulo = escaparHtml(String(payload['titulo'] ?? 'Novedades de tu pedido'));
       const mensaje = escaparHtml(String(payload['mensaje'] ?? ''));
       const tracking = payload['tracking'] ? escaparHtml(String(payload['tracking'])) : null;
+      // CU-14: el correo de despacho lleva directo a la pantalla de seguimiento del pedido.
+      const pedidoId = /^[0-9a-f-]{36}$/i.test(String(payload['pedido_id'] ?? '')) ? String(payload['pedido_id']) : null;
+      const destino = tracking && pedidoId ? `${WEB}/cuenta/pedidos/seguimiento?id=${pedidoId}` : `${WEB}/cuenta/pedidos`;
       return {
         asunto: enLinea(`${String(payload['titulo'] ?? 'Novedades de tu pedido')} · Pedido ${String(payload['numero'] ?? '')}`),
         html: base(
@@ -469,7 +472,7 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
            <p style="margin:0 0 12px;">Pedido <strong>${numero}</strong>.</p>
            <p style="margin:0 0 ${tracking ? '12' : '20'}px;">${mensaje}</p>
            ${tracking ? `<p style="margin:0 0 20px;">Código de seguimiento: <strong style="font-family:monospace;">${tracking}</strong></p>` : ''}
-           <p style="margin:0;">${boton(`${WEB}/cuenta/pedidos`, tracking ? 'Seguir mi envío' : 'Ver mis pedidos')}</p>`,
+           <p style="margin:0;">${boton(destino, tracking ? 'Seguir mi envío' : 'Ver mis pedidos')}</p>`,
         ),
       };
     }

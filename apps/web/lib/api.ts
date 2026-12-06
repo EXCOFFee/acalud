@@ -423,13 +423,24 @@ export interface EventoTracking {
   fecha: string | null;
 }
 
+/** CU-14: seguimiento. `movimientos.estado` distingue una falla del correo de un pedido que no pasa por él. */
 export interface Seguimiento {
-  estado_actual: string;
-  eventos: EventoTracking[];
-  fecha_estimada_entrega: string | null;
-  direccion_entrega: string | null;
-  ultima_actualizacion: string;
-  desde_cache: boolean;
+  numero: string;
+  estado: EstadoPedido;
+  modalidad_envio: ModalidadEnvio;
+  hitos: { clave: 'creado' | 'pagado' | 'preparacion' | 'despachado' | 'entregado'; fecha: string | null }[];
+  cancelado_en: string | null;
+  mensaje: string | null;
+  despacho: { operador: string; tracking_code: string | null; enlace_oficial: string; direccion_destino: string | null } | null;
+  retiro: { direccion: string | null; horario: string | null; codigo_orden: string } | null;
+  movimientos: {
+    estado: 'ok' | 'sin_eventos' | 'no_disponible' | 'no_aplica';
+    estado_actual: string | null;
+    eventos: EventoTracking[];
+    fecha_estimada_entrega: string | null;
+    desde_cache: boolean;
+    ultima_actualizacion: string | null;
+  };
 }
 
 /** CU-08: forma pública de una editorial. Sin correo ni margen mayorista ni sitio externo (RN-07, RN-08.2). */

@@ -11,7 +11,7 @@ const VIGENCIA_ENLACE = 300;
 
 /** Correo al comprador (CU-13/CU-14 muestran el estado y el tracking). */
 async function avisar(repos: ReposCheckout, o: OrdenBloqueada, titulo: string, mensaje: string, tracking: string | null = null): Promise<void> {
-  await repos.outbox.encolar({ tipo: 'orden_actualizada', destinatario: o.email, payload: { numero: o.numero, titulo, mensaje, tracking } });
+  await repos.outbox.encolar({ tipo: 'orden_actualizada', destinatario: o.email, payload: { numero: o.numero, pedido_id: o.id, titulo, mensaje, tracking } });
 }
 
 async function bloquearOrden(repos: ReposCheckout, ordenId: string): Promise<OrdenBloqueada> {

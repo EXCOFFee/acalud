@@ -1047,6 +1047,18 @@ a {
   font-weight: 700;
   color: var(--tinta);
 }
+.linea-pasos--vertical {
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.linea-pasos--vertical li {
+  font-size: 1rem;
+}
+.enlace-volver {
+  display: inline-block;
+  margin: 0.2rem 0 0.6rem;
+  color: var(--marca);
+}
 .lista-lineas {
   list-style: none;
   margin: 0;

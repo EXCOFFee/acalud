@@ -78,6 +78,9 @@ services:
       # sin ella la opción no aparece en el cálculo de envío ni en el checkout.
       - key: ACALUD_PUNTO_RETIRO
         sync: false
+      # CU-14 A3 (V59): horario de retiro que ve el comprador en el seguimiento (texto libre). Opcional.
+      - key: ACALUD_HORARIO_RETIRO
+        sync: false
       # Mercado Pago (CU-12, ADR-006: selección fija, sin fallback). Access token de PRUEBA
       # (sandbox) desde "Tus integraciones" → credenciales de prueba; el webhook secret se
       # genera al configurar la URL de notificaciones en el mismo panel. Sin estas dos, el
