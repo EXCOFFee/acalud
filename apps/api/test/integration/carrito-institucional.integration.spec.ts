@@ -7,7 +7,7 @@ import { type CtxApp, levantarApp } from './helpers/app';
 // rutas ya no aceptan `contexto`. Este spec se borra con el retiro de Fase 2 (etiqueta v1-final).
 describe.skip('CU-24 · Carrito institucional', () => {
   let ctx: CtxApp;
-  const PW = 'correcta-bateria-caballo-grapa';
+  const PW = 'Correcta-bateria-caballo-grapa9';
   let productoId: string;
   let institucionId: string;
   let encargadoToken: string;
@@ -19,7 +19,7 @@ describe.skip('CU-24 · Carrito institucional', () => {
 
   const crearUsuario = async (): Promise<{ token: string; id: string }> => {
     const email = `${randomUUID()}@escuela.edu.ar`;
-    await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, nombre: 'N', apellido: 'A' });
+    await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'N A', acepta_terminos: true });
     const login = await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW });
     const id = (await ctx.pg.query(`SELECT id FROM users WHERE email = $1`, [email])).rows[0].id;
     return { token: login.body.token as string, id };

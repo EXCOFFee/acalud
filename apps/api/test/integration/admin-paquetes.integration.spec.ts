@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type CtxApp, levantarApp } from './helpers/app';
 
 // CU-30 (v2) A4 · Paquetes Base de Ludoteca B2B, contra la app real + PostgreSQL real.
-const PW = 'correcta-bateria-caballo-grapa';
+const PW = 'Correcta-bateria-caballo-grapa9';
 
 let ctx: CtxApp;
 let admin: string;
@@ -12,7 +12,7 @@ let nivel: Record<string, string>;
 
 async function token(esAdmin: boolean): Promise<string> {
   const email = `${randomUUID()}@acalud.test`;
-  await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, nombre: 'Ana', apellido: 'Admin' });
+  await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'Ana Admin', acepta_terminos: true });
   await ctx.pg.query(`UPDATE users SET email_verified = true${esAdmin ? ", role = 'admin'" : ''} WHERE email = $1`, [email]);
   return (await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW })).body.token as string;
 }

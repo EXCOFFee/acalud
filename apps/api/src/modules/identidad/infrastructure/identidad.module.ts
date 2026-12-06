@@ -5,7 +5,8 @@ import { ActualizarPerfil } from '../application/actualizar-perfil';
 import { CerrarSesion } from '../application/cerrar-sesion';
 import { ConfirmarCambioEmail } from '../application/confirmar-cambio-email';
 import { IniciarSesion } from '../application/iniciar-sesion';
-import { RegistrarDocente } from '../application/registrar-docente';
+import { ReenviarVerificacion } from '../application/reenviar-verificacion';
+import { RegistrarUsuario } from '../application/registrar-usuario';
 import { RestablecerContrasena } from '../application/restablecer-contrasena';
 import { SolicitarCambioEmail } from '../application/solicitar-cambio-email';
 import { SolicitarRecuperacion } from '../application/solicitar-recuperacion';
@@ -67,14 +68,20 @@ import { UnidadDeTrabajoPg } from './persistencia/unidad-de-trabajo.pg';
       inject: [PG_POOL],
     },
     {
-      provide: RegistrarDocente,
+      provide: ReenviarVerificacion,
+      useFactory: (uow: UnidadDeTrabajo, gen: GeneradorTokenOpaco, reloj: Reloj): ReenviarVerificacion =>
+        new ReenviarVerificacion(uow, gen, reloj),
+      inject: [UNIDAD_DE_TRABAJO, GENERADOR_TOKEN, RELOJ],
+    },
+    {
+      provide: RegistrarUsuario,
       useFactory: (
         uow: UnidadDeTrabajo,
         hasher: HasherContrasena,
         gen: GeneradorTokenOpaco,
         filtrada: VerificadorContrasenaFiltrada,
         reloj: Reloj,
-      ): RegistrarDocente => new RegistrarDocente(uow, hasher, gen, filtrada, reloj),
+      ): RegistrarUsuario => new RegistrarUsuario(uow, hasher, gen, filtrada, reloj),
       inject: [UNIDAD_DE_TRABAJO, HASHER, GENERADOR_TOKEN, VERIFICADOR_FILTRADA, RELOJ],
     },
     {

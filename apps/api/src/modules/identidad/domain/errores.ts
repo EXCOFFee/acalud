@@ -1,4 +1,5 @@
 import { ErrorDeDominio } from '../../../shared/errors/problem-details';
+import { MENSAJE_CORREO_REGISTRADO, type ErrorCampoRegistro } from './registro';
 
 /** La contraseña figura en listas de contraseñas comprometidas (PA-01 / ASVS 2.1.7). → 422 */
 export class ContrasenaFiltrada extends ErrorDeDominio {
@@ -70,5 +71,21 @@ export class EmailIgualAlActual extends ErrorDeDominio {
   readonly clase = 'VALIDATION' as const;
   constructor() {
     super('El nuevo correo debe ser diferente al correo actual');
+  }
+}
+
+/** CU-01 A3: campos del alta inválidos (un mensaje por campo). → 422 */
+export class DatosRegistroInvalidos extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(readonly errores: ErrorCampoRegistro[]) {
+    super('Revisá los datos del formulario');
+  }
+}
+
+/** CU-01 A2: el correo ya tiene cuenta (V65: se informa de forma explícita, como pide el CU). → 409 */
+export class CorreoYaRegistrado extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super(MENSAJE_CORREO_REGISTRADO);
   }
 }

@@ -4,7 +4,7 @@ import { type CtxApp, levantarApp } from './helpers/app';
 import { cuerpoInstitucion } from './helpers/institucion';
 
 // CU-21 (v2) · Gestionar Plantel Docente Institucional, contra la app real + PostgreSQL real.
-const PW = 'correcta-bateria-caballo-grapa';
+const PW = 'Correcta-bateria-caballo-grapa9';
 
 let ctx: CtxApp;
 
@@ -20,7 +20,7 @@ const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
 
 async function cuenta(nombre = 'Ana', apellido = 'Gómez'): Promise<{ token: string; email: string; id: string }> {
   const email = `${randomUUID()}@escuela.edu.ar`;
-  await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, nombre, apellido });
+  await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, confirmar_contrasena: PW, nombre_completo: `${nombre} ${apellido}`, acepta_terminos: true });
   await ctx.pg.query(`UPDATE users SET email_verified = true WHERE email = $1`, [email]);
   const login = await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW });
   const r = await ctx.pg.query<{ id: string }>(`SELECT id FROM users WHERE email = $1`, [email]);
@@ -507,7 +507,7 @@ describe('CU-21 · el docente acepta o rechaza (A3)', () => {
     const miembroId = (await invitar(encargado.token, id, { email, invitar_sin_cuenta: true })).body.miembro.miembro_id as string;
 
     // Se registra con ese correo pero todavía no lo verificó: no ve ni puede tomar la invitación.
-    await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, nombre: 'Nueva', apellido: 'Docente' });
+    await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'Nueva Docente', acepta_terminos: true });
     const sinVerificar = (await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW })).body.token as string;
     expect((await misInvitaciones(sinVerificar)).body.invitaciones).toEqual([]);
     expect((await responder(sinVerificar, miembroId, 'aceptacion')).status).toBe(404);

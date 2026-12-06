@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type CtxApp, levantarApp } from './helpers/app';
 
 // CU-31 (v2) · Compras mayoristas e inventario segregado — Backoffice, app real + PostgreSQL real.
-const PW = 'correcta-bateria-caballo-grapa';
+const PW = 'Correcta-bateria-caballo-grapa9';
 
 let ctx: CtxApp;
 let admin: { token: string; id: string };
@@ -17,9 +17,9 @@ let skuA: string;
 
 const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
 
-async function cuenta(rol: 'docente' | 'admin' = 'docente'): Promise<{ token: string; id: string }> {
+async function cuenta(rol: 'buyer' | 'admin' = 'buyer'): Promise<{ token: string; id: string }> {
   const email = `${randomUUID()}@acalud.test`;
-  await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, nombre: 'Ana', apellido: 'Admin' });
+  await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'Ana Admin', acepta_terminos: true });
   await ctx.pg.query(`UPDATE users SET email_verified = true, role = $2 WHERE email = $1`, [email, rol]);
   const token = (await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW })).body.token as string;
   const id = (await ctx.pg.query<{ id: string }>(`SELECT id FROM users WHERE email = $1`, [email])).rows[0]!.id;

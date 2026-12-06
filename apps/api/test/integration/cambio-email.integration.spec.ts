@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type CtxApp, levantarApp } from './helpers/app';
 
 // CU-34 · Cambiar Correo Electrónico, contra la app REAL + PostgreSQL real (Testcontainers).
-const PW = 'correcta-bateria-caballo-grapa';
+const PW = 'Correcta-bateria-caballo-grapa9';
 
 let ctx: CtxApp;
 
@@ -23,7 +23,7 @@ function emailNuevo(): string {
 
 async function registrarYLoguear(contrasena = PW): Promise<{ token: string; email: string }> {
   const email = emailNuevo();
-  await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena, nombre: 'N', apellido: 'A' });
+  await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena, confirmar_contrasena: contrasena, nombre_completo: 'N A', acepta_terminos: true });
   const login = await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena });
   return { token: login.body.token as string, email };
 }

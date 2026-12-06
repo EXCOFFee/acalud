@@ -4,7 +4,7 @@ import { type CtxApp, levantarApp } from './helpers/app';
 import { cuerpoInstitucion } from './helpers/institucion';
 
 // CU-37 (v2) · Ver Cotizaciones, Suscripción y Pagos B2B — Encargado, app real + PostgreSQL real.
-const PW = 'correcta-bateria-caballo-grapa';
+const PW = 'Correcta-bateria-caballo-grapa9';
 const PDF = Buffer.from('%PDF-1.4\n% comprobante\n%%EOF\n');
 
 let ctx: CtxApp;
@@ -13,9 +13,9 @@ let juego: string;
 
 const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
 
-async function cuenta(rol: 'docente' | 'admin' = 'docente'): Promise<{ token: string; email: string; id: string }> {
+async function cuenta(rol: 'buyer' | 'admin' = 'buyer'): Promise<{ token: string; email: string; id: string }> {
   const email = `${randomUUID()}@escuela.edu.ar`;
-  await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, nombre: 'Elena', apellido: 'Encargada' });
+  await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'Elena Encargada', acepta_terminos: true });
   await ctx.pg.query(`UPDATE users SET email_verified = true, role = $2 WHERE email = $1`, [email, rol]);
   const token = (await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW })).body.token as string;
   const id = (await ctx.pg.query<{ id: string }>(`SELECT id FROM users WHERE email = $1`, [email])).rows[0]!.id;

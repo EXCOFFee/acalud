@@ -50,7 +50,7 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         asunto: 'Verificá tu cuenta en Acalud',
         html: base(
           `<h1 style="font-size:22px;margin:0 0 12px;">Bienvenido/a a Acalud</h1>
-           <p style="margin:0 0 20px;">Confirmá tu email para activar tu cuenta de docente.</p>
+           <p style="margin:0 0 20px;">Confirmá tu correo para verificar tu cuenta. El enlace vale 24 horas.</p>
            <p style="margin:0 0 20px;">${boton(link, 'Verificar mi cuenta')}</p>
            <p style="color:#4f4253;font-size:13px;margin:0;">Si el botón no anda, pegá este enlace en el navegador:<br>${link}</p>`,
         ),

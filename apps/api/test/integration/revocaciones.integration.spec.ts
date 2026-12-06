@@ -4,7 +4,7 @@ import { type CtxApp, levantarApp } from './helpers/app';
 import { cuerpoInstitucion } from './helpers/institucion';
 
 // CU-027 · Revocar Licencia a un Docente, contra la app real + PostgreSQL real.
-const PW = 'correcta-bateria-caballo-grapa';
+const PW = 'Correcta-bateria-caballo-grapa9';
 
 let ctx: CtxApp;
 
@@ -20,8 +20,7 @@ const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
 
 async function docente(nombre = 'Ana Gómez'): Promise<{ token: string; email: string; id: string }> {
   const email = `${randomUUID()}@escuela.edu.ar`;
-  const [pila, apellido] = nombre.split(' ');
-  await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, nombre: pila, apellido });
+  await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, confirmar_contrasena: PW, nombre_completo: nombre, acepta_terminos: true });
   await ctx.pg.query(`UPDATE users SET email_verified = true WHERE email = $1`, [email]);
   const login = await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW });
   const r = await ctx.pg.query<{ id: string }>(`SELECT id FROM users WHERE email = $1`, [email]);

@@ -19,7 +19,7 @@ interface FilaSesionCuenta {
   email: string;
   full_name: string;
   email_verified: boolean;
-  role: 'docente' | 'admin';
+  role: 'buyer' | 'admin';
 }
 
 /**

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type CtxApp, levantarApp } from './helpers/app';
 
 // Escenarios Gherkin de CU-E01 (recuperación) contra la app REAL + PostgreSQL real.
-const PW_VIEJA = 'correcta-bateria-caballo-grapa';
+const PW_VIEJA = 'Correcta-bateria-caballo-grapa9';
 const PW_NUEVA = 'nueva-fortaleza-tablero-2026';
 
 let ctx: CtxApp;
@@ -23,7 +23,7 @@ function emailNuevo(): string {
 function registrar(email: string, contrasena = PW_VIEJA) {
   return ctx.request
     .post('/api/v1/auth/registro')
-    .send({ email, contrasena, nombre: 'María', apellido: 'Pérez' });
+    .send({ email, contrasena, confirmar_contrasena: contrasena, nombre_completo: 'María Pérez', acepta_terminos: true });
 }
 
 function login(email: string, contrasena: string) {

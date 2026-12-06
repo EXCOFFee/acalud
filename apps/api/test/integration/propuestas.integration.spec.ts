@@ -22,14 +22,14 @@ describe('CU-15 · Enviar Propuesta de Juego', () => {
     const PW = 'Password123!';
     await ctx.request
       .post('/api/v1/auth/registro')
-      .send({ email: 'propone@test.com', contrasena: PW, nombre: 'Ana', apellido: 'Docente' });
+      .send({ email: 'propone@test.com', contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'Ana Docente', acepta_terminos: true });
     await ctx.pg.query(`UPDATE users SET email_verified = true WHERE email = $1`, ['propone@test.com']);
     const login = await ctx.request.post('/api/v1/auth/sesion').send({ email: 'propone@test.com', contrasena: PW });
     token = login.body.token;
 
     await ctx.request
       .post('/api/v1/auth/registro')
-      .send({ email: 'editorial@test.com', contrasena: PW, nombre: 'Equipo', apellido: 'Editorial' });
+      .send({ email: 'editorial@test.com', contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'Equipo Editorial', acepta_terminos: true });
     await ctx.pg.query(
       `UPDATE users SET email_verified = true, role = 'admin' WHERE email = $1`,
       ['editorial@test.com'],

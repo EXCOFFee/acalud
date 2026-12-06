@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type CtxApp, levantarApp } from './helpers/app';
 
 // CU-10 (v2) · Agregar Producto al Carrito (c/ desc. por volumen) — app real + PostgreSQL real.
-const PW = 'correcta-bateria-caballo-grapa';
+const PW = 'Correcta-bateria-caballo-grapa9';
 const JA = 'a0000000-0000-4000-8000-00000000000a'; // activo, volumen 5 → 10 %, stock 100, con editorial
 const JB = 'b0000000-0000-4000-8000-00000000000b'; // activo, stock 2, sin regla de volumen
 const JC = 'c0000000-0000-4000-8000-00000000000c'; // inactivo
@@ -42,7 +42,7 @@ async function sesion(): Promise<string> {
   const email = `${randomUUID()}@escuela.edu.ar`;
   await ctx.request
     .post('/api/v1/auth/registro')
-    .send({ email, contrasena: PW, nombre: 'N', apellido: 'A' });
+    .send({ email, contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'N A', acepta_terminos: true });
   const r = await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW });
   return r.body.token as string;
 }

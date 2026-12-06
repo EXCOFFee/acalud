@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { OutboxWorker } from '../../src/platform/outbox/outbox-worker';
 import { type CtxApp, levantarApp } from './helpers/app';
 
-const PW = 'correcta-bateria-caballo-grapa';
+const PW = 'Correcta-bateria-caballo-grapa9';
 
 let ctx: CtxApp;
 
@@ -20,7 +20,7 @@ describe('CU-E05 · Worker de outbox', () => {
     const email = `${randomUUID()}@escuela.edu.ar`;
     await ctx.request
       .post('/api/v1/auth/registro')
-      .send({ email, contrasena: PW, nombre: 'María', apellido: 'Pérez' });
+      .send({ email, contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'María Pérez', acepta_terminos: true });
 
     const antes = await ctx.pg.query(
       `SELECT status, subject, body FROM outbox_emails WHERE recipient = $1`,

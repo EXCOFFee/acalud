@@ -18,7 +18,7 @@ function firmarWebhookMp(dataId: string, xRequestId: string, secret = MP_WEBHOOK
 // CU-12 v2 (Finalizar compra B2C) contra la app real + PostgreSQL real (Testcontainers):
 // reserva de stock al crear la orden, concurrencia con FOR UPDATE, webhook idempotente,
 // cancelación con restitución, transferencia con comprobante y retiro en el punto Acalud.
-const PW = 'correcta-bateria-caballo-grapa';
+const PW = 'Correcta-bateria-caballo-grapa9';
 const DOM = {
   calle: 'San Martín',
   numero: '123',
@@ -43,7 +43,7 @@ beforeAll(async () => {
   ctx = await levantarApp();
   procesar = ctx.app.get(ProcesarPago);
   adminEmail = `${randomUUID()}@acalud.test`;
-  await ctx.request.post('/api/v1/auth/registro').send({ email: adminEmail, contrasena: PW, nombre: 'Ad', apellido: 'Min' });
+  await ctx.request.post('/api/v1/auth/registro').send({ email: adminEmail, contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'Ad Min', acepta_terminos: true });
   await ctx.pg.query(`UPDATE users SET role = 'admin' WHERE email = $1`, [adminEmail]);
 });
 
@@ -55,7 +55,7 @@ const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
 
 async function usuario(): Promise<{ token: string; email: string; id: string }> {
   const email = `${randomUUID()}@escuela.edu.ar`;
-  await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, nombre: 'N', apellido: 'A' });
+  await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'N A', acepta_terminos: true });
   const login = await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW });
   const id = (await ctx.pg.query<{ id: string }>(`SELECT id FROM users WHERE email = $1`, [email])).rows[0]!.id;
   return { token: login.body.token as string, email, id };

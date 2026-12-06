@@ -1,17 +1,24 @@
-import { Body, Controller, Delete, HttpCode, HttpException, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, HttpCode, HttpException, Post, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { AuthGuard } from '../../../../platform/auth/auth.guard';
+import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
+import { limiteDeTasa } from '../../../../platform/http/limite-de-tasa.guard';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
 import type { PerfilCuenta } from '../../domain/cuenta';
 import {
   ContrasenaFiltrada,
+  CorreoYaRegistrado,
   CredencialesInvalidas,
   CuentaBloqueada,
+  DatosRegistroInvalidos,
   TokenInvalido,
 } from '../../domain/errores';
+import { MENSAJE_REGISTRO_OK } from '../../domain/registro';
 import { CerrarSesion } from '../../application/cerrar-sesion';
 import { ConfirmarCambioEmail } from '../../application/confirmar-cambio-email';
 import { IniciarSesion } from '../../application/iniciar-sesion';
-import { RegistrarDocente } from '../../application/registrar-docente';
+import { RegistrarUsuario } from '../../application/registrar-usuario';
+import { ReenviarVerificacion } from '../../application/reenviar-verificacion';
 import { RestablecerContrasena } from '../../application/restablecer-contrasena';
 import { SolicitarRecuperacion } from '../../application/solicitar-recuperacion';
 import { VerificarEmail } from '../../application/verificar-email';
@@ -33,10 +40,32 @@ import {
 
 const VIGENCIA_SESION_MS = 7 * 24 * 60 * 60 * 1000; // PA-05
 
+export const PROBLEMA_CORREO_REGISTRADO = 'urn:acalud:problema:correo-registrado';
+export const PROBLEMA_REGISTRO_INVALIDO = 'urn:acalud:problema:registro-invalido';
+
+/** RNF-02: tope de altas por IP y hora (ajustable con ACALUD_LIMITE_REGISTRO_POR_HORA). */
+const limiteRegistro = limiteDeTasa({ nombre: 'registro', variableMax: 'ACALUD_LIMITE_REGISTRO_POR_HORA', maxPorDefecto: 10, ventanaMs: 60 * 60 * 1000 });
+/** Reenvíos del correo de verificación por IP y hora. */
+const limiteReenvio = limiteDeTasa({ nombre: 'reenvio-verificacion', variableMax: 'ACALUD_LIMITE_REENVIO_POR_HORA', maxPorDefecto: 10, ventanaMs: 60 * 60 * 1000 });
+
 /** Traduce errores de dominio a HTTP; el filtro global les da forma RFC 9457 (2.4 §4). */
 function mapearError(error: unknown): never {
   if (error instanceof ContrasenaFiltrada) {
-    throw new HttpException({ title: 'Contraseña insegura', detail: error.message }, 422);
+    throw new HttpException(
+      {
+        type: PROBLEMA_REGISTRO_INVALIDO,
+        title: 'Contraseña insegura',
+        detail: error.message,
+        errores: [{ campo: 'contrasena', mensaje: 'Esa contraseña figura en listas de contraseñas comprometidas. Elegí otra.' }],
+      },
+      422,
+    );
+  }
+  if (error instanceof DatosRegistroInvalidos) {
+    throw new HttpException({ type: PROBLEMA_REGISTRO_INVALIDO, title: 'Revisá los datos', detail: error.message, errores: error.errores }, 422);
+  }
+  if (error instanceof CorreoYaRegistrado) {
+    throw new HttpException({ type: PROBLEMA_CORREO_REGISTRADO, title: 'Correo ya registrado', detail: error.message }, 409);
   }
   if (error instanceof CredencialesInvalidas) {
     throw new HttpException({ title: 'No autorizado', detail: error.message }, 401);
@@ -59,7 +88,8 @@ interface RespuestaLogin {
 @Controller('auth')
 export class AuthController {
   constructor(
-    private readonly registrar: RegistrarDocente,
+    private readonly registrar: RegistrarUsuario,
+    private readonly reenviar: ReenviarVerificacion,
     private readonly iniciar: IniciarSesion,
     private readonly cerrar: CerrarSesion,
     private readonly verificar: VerificarEmail,
@@ -68,18 +98,41 @@ export class AuthController {
     private readonly confirmarCambioEmail: ConfirmarCambioEmail,
   ) {}
 
-  /** CU-001. Respuesta idéntica exista o no el email (anti-enumeración). */
+  /**
+   * CU-01 (v2). Crea la cuenta `buyer`, abre la sesión (cookie HttpOnly + token para la APK) y
+   * encola el correo de verificación. V65: un correo repetido se informa (409).
+   */
   @Post('registro')
+  @UseGuards(limiteRegistro)
   @HttpCode(201)
   async registro(
     @Body(new ZodValidationPipe(registroSchema)) input: RegistroInput,
-  ): Promise<{ mensaje: string }> {
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<RespuestaLogin & { mensaje: string }> {
     try {
-      await this.registrar.ejecutar(input);
+      const alta = await this.registrar.ejecutar({
+        ...input,
+        ip: req.ip ?? null,
+        userAgent: req.headers['user-agent'] ?? null,
+      });
+      this.setCookieSesion(res, alta.token);
+      return { token: alta.token, cuenta: alta.perfil, capacidades_limitadas: true, mensaje: MENSAJE_REGISTRO_OK };
     } catch (error) {
       mapearError(error);
     }
-    return { mensaje: 'Si el email es válido, te enviamos instrucciones para verificar la cuenta.' };
+  }
+
+  /** CU-01 A5/A6. Reenvía el correo de verificación a la cuenta autenticada (invalida el anterior). */
+  @Post('verificacion/reenvio')
+  @UseGuards(AuthGuard, limiteReenvio)
+  @HttpCode(200)
+  async reenvioVerificacion(@Req() req: RequestAutenticada): Promise<{ mensaje: string; ya_verificada: boolean }> {
+    if (req.autenticado === undefined) throw new UnauthorizedException();
+    const enviado = await this.reenviar.ejecutar(req.autenticado.id);
+    return enviado
+      ? { mensaje: 'Te enviamos un nuevo correo para verificar tu dirección.', ya_verificada: false }
+      : { mensaje: 'Tu correo ya está verificado.', ya_verificada: true };
   }
 
   /** CU-E02. Verifica el email por token, activa la cuenta e inicia sesión (cookie + token). */

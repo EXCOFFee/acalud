@@ -16,6 +16,7 @@ import { AuthGuard } from '../../../../platform/auth/auth.guard';
 import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
 import {
+  type AjusteFusion,
   CotizarCarrito,
   FusionarCarrito,
   OperarCarrito,
@@ -148,7 +149,7 @@ export class CarritoController {
   fusionarCarrito(
     @Req() req: RequestAutenticada,
     @Body(new ZodValidationPipe(fusionarSchema)) body: FusionarInput,
-  ): Promise<CarritoView> {
+  ): Promise<CarritoView & { ajustes: AjusteFusion[] }> {
     return this.fusionar.ejecutar(this.cuentaId(req), body.lineas);
   }
 

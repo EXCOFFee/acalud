@@ -4,8 +4,8 @@ import type { ResultadoIntento } from '../politica-bloqueo';
 export interface DatosNuevaCuenta {
   email: string;
   hashPassword: string;
-  nombre: string;
-  apellido: string;
+  /** CU-01 v2: un único `full_name` (3–150 caracteres). */
+  nombreCompleto: string;
 }
 
 export interface DatosPerfilCuenta {

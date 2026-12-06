@@ -6,6 +6,9 @@ import { ProblemDetailsFilter } from './platform/http/problem-details.filter';
  * integración (Testcontainers), para que ambos levanten la app idéntica.
  */
 export function configurarApp(app: INestApplication): void {
+  // Detrás del proxy de Render: `req.ip` es la IP real del cliente (límite de intentos, auditoría).
+  app.getHttpAdapter().getInstance().set('trust proxy', 1);
+
   // Prefijo de versión de la API (contrato 2.4: servers = /api/v1).
   app.setGlobalPrefix('api/v1');
 

@@ -5,7 +5,7 @@ import { type CtxApp, levantarApp } from './helpers/app';
 // Escenarios Gherkin de 1.1-A (registro y login) verificados contra la app REAL + PostgreSQL
 // real (Testcontainers). Prohibido mockear la BD (ADR-002 / CLAUDE.md).
 
-const CONTRASENA_OK = 'correcta-bateria-caballo-grapa';
+const CONTRASENA_OK = 'Correcta-bateria-caballo-grapa9';
 
 let ctx: CtxApp;
 
@@ -24,68 +24,202 @@ function emailNuevo(): string {
 function registrar(email: string, contrasena = CONTRASENA_OK) {
   return ctx.request
     .post('/api/v1/auth/registro')
-    .send({ email, contrasena, nombre: 'María', apellido: 'Pérez' });
+    .send({ email, contrasena, confirmar_contrasena: contrasena, nombre_completo: 'María Pérez', acepta_terminos: true });
 }
+
 
 function login(email: string, contrasena = CONTRASENA_OK) {
   return ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena });
 }
 
-describe('CU-001 · Registrar Docente', () => {
-  it('@scenario:AUT-CU001-HAPPY-001 · registro crea cuenta no_verificada, evento y email', async () => {
+const cuerpoAlta = (email: string, extra: Record<string, unknown> = {}) => ({
+  email,
+  contrasena: CONTRASENA_OK,
+  confirmar_contrasena: CONTRASENA_OK,
+  nombre_completo: 'María Pérez',
+  acepta_terminos: true,
+  ...extra,
+});
+const alta = (cuerpo: Record<string, unknown>) => ctx.request.post('/api/v1/auth/registro').send(cuerpo);
+
+describe('CU-01 v2 · Registrar Usuario', () => {
+  it('crea la cuenta buyer sin verificar, abre la sesión por cookie HttpOnly y deja token, correo y auditoría', async () => {
     const email = emailNuevo();
-    const res = await registrar(email);
+    const res = await alta(cuerpoAlta(email, { email: `  ${email.toUpperCase()} ` }));
     expect(res.status).toBe(201);
+    expect(res.body.mensaje).toBe('¡Cuenta creada con éxito! Te enviamos un correo para verificar tu dirección');
+    expect(res.body.capacidades_limitadas).toBe(true);
+    expect(typeof res.body.token).toBe('string');
+    const cookie = (res.headers['set-cookie'] as unknown as string[] | undefined)?.find((c) => c.startsWith('acalud_sesion='));
+    expect(cookie?.toLowerCase()).toContain('httponly');
 
-    const cuenta = await ctx.pg.query(`SELECT email_verified FROM users WHERE email = $1`, [email]);
-    expect(cuenta.rows[0]?.email_verified).toBe(false);
+    // RN-01.1 / RN-01.2: rol buyer, correo normalizado en minúsculas, sin verificar, con último acceso.
+    const u = await ctx.pg.query<{ role: string; email_verified: boolean; full_name: string; last_login: Date | null; hash: string }>(
+      `SELECT role::text AS role, email_verified, full_name, last_login, password_hash AS hash FROM users WHERE email = $1`,
+      [email],
+    );
+    expect(u.rows[0]).toMatchObject({ role: 'buyer', email_verified: false, full_name: 'María Pérez' });
+    expect(u.rows[0]?.last_login).not.toBeNull();
+    expect(u.rows[0]?.hash).not.toContain(CONTRASENA_OK); // RN-01.3
 
-    const evento = await ctx.pg.query(
-      `SELECT 1 FROM audit_log WHERE action = 'DocenteRegistrado' AND entity_id =
-         (SELECT id FROM users WHERE email = $1)`,
+    // La sesión devuelta sirve: el token autentica /me.
+    const me = await ctx.request.get('/api/v1/me').set('Authorization', `Bearer ${res.body.token}`);
+    expect(me.status).toBe(200);
+    expect(me.body.email).toBe(email);
+
+    // RN-01.3 / RNF-06: token de verificación hasheado + auditoría user_registered (módulo auth, con los términos).
+    const tok = await ctx.pg.query<{ token_hash: string; purpose: string; vigencia_h: number }>(
+      `SELECT token_hash, purpose::text AS purpose, round(extract(epoch FROM (expires_at - created_at)) / 3600)::int AS vigencia_h
+         FROM user_tokens WHERE user_id = (SELECT id FROM users WHERE email = $1)`,
+      [email],
+    );
+    expect(tok.rows).toHaveLength(1);
+    expect(tok.rows[0]).toMatchObject({ purpose: 'email_verification', vigencia_h: 24 });
+    const evento = await ctx.pg.query<{ module: string; entity_type: string; new_values: { terminos_aceptados: boolean } }>(
+      `SELECT module, entity_type, new_values FROM audit_log WHERE action = 'user_registered' AND entity_id = (SELECT id FROM users WHERE email = $1)`,
       [email],
     );
     expect(evento.rows).toHaveLength(1);
+    expect(evento.rows[0]).toMatchObject({ module: 'auth', entity_type: 'users' });
+    expect(evento.rows[0]?.new_values.terminos_aceptados).toBe(true);
 
-    const outbox = await ctx.pg.query(
-      `SELECT template FROM outbox_emails WHERE recipient = $1`,
-      [email],
-    );
-    expect(outbox.rows[0]?.template).toBe('verificacion_email');
+    const outbox = await ctx.pg.query<{ template: string; body: string }>(`SELECT template, body FROM outbox_emails WHERE recipient = $1`, [email]);
+    expect(outbox.rows.map((r) => r.template)).toEqual(['verificacion_email']);
+    expect(outbox.rows[0]?.body).not.toContain(tok.rows[0]!.token_hash); // el hash no viaja en el correo
   });
 
-  it('@scenario:AUT-CU001-ALT-001 · email ya existente no revela la cuenta (anti-enumeración)', async () => {
+  it('A2 · un correo ya registrado (aunque cambie mayúsculas) responde 409 con el texto del CU y no crea otra cuenta', async () => {
     const email = emailNuevo();
-    const primera = await registrar(email);
-    const segunda = await registrar(email);
-
-    // Misma respuesta (status idéntico) exista o no la cuenta.
-    expect(segunda.status).toBe(primera.status);
-    expect(segunda.status).toBe(201);
-
-    // No se crea una segunda cuenta.
-    const cuentas = await ctx.pg.query(`SELECT count(*)::int AS n FROM users WHERE email = $1`, [
-      email,
-    ]);
-    expect(cuentas.rows[0]?.n).toBe(1);
-
-    // El segundo intento encola un email "cuenta-existente" en lugar de verificación.
-    const tipos = await ctx.pg.query(
-      `SELECT template FROM outbox_emails WHERE recipient = $1 ORDER BY created_at`,
-      [email],
-    );
-    expect(tipos.rows.map((r) => r.template)).toEqual(['verificacion_email', 'cuenta-existente']);
+    expect((await alta(cuerpoAlta(email))).status).toBe(201);
+    const otra = await alta(cuerpoAlta(email.toUpperCase()));
+    expect(otra.status).toBe(409);
+    expect(otra.body.type).toBe('urn:acalud:problema:correo-registrado');
+    expect(otra.body.detail).toBe('Ya existe una cuenta registrada con ese correo electrónico. Podés iniciar sesión o recuperar tu contraseña.');
+    expect(otra.headers['set-cookie']).toBeUndefined();
+    const n = await ctx.pg.query(`SELECT count(*)::int AS n FROM users WHERE lower(email) = $1`, [email]);
+    expect(n.rows[0]?.n).toBe(1);
   });
 
-  it('@scenario:AUT-CU001-EXC-001 · contraseña filtrada se rechaza con 422 y no crea cuenta', async () => {
+  it('A2 · dos altas simultáneas con el mismo correo: una crea y la otra recibe 409 (nunca un 500)', async () => {
     const email = emailNuevo();
-    const res = await registrar(email, '123456789012'); // contraseña en la lista de filtradas
+    const [x, y] = await Promise.all([alta(cuerpoAlta(email)), alta(cuerpoAlta(email))]);
+    expect([x.status, y.status].sort()).toEqual([201, 409]);
+    const n = await ctx.pg.query(`SELECT count(*)::int AS n FROM users WHERE email = $1`, [email]);
+    expect(n.rows[0]?.n).toBe(1);
+  });
+
+  it('A3 · valida cada campo y devuelve un mensaje por campo; no crea nada', async () => {
+    const email = emailNuevo();
+    const res = await alta({ email: 'no-es-un-correo', contrasena: 'corta', confirmar_contrasena: 'otra', nombre_completo: 'Al', acepta_terminos: false });
     expect(res.status).toBe(422);
+    expect(res.body.type).toBe('urn:acalud:problema:registro-invalido');
+    const campos = (res.body.errores as { campo: string }[]).map((e) => e.campo).sort();
+    expect(campos).toEqual(['acepta_terminos', 'confirmar_contrasena', 'contrasena', 'email', 'nombre_completo']);
 
-    const cuentas = await ctx.pg.query(`SELECT count(*)::int AS n FROM users WHERE email = $1`, [
-      email,
-    ]);
-    expect(cuentas.rows[0]?.n).toBe(0);
+    // Cada regla de contraseña por separado: mayúscula, minúscula, número y largo.
+    for (const pw of ['sinmayuscula1', 'SINMINUSCULA1', 'SinNumeroAlguno', 'Ab1cdef']) {
+      const r = await alta(cuerpoAlta(email, { contrasena: pw, confirmar_contrasena: pw }));
+      expect(r.status, pw).toBe(422);
+      expect((r.body.errores as { campo: string }[]).map((e) => e.campo)).toEqual(['contrasena']);
+    }
+    // Casilla de términos ausente y contraseñas distintas.
+    expect(((await alta(cuerpoAlta(email, { acepta_terminos: undefined }))).body.errores as { campo: string }[])[0]?.campo).toBe('acepta_terminos');
+    expect(((await alta(cuerpoAlta(email, { confirmar_contrasena: 'Otra-clave-distinta1' }))).body.errores as { campo: string }[])[0]?.campo).toBe('confirmar_contrasena');
+    const n = await ctx.pg.query(`SELECT count(*)::int AS n FROM users WHERE email = $1`, [email]);
+    expect(n.rows[0]?.n).toBe(0);
+  });
+
+  it('acepta una contraseña de 8 caracteres con mayúscula, minúscula y número (mínimo del CU)', async () => {
+    expect((await alta(cuerpoAlta(emailNuevo(), { contrasena: 'Abcdef12', confirmar_contrasena: 'Abcdef12' }))).status).toBe(201);
+  });
+
+  it('una contraseña de la lista de filtradas se rechaza con 422 y no crea cuenta', async () => {
+    const email = emailNuevo();
+    const res = await alta(cuerpoAlta(email, { contrasena: 'Password12345', confirmar_contrasena: 'Password12345' }));
+    expect(res.status).toBe(422);
+    expect((res.body.errores as { campo: string }[])[0]?.campo).toBe('contrasena');
+    const n = await ctx.pg.query(`SELECT count(*)::int AS n FROM users WHERE email = $1`, [email]);
+    expect(n.rows[0]?.n).toBe(0);
+  });
+
+  it('RN-01.1 · no hay forma de autoasignarse admin ni membresías por el formulario', async () => {
+    const email = emailNuevo();
+    const res = await alta(cuerpoAlta(email, { role: 'admin', global_role: 'admin', es_admin: true }));
+    expect(res.status).toBe(201);
+    const u = await ctx.pg.query<{ role: string }>(`SELECT role::text AS role FROM users WHERE email = $1`, [email]);
+    expect(u.rows[0]?.role).toBe('buyer');
+    const m = await ctx.pg.query(`SELECT 1 FROM institution_members WHERE user_id = (SELECT id FROM users WHERE email = $1)`, [email]);
+    expect(m.rows).toHaveLength(0);
+  });
+
+  it('RNF-02 · límite de altas por IP: pasado el tope responde 429 y no crea la cuenta', async () => {
+    const previo = process.env['ACALUD_LIMITE_REGISTRO_POR_HORA'];
+    process.env['ACALUD_LIMITE_REGISTRO_POR_HORA'] = '1';
+    try {
+      // El contador es de la ventana en curso: se consume lo que haga falta hasta ver el 429.
+      let ultimo = 0;
+      for (let i = 0; i < 3 && ultimo !== 429; i++) ultimo = (await alta(cuerpoAlta(emailNuevo()))).status;
+      expect(ultimo).toBe(429);
+      const email = emailNuevo();
+      expect((await alta(cuerpoAlta(email))).status).toBe(429);
+      const n = await ctx.pg.query(`SELECT count(*)::int AS n FROM users WHERE email = $1`, [email]);
+      expect(n.rows[0]?.n).toBe(0);
+    } finally {
+      if (previo === undefined) delete process.env['ACALUD_LIMITE_REGISTRO_POR_HORA'];
+      else process.env['ACALUD_LIMITE_REGISTRO_POR_HORA'] = previo;
+    }
+  });
+});
+
+describe('CU-01 v2 · A5/A6 verificar y reenviar el correo', () => {
+  async function altaConToken(): Promise<{ email: string; token: string }> {
+    const email = emailNuevo();
+    const res = await alta(cuerpoAlta(email));
+    return { email, token: res.body.token as string };
+  }
+  const ultimoEnlace = async (email: string): Promise<string> => {
+    const r = await ctx.pg.query<{ body: string }>(`SELECT body FROM outbox_emails WHERE recipient = $1 AND template = 'verificacion_email' ORDER BY created_at DESC LIMIT 1`, [email]);
+    const m = /[?&]token=([^"&\s]+)/.exec(r.rows[0]?.body ?? '');
+    return m === null ? '' : decodeURIComponent(m[1] as string);
+  };
+
+  it('reenviar invalida el token anterior y emite uno nuevo que sí verifica; audita email_verified en el módulo auth', async () => {
+    const { email, token } = await altaConToken();
+    const viejo = await ultimoEnlace(email);
+    expect(viejo).not.toBe('');
+
+    const reenvio = await ctx.request.post('/api/v1/auth/verificacion/reenvio').set('Authorization', `Bearer ${token}`);
+    expect(reenvio.status).toBe(200);
+    expect(reenvio.body.ya_verificada).toBe(false);
+    const nuevo = await ultimoEnlace(email);
+    expect(nuevo).not.toBe(viejo);
+
+    // El token viejo ya no sirve (410) y el nuevo verifica.
+    expect((await ctx.request.post('/api/v1/auth/verificacion').send({ token: viejo })).status).toBe(410);
+    expect((await ctx.request.post('/api/v1/auth/verificacion').send({ token: nuevo })).status).toBe(200);
+    const u = await ctx.pg.query<{ email_verified: boolean }>(`SELECT email_verified FROM users WHERE email = $1`, [email]);
+    expect(u.rows[0]?.email_verified).toBe(true);
+    const ev = await ctx.pg.query<{ module: string }>(`SELECT module FROM audit_log WHERE action = 'email_verified' AND entity_id = (SELECT id FROM users WHERE email = $1)`, [email]);
+    expect(ev.rows[0]?.module).toBe('auth');
+
+    // Ya verificada: reenviar no manda otro correo.
+    const antes = (await ctx.pg.query(`SELECT 1 FROM outbox_emails WHERE recipient = $1`, [email])).rowCount;
+    const otra = await ctx.request.post('/api/v1/auth/verificacion/reenvio').set('Authorization', `Bearer ${token}`);
+    expect(otra.body.ya_verificada).toBe(true);
+    expect((await ctx.pg.query(`SELECT 1 FROM outbox_emails WHERE recipient = $1`, [email])).rowCount).toBe(antes);
+  });
+
+  it('reenviar exige sesión (401)', async () => {
+    expect((await ctx.request.post('/api/v1/auth/verificacion/reenvio')).status).toBe(401);
+  });
+
+  it('un token vencido responde 410 y no verifica', async () => {
+    const { email } = await altaConToken();
+    const enlace = await ultimoEnlace(email);
+    await ctx.pg.query(`UPDATE user_tokens SET created_at = now() - interval '2 days', expires_at = now() - interval '1 minute' WHERE user_id = (SELECT id FROM users WHERE email = $1)`, [email]);
+    expect((await ctx.request.post('/api/v1/auth/verificacion').send({ token: enlace })).status).toBe(410);
+    const u = await ctx.pg.query<{ email_verified: boolean }>(`SELECT email_verified FROM users WHERE email = $1`, [email]);
+    expect(u.rows[0]?.email_verified).toBe(false);
   });
 });
 

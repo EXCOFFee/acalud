@@ -15,6 +15,13 @@ const FILTRADAS = new Set<string>([
   'administrador',
   'aaaaaaaaaaaa',
   '111111111111',
+  // CU-01 v2 baja el mínimo del alta a 8: se suman las comunes que cumplen la composición.
+  'password1',
+  'password123',
+  'qwerty123',
+  'contrasena1',
+  'admin1234',
+  'abcd1234',
 ]);
 
 export class VerificadorFiltradaListaLocal implements VerificadorContrasenaFiltrada {

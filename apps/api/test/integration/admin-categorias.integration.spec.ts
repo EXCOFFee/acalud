@@ -15,7 +15,7 @@ describe('CU-19 A7 · ABM de Categorías (admin)', () => {
     const crearUsuario = async (email: string, esAdmin: boolean): Promise<string> => {
       await ctx.request
         .post('/api/v1/auth/registro')
-        .send({ email, contrasena: PW, nombre: 'Test', apellido: 'User' });
+        .send({ email, contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'Test User', acepta_terminos: true });
       await ctx.pg.query(`UPDATE users SET email_verified = true WHERE email = $1`, [email]);
       if (esAdmin) {
         await ctx.pg.query(`UPDATE users SET role = 'admin' WHERE email = $1`, [email]);

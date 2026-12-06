@@ -105,7 +105,7 @@ A medida que se termina cada CU, se completa la columna **Avance** con el archiv
 
 | Orden | CU | Nombre | RF | Estado vs v1 | Tablas v2 | Rutas v1 que se reutilizan o reemplazan | Pantalla v1 | Decisiones | Avance |
 |---|---|---|---|---|---|---|---|---|---|
-| 1.1 | CU-01 | Registrar Usuario | RF-01 | Existe con cambios | `users`, `auth_tokens`, `carts`, `cart_items`, `audit_logs` | `POST /auth/registro`, `POST /auth/verificacion` | `/registro`, `/verificar` | V8 | Pendiente |
+| 1.1 | CU-01 | Registrar Usuario | RF-01 | Existe con cambios | `users` (rol `buyer`, 0050), `user_tokens` (purpose `email_verification`), `carts`/`cart_items` (vía fusión), `audit_log` (módulo auth: `user_registered`, `email_verified`), `outbox_emails` | `POST /auth/registro` (sesión + cookie HttpOnly), `POST /auth/verificacion`, `POST /auth/verificacion/reenvio`, `POST /carrito/fusionar` (+`ajustes`) | `/registro`, `/verificar` | V8, V65–V68 | Hecho (rama `v2/cu-01`) · `auth.integration.spec.ts` + `registro-usuario.spec.ts`. Sin prueba E2E en navegador. Pendiente: textos legales de Términos/Privacidad (la casilla no enlaza a ninguna página) y anti-bot tipo captcha |
 | 1.2 | CU-02 | Iniciar Sesión | RF-01/03 | Existe con cambios | `users`, `institution_members`, `carts` (+ `sessions` y `login_attempts` de v1) | `POST /auth/sesion` | `/login` | — | Pendiente |
 | 1.3 | CU-03 | Cerrar Sesión | RF-01 | Existe con cambios | `sessions` (v1) | `DELETE /auth/sesion` | Cabecera | — | Pendiente |
 | 1.4 | CU-04 | Recuperar Contraseña | RF-01 | Existe con cambios | `auth_tokens`, `users` | `POST /auth/recuperacion`, `POST /auth/recuperacion/restablecer` | `/recuperar`, `/restablecer` | — | Pendiente |
@@ -255,6 +255,10 @@ Decisión: primero se **ocultan** y al final se **borran**, dejando una etiqueta
 | V62 | CU-15 A5: el filtro automático de RN-02 solo rechaza números con forma de DNI (7–8 dígitos, con o sin puntos); no hay lista de palabras bloqueadas: el lenguaje ofensivo queda para el reporte (CU-07 A5) y la moderación (CU-35). El comentario se guarda como texto plano, sin etiquetas HTML ni caracteres de control. RN-02 se muestra como recordatorio visible, sin casilla de confirmación | 15 |
 | V63 | CU-15: con V6, el respaldo de escuela exige membresía activa y un préstamo o una sesión a nombre del docente bajo una suscripción de esa escuela (active, past_due, cancellation_requested, retrieving o closed). El respaldo B2C toma la compra confirmada más reciente. Con un único respaldo no hace falta elegirlo. El respaldo de escuela solo admite niveles habilitados en B2B (RN-08) | 15 |
 | V64 | CU-15 A3: se puede editar una reseña `published` o `flagged` (la reportada sigue `flagged`); no se exige volver a acreditar el respaldo, que no cambia. Si tenía Aval Institucional lo pierde (V6) y se encola el correo `resena_aval_a_revisar` a los administradores para que puedan volver a otorgarlo en CU-35 | 15 |
+| V65 | CU-01 A2: un correo ya registrado se informa de forma explícita (409, con enlaces a iniciar sesión y recuperar), como pide el CU; se reemplaza la anti-enumeración de v1. Se compensa con un límite de altas por IP (10 por hora, ajustable con `ACALUD_LIMITE_REGISTRO_POR_HORA`; valor por defecto elegido por el equipo técnico, a confirmar) | 1 |
+| V66 | CU-01: la aceptación de Términos y Privacidad (Ley 25.326) se guarda en la auditoría del alta (`user_registered`, con la fecha), sin columna nueva | 1 |
+| V67 | CU-01 paso 2: contraseña del alta de 8 a 128 caracteres con mayúscula, minúscula y número, más el rechazo de contraseñas filtradas (lista local ampliada con comunes de 8–11). La recuperación (CU-04) sigue con la política de v1 hasta su unidad | 1 |
+| V68 | CU-01 RN-01.1: el rol base pasa de `docente` a `buyer` (migración 0050, `RENAME VALUE`, sin tocar filas). El registro abre la sesión (cookie HttpOnly + token para la APK); el carrito del navegador se suma al de la cuenta y devuelve `ajustes` para avisar (A4) | 1 |
 
 ---
 
@@ -299,7 +303,7 @@ Rama: `v2/fase2-esquema`. Todavía no está en `main`, así que no se aplicó en
 |---|---|
 | ~~`institutional_teachers` → `institution_members`~~ — hecho en 0034 (CU-21). Quedan las columnas FK `institutional_teacher_id` de `game_sessions` / `institutional_assignments` | CU-23 a CU-26 |
 | `levels` → `educational_levels` | CU-30 / CU-05 |
-| `users.role` `docente` → `global_role` `buyer` | CU-01 / CU-02 |
+| ~~`users.role` `docente` → `buyer`~~ — hecho en 0050 (CU-01); la columna sigue llamándose `role`, solo cambió el valor del enum | — |
 | `user_tokens` → `auth_tokens` | CU-04 / CU-06 |
 | `teacher_profiles.email_notifications` → `notify_offers`; retirar `level_id`, `subject_id`, `school_name` | CU-05 |
 | `products.stock` → `retail_stock`, `price` → `retail_price`, `name` → `title`; umbral mayorista ≥ 2; NOT NULL de la ficha | CU-10 / CU-30 |

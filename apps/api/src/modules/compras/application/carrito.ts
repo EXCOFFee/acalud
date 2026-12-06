@@ -89,18 +89,42 @@ export class CotizarCarrito {
 export class FusionarCarrito {
   constructor(private readonly uow: CarritoTransaccional) {}
 
-  async ejecutar(cuentaId: string, lineas: { producto_id: string; cantidad: number }[]): Promise<CarritoView> {
+  /**
+   * CU-01 A4 · además del carrito, informa qué ítems se descartaron o recortaron (`ajustes`) para
+   * que el cliente avise al usuario sin abortar el registro ni el ingreso.
+   */
+  async ejecutar(
+    cuentaId: string,
+    lineas: { producto_id: string; cantidad: number }[],
+  ): Promise<CarritoView & { ajustes: AjusteFusion[] }> {
     const cantidades = agruparLineas(lineas);
     return this.uow.transaccion(async (repo) => {
       const carritoId = await repo.asegurarCarrito(cuentaId);
       const juegos = await repo.datosJuegos([...cantidades.keys()]);
+      const ajustes: AjusteFusion[] = [];
       for (const [id, cantidad] of cantidades) {
         const j = juegos.get(id);
-        if (j === undefined || j.activo === false || j.stock_actual <= 0) continue;
-        const final = Math.min((await repo.cantidadEnCarrito(carritoId, id)) + cantidad, j.stock_actual);
+        if (j === undefined || j.activo === false || j.stock_actual <= 0) {
+          ajustes.push({ producto_id: id, nombre: j?.nombre ?? null, solicitado: cantidad, aplicado: 0, motivo: 'no_disponible' });
+          continue;
+        }
+        const previa = await repo.cantidadEnCarrito(carritoId, id);
+        const final = Math.min(previa + cantidad, j.stock_actual);
+        if (final < previa + cantidad) {
+          ajustes.push({ producto_id: id, nombre: j.nombre, solicitado: cantidad, aplicado: Math.max(final - previa, 0), motivo: 'stock' });
+        }
         await repo.fijarLinea(carritoId, id, final);
       }
-      return calcularCarrito(await repo.verLineas(cuentaId), null);
+      return { ...calcularCarrito(await repo.verLineas(cuentaId), null), ajustes };
     });
   }
+}
+
+/** Un ítem del carrito del navegador que no se pudo sumar tal cual (CU-01 A4). */
+export interface AjusteFusion {
+  producto_id: string;
+  nombre: string | null;
+  solicitado: number;
+  aplicado: number;
+  motivo: 'no_disponible' | 'stock';
 }

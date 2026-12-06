@@ -30,11 +30,12 @@ function IconoOjo({ tachado }: { tachado: boolean }) {
   );
 }
 
-export function Campo({ id, etiqueta, error, ayuda, type, ...rest }: CampoProps) {
+export function Campo({ id, etiqueta, error, ayuda, type, 'aria-describedby': descritoPor, ...rest }: CampoProps) {
   const [mostrar, setMostrar] = useState(false);
   const idError = error ? `${id}-error` : undefined;
   const idAyuda = ayuda && !error ? `${id}-ayuda` : undefined;
-  const descrito = [idError, idAyuda].filter(Boolean).join(' ');
+  // `aria-describedby` propio (ej. la lista de requisitos de la contraseña) se suma al del error y la ayuda.
+  const descrito = [descritoPor, idError, idAyuda].filter(Boolean).join(' ');
   const esContrasena = type === 'password';
 
   const input = (

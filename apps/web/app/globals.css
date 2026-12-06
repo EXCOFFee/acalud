@@ -510,6 +510,36 @@ a {
   font-weight: 600;
   color: var(--error);
 }
+/* Casilla de aceptación (CU-01): destino táctil amplio y el texto clickeable. */
+.campo__casilla {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0;
+  cursor: pointer;
+}
+.campo__casilla input {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin-block-start: 0.1rem;
+  accent-color: var(--marca);
+  flex: none;
+}
+/* Requisitos de la contraseña (CU-01): estado dicho con ícono de texto, no solo con color. */
+.reglas-contrasena {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  display: grid;
+  gap: 0.15rem;
+  font-size: 0.85rem;
+  color: var(--tinta-suave);
+}
+.reglas-contrasena__ok {
+  color: var(--tinta);
+  font-weight: 600;
+}
 
 /* ---------- Grupo de opciones (radio / checkbox nativos en fieldset) ---------- */
 .grupo-opciones {

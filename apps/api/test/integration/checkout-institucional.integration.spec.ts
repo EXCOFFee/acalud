@@ -11,7 +11,7 @@ import { type CtxApp, levantarApp } from './helpers/app';
 describe.skip('CU-24 · Checkout institucional', () => {
   let ctx: CtxApp;
   let procesar: ProcesarPago;
-  const PW = 'correcta-bateria-caballo-grapa';
+  const PW = 'Correcta-bateria-caballo-grapa9';
   const DOM = {
     calle: 'Av. Siempre Viva',
     numero: '742',
@@ -43,7 +43,7 @@ describe.skip('CU-24 · Checkout institucional', () => {
 
     const crearUsuario = async (): Promise<{ token: string; id: string }> => {
       const email = `${randomUUID()}@escuela.edu.ar`;
-      await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, nombre: 'N', apellido: 'A' });
+      await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'N A', acepta_terminos: true });
       const login = await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW });
       const id = (await ctx.pg.query(`SELECT id FROM users WHERE email = $1`, [email])).rows[0].id;
       return { token: login.body.token as string, id };
@@ -77,7 +77,7 @@ describe.skip('CU-24 · Checkout institucional', () => {
     const nuevaInstitucionId = institucion.rows[0].id;
 
     const email = `${randomUUID()}@escuela.edu.ar`;
-    await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, nombre: 'N', apellido: 'A' });
+    await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'N A', acepta_terminos: true });
     const login = await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW });
     const id = (await ctx.pg.query(`SELECT id FROM users WHERE email = $1`, [email])).rows[0].id;
     await ctx.pg.query(

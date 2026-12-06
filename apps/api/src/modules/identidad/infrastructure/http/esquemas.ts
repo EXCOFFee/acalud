@@ -1,11 +1,14 @@
 import { z } from 'zod';
 import { LONGITUD_MAX_CONTRASENA, LONGITUD_MIN_CONTRASENA } from '../../domain/contrasena';
 
+// Los campos se validan en el dominio (CU-01 A3) para devolver un mensaje por campo con el texto
+// del CU; acá solo se exige que el cuerpo sea un objeto.
 export const registroSchema = z.object({
-  email: z.string().email(),
-  contrasena: z.string().min(LONGITUD_MIN_CONTRASENA).max(LONGITUD_MAX_CONTRASENA),
-  nombre: z.string().min(1),
-  apellido: z.string().min(1),
+  nombre_completo: z.unknown(),
+  email: z.unknown(),
+  contrasena: z.unknown(),
+  confirmar_contrasena: z.unknown(),
+  acepta_terminos: z.unknown(),
 });
 export type RegistroInput = z.infer<typeof registroSchema>;
 

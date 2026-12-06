@@ -40,9 +40,11 @@ export class VerificarEmail {
         expiraEn: new Date(ahora.getTime() + VIGENCIA_SESION_MS),
       });
       await repos.auditoria.registrar({
-        tipo: 'EmailVerificado',
-        sujetoTipo: 'cuenta',
+        tipo: 'email_verified',
+        sujetoTipo: 'users',
         sujetoId: token.cuentaId,
+        actorId: token.cuentaId,
+        modulo: 'auth',
       });
 
       const cuenta = await repos.cuentas.buscarPorId(token.cuentaId);

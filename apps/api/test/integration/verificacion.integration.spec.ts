@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type CtxApp, levantarApp } from './helpers/app';
 
-const PW = 'correcta-bateria-caballo-grapa';
+const PW = 'Correcta-bateria-caballo-grapa9';
 
 let ctx: CtxApp;
 
@@ -17,7 +17,7 @@ afterAll(async () => {
 async function registrarYTomarToken(email: string): Promise<string> {
   await ctx.request
     .post('/api/v1/auth/registro')
-    .send({ email, contrasena: PW, nombre: 'María', apellido: 'Pérez' });
+    .send({ email, contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'María Pérez', acepta_terminos: true });
   // El token se lee del enlace del correo ya renderizado: es exactamente el que recibe el docente.
   const r = await ctx.pg.query<{ body: string }>(
     `SELECT body FROM outbox_emails

@@ -9,8 +9,8 @@ export class AuditoriaRepositoryPg implements AuditoriaPort {
 
   async registrar(evento: EventoAuditoria): Promise<void> {
     await this.db.query(
-      `INSERT INTO audit_log (action, entity_type, entity_id, actor_user_id, new_values, ip)
-       VALUES ($1, $2, $3, $4, $5::jsonb, $6)`,
+      `INSERT INTO audit_log (action, entity_type, entity_id, actor_user_id, new_values, ip, module)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7)`,
       [
         evento.tipo,
         evento.sujetoTipo,
@@ -18,6 +18,7 @@ export class AuditoriaRepositoryPg implements AuditoriaPort {
         evento.actorId ?? null,
         JSON.stringify(evento.datos ?? {}),
         evento.ip ?? null,
+        evento.modulo ?? null,
       ],
     );
   }

@@ -13,7 +13,7 @@ interface FilaSesionUsuario {
   email: string;
   full_name: string;
   email_verified: boolean;
-  role: 'docente' | 'admin';
+  role: 'buyer' | 'admin';
 }
 
 /** Ver la nota de `cuenta.repository.pg`: partición temporal de `full_name`. */

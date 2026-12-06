@@ -5,7 +5,7 @@ import { type CtxApp, levantarApp } from './helpers/app';
 import { cuerpoInstitucion } from './helpers/institucion';
 
 // CU-18 (v2) · Aprobar Presupuesto y Registrar Pago B2B — lado Encargado, app real + PostgreSQL real.
-const PW = 'correcta-bateria-caballo-grapa';
+const PW = 'Correcta-bateria-caballo-grapa9';
 const MP_SECRET = 'secreto-webhook-b2b-test';
 
 /** Firma un aviso como Mercado Pago (manifest id;request-id;ts con HMAC-SHA256). */
@@ -22,9 +22,9 @@ let juego: string;
 
 const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
 
-async function cuenta(rol: 'docente' | 'admin' = 'docente'): Promise<{ token: string; email: string; id: string }> {
+async function cuenta(rol: 'buyer' | 'admin' = 'buyer'): Promise<{ token: string; email: string; id: string }> {
   const email = `${randomUUID()}@escuela.edu.ar`;
-  await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, nombre: 'Elena', apellido: 'Encargada' });
+  await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'Elena Encargada', acepta_terminos: true });
   await ctx.pg.query(`UPDATE users SET email_verified = true, role = $2 WHERE email = $1`, [email, rol]);
   const token = (await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW })).body.token as string;
   const id = (await ctx.pg.query<{ id: string }>(`SELECT id FROM users WHERE email = $1`, [email])).rows[0]!.id;

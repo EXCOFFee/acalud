@@ -9,7 +9,7 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0
 
 describe('CU-13 · GET /pedidos (historial del comprador)', () => {
   let ctx: CtxApp;
-  const PW = 'correcta-bateria-caballo-grapa';
+  const PW = 'Correcta-bateria-caballo-grapa9';
   const bearer = (t: string) => ({ Authorization: `Bearer ${t}` });
 
   beforeAll(async () => {
@@ -29,7 +29,7 @@ describe('CU-13 · GET /pedidos (historial del comprador)', () => {
 
   async function usuario(): Promise<{ token: string; id: string }> {
     const email = `${randomUUID()}@comprador.test`;
-    await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, nombre: 'N', apellido: 'A' });
+    await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'N A', acepta_terminos: true });
     const login = await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW });
     const id = (await ctx.pg.query(`SELECT id FROM users WHERE email = $1`, [email])).rows[0].id as string;
     return { token: login.body.token as string, id };

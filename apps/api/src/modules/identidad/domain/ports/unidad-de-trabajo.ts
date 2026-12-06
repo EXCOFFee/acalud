@@ -18,6 +18,8 @@ export interface EventoAuditoria {
   actorId?: string | null;
   datos?: Record<string, unknown>;
   ip?: string | null;
+  /** Módulo de origen (audit_log.module): 'auth' para identidad (CU-01, RNF-06). */
+  modulo?: 'auth' | 'b2c' | 'b2b' | 'backoffice';
 }
 export interface AuditoriaPort {
   registrar(evento: EventoAuditoria): Promise<void>;

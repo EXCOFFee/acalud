@@ -35,6 +35,9 @@ export interface CtxApp {
  * el estado en la BD. Requiere Docker.
  */
 export async function levantarApp(): Promise<CtxApp> {
+  // CU-01 RNF-02: los tests dan de alta cientos de cuentas desde una misma IP; el tope real se prueba aparte.
+  process.env['ACALUD_LIMITE_REGISTRO_POR_HORA'] ??= '100000';
+  process.env['ACALUD_LIMITE_REENVIO_POR_HORA'] ??= '100000';
   const container = await new PostgreSqlContainer('postgres:16-alpine').start();
   const uri = container.getConnectionUri();
 

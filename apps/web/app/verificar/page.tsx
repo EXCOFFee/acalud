@@ -10,7 +10,32 @@ import { api } from '@/lib/api';
 export default function VerificarPage() {
   const router = useRouter();
   const [estado, setEstado] = useState<'verificando' | 'ok' | 'error'>('verificando');
+  const [conSesion, setConSesion] = useState(false);
+  const [reenvio, setReenvio] = useState<string | null>(null);
+  const [reenviando, setReenviando] = useState(false);
   const corrido = useRef(false);
+
+  // A5: con el enlace vencido o ya usado, quien tenga sesión puede pedir un correo nuevo.
+  useEffect(() => {
+    if (estado !== 'error') return;
+    api
+      .me()
+      .then(() => setConSesion(true))
+      .catch(() => setConSesion(false));
+  }, [estado]);
+
+  async function reenviar(): Promise<void> {
+    setReenviando(true);
+    setReenvio(null);
+    try {
+      const r = await api.reenviarVerificacion();
+      setReenvio(r.mensaje);
+    } catch {
+      setReenvio('No pudimos reenviar el correo ahora. Probá de nuevo en unos minutos.');
+    } finally {
+      setReenviando(false);
+    }
+  }
 
   useEffect(() => {
     if (corrido.current) return; // el token es de un solo uso: evita la doble ejecución
@@ -43,9 +68,23 @@ export default function VerificarPage() {
         <Alerta tipo="ok">Tu cuenta quedó activada. Ya podés comprar juegos y acceder a todo.</Alerta>
       ) : null}
       {estado === 'error' ? (
-        <Alerta tipo="error">
-          El enlace es inválido o venció. Pedí uno nuevo desde <Link href="/login">ingresar</Link>.
-        </Alerta>
+        <>
+          <Alerta tipo="error">El enlace es inválido, venció o ya fue utilizado.</Alerta>
+          {conSesion ? (
+            <>
+              <button type="button" className="boton boton--primario boton--bloque" onClick={() => void reenviar()} disabled={reenviando}>
+                {reenviando ? 'Reenviando…' : 'Reenviar correo de verificación'}
+              </button>
+              <p role="status" style={{ margin: '0.6rem 0 0', minHeight: '1.4em' }}>
+                {reenvio}
+              </p>
+            </>
+          ) : (
+            <p style={{ margin: 0 }}>
+              Para pedir un correo nuevo, <Link href="/login?volver=%2Fverificar">ingresá a tu cuenta</Link>.
+            </p>
+          )}
+        </>
       ) : null}
     </AuthShell>
   );

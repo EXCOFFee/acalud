@@ -1804,21 +1804,47 @@ export interface FiltroPropuestasAdmin {
  * CU-10 A1 · Al iniciar sesión o registrarse, suma el carrito del navegador al de la cuenta. Es de
  * mejor esfuerzo: si falla, el carrito local se conserva y se vuelve a intentar en el próximo ingreso.
  */
-async function fusionarCarritoLocal(): Promise<void> {
+export interface AjusteCarrito {
+  producto_id: string;
+  nombre: string | null;
+  solicitado: number;
+  aplicado: number;
+  motivo: 'no_disponible' | 'stock';
+}
+
+async function fusionarCarritoLocal(): Promise<AjusteCarrito[]> {
   const lineas = leerCarritoLocal();
-  if (lineas.length === 0) return;
+  if (lineas.length === 0) return [];
   try {
-    const carrito = await pedir<CarritoView>('POST', '/carrito/fusionar', { lineas });
+    const carrito = await pedir<CarritoView & { ajustes?: AjusteCarrito[] }>('POST', '/carrito/fusionar', { lineas });
     vaciarCarritoLocal();
     avisarCambioCarrito(carrito.cantidad_items);
+    return carrito.ajustes ?? [];
   } catch {
     /* se conserva el carrito local */
+    return [];
   }
 }
 
 export const api = {
-  registro: (d: { email: string; contrasena: string; nombre: string; apellido: string }) =>
-    pedir<void>('POST', '/auth/registro', d),
+  /**
+   * CU-01 v2 · Crea la cuenta y deja la sesión abierta. Después suma el carrito del navegador al de
+   * la cuenta (A4) y devuelve los ítems que hubo que descartar o recortar para avisar al usuario.
+   */
+  registro: async (d: {
+    nombre_completo: string;
+    email: string;
+    contrasena: string;
+    confirmar_contrasena: string;
+    acepta_terminos: boolean;
+  }) => {
+    const r = await pedir<{ token: string; mensaje: string }>('POST', '/auth/registro', d);
+    guardarTokenSesion(r.token); // no-op en web; guarda el Bearer en la APK
+    const ajustes = await fusionarCarritoLocal();
+    return { mensaje: r.mensaje, ajustes };
+  },
+  /** CU-01 A5/A6 · Pide un correo de verificación nuevo (invalida el anterior). */
+  reenviarVerificacion: () => pedir<{ mensaje: string; ya_verificada: boolean }>('POST', '/auth/verificacion/reenvio'),
   login: async (d: { email: string; contrasena: string }) => {
     const r = await pedir<{ token: string; capacidades_limitadas: boolean }>('POST', '/auth/sesion', d);
     guardarTokenSesion(r.token); // no-op en web; guarda el Bearer en la APK

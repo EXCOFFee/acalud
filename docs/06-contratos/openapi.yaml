@@ -115,12 +115,13 @@ paths:
   /auth/registro:
     post:
       tags: [identidad]
-      summary: Registrar docente (CU-01)
+      summary: Registrar usuario (CU-01 v2)
       description: >
-        Crea la cuenta (`no_verificada`) y encola el email de verificación. La respuesta es
-        idéntica exista o no el email (anti-enumeración). La cuenta queda operativa desde el
-        registro, con capacidades limitadas hasta verificar.
-      operationId: registrarDocente
+        Crea la cuenta con rol `buyer` y correo sin verificar, abre la sesión (cookie HttpOnly; la
+        APK usa el token del cuerpo) y encola el correo de verificación, todo en una transacción.
+        La aceptación de Términos y Privacidad queda en la auditoría. Un correo ya registrado se
+        informa con 409 (V65). Límite de intentos por IP (RNF-02).
+      operationId: registrarUsuario
       security: []
       requestBody:
         required: true
@@ -129,12 +130,50 @@ paths:
             schema: { $ref: '#/components/schemas/RegistroInput' }
       responses:
         '201':
-          description: Registro aceptado (mismo mensaje exista o no el email)
+          description: Cuenta creada y sesión iniciada
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/SetCookieSesion' }
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Mensaje' }
+              schema: { $ref: '#/components/schemas/SesionRegistrada' }
+        '409':
+          description: 'El correo ya tiene cuenta (type urn:acalud:problema:correo-registrado)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '422':
-          description: Entrada inválida o contraseña en lista de filtradas (PA-01)
+          description: 'Campos inválidos, un mensaje por campo en errores (type urn:acalud:problema:registro-invalido) o contraseña en listas de filtradas'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429':
+          description: Demasiados intentos desde la misma IP
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /auth/verificacion/reenvio:
+    post:
+      tags: [identidad]
+      summary: Reenviar el correo de verificación (CU-01 A5, A6)
+      description: >
+        Invalida los tokens de verificación previos de la cuenta autenticada y envía uno nuevo
+        (vigente 24 h). Si el correo ya estaba verificado no envía nada (`ya_verificada`).
+      operationId: reenviarVerificacion
+      responses:
+        '200':
+          description: Correo reenviado o cuenta ya verificada
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [mensaje, ya_verificada]
+                properties:
+                  mensaje: { type: string }
+                  ya_verificada: { type: boolean }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '429':
+          description: Demasiados reenvíos desde la misma IP
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
@@ -971,10 +1010,26 @@ paths:
                   items: { $ref: '#/components/schemas/LineaCarritoInput' }
       responses:
         '200':
-          description: Carrito de la cuenta, ya fusionado
+          description: Carrito de la cuenta, ya fusionado, con los ítems que se descartaron o recortaron (CU-01 A4)
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/CarritoView' }
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/CarritoView'
+                  - type: object
+                    required: [ajustes]
+                    properties:
+                      ajustes:
+                        type: array
+                        items:
+                          type: object
+                          required: [producto_id, nombre, solicitado, aplicado, motivo]
+                          properties:
+                            producto_id: { type: string, format: uuid }
+                            nombre: { type: [string, 'null'] }
+                            solicitado: { type: integer }
+                            aplicado: { type: integer }
+                            motivo: { type: string, enum: [no_disponible, stock] }
         '401': { $ref: '#/components/responses/Problem401' }
         '422': { $ref: '#/components/responses/Problem422' }
 
@@ -7257,12 +7312,21 @@ components:
 
     RegistroInput:
       type: object
-      required: [email, contrasena, nombre, apellido]
+      required: [nombre_completo, email, contrasena, confirmar_contrasena, acepta_terminos]
       properties:
+        nombre_completo: { type: string, minLength: 3, maxLength: 150 }
         email: { type: string, format: email }
-        contrasena: { type: string, minLength: 12, maxLength: 128, description: 'PA-01: sin reglas de composición' }
-        nombre: { type: string, minLength: 1 }
-        apellido: { type: string, minLength: 1 }
+        contrasena: { type: string, minLength: 8, maxLength: 128, description: 'CU-01: con al menos una mayúscula, una minúscula y un número' }
+        confirmar_contrasena: { type: string, description: 'Debe coincidir con la contraseña' }
+        acepta_terminos: { type: boolean, description: 'Debe ser true (Términos y Política de Privacidad, Ley 25.326)' }
+
+    SesionRegistrada:
+      allOf:
+        - $ref: '#/components/schemas/SesionIniciada'
+        - type: object
+          required: [mensaje]
+          properties:
+            mensaje: { type: string }
 
     EstadoCuenta:
       type: string

@@ -15,7 +15,7 @@ interface FilaUsuario {
   password_hash: string;
   full_name: string;
   email_verified: boolean;
-  role: 'docente' | 'admin';
+  role: 'buyer' | 'admin';
 }
 
 const COLUMNAS = `id, email, password_hash, full_name, email_verified, role`;
@@ -62,10 +62,10 @@ export class CuentaRepositoryPg implements CuentaRepository {
 
   async crear(datos: DatosNuevaCuenta): Promise<Cuenta> {
     const r = await this.db.query<FilaUsuario>(
-      `INSERT INTO users (email, password_hash, full_name)
-       VALUES ($1, $2, $3)
+      `INSERT INTO users (email, password_hash, full_name, role)
+       VALUES ($1, $2, $3, 'buyer')
        RETURNING ${COLUMNAS}`,
-      [datos.email, datos.hashPassword, `${datos.nombre} ${datos.apellido}`.trim()],
+      [datos.email, datos.hashPassword, datos.nombreCompleto],
     );
     const fila = r.rows[0];
     if (!fila) throw new Error('el INSERT de usuario no devolvió fila');

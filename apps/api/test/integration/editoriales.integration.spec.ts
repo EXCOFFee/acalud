@@ -167,7 +167,7 @@ describe('CU-08 · Explorar Editoriales Aliadas', () => {
     it('"Mis favoritos" trae el slug para enlazar al perfil', async () => {
       const PW = 'Password123!';
       const email = `fav-${marca.toLowerCase()}@test.com`;
-      await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, nombre: 'Test', apellido: 'User' });
+      await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'Test User', acepta_terminos: true });
       await ctx.pg.query(`UPDATE users SET email_verified = true WHERE email = $1`, [email]);
       const login = await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: PW });
       const cookie = `acalud_sesion=${login.body.token}`;

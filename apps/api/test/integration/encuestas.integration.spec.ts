@@ -21,7 +21,7 @@ describe('CU-16 · Resultados de Encuestas (público)', () => {
     const PW = 'Password123!';
     await ctx.request
       .post('/api/v1/auth/registro')
-      .send({ email: 'encuestas-lector@test.com', contrasena: PW, nombre: 'Test', apellido: 'User' });
+      .send({ email: 'encuestas-lector@test.com', contrasena: PW, confirmar_contrasena: PW, nombre_completo: 'Test User', acepta_terminos: true });
     await ctx.pg.query(`UPDATE users SET email_verified = true WHERE email = $1`, ['encuestas-lector@test.com']);
     const login = await ctx.request
       .post('/api/v1/auth/sesion')
