@@ -206,6 +206,12 @@ export interface OpcionPerfil {
   id: string;
   nombre: string;
 }
+/** CU-06 · Correo vigente y, si hay, el cambio pendiente de confirmar. */
+export interface CambioCorreoPendiente {
+  email_actual: string;
+  pendiente: { nuevo_email: string; vence_en: string } | null;
+}
+
 /** Aviso a la barra de navegación de que el nombre visible cambió (CU-05 paso 10). */
 export const EVENTO_PERFIL = 'acalud:perfil';
 
@@ -1927,10 +1933,16 @@ export const api = {
     return resultado;
   },
   me: () => pedir<PerfilPropio>('GET', '/me'),
-  cambioCorreo: (nuevo_email: string, contrasena: string) =>
-    pedir<{ mensaje: string }>('POST', '/me/cambio-correo', { nuevo_email, contrasena }),
+  /** CU-06 paso 2: correo vigente y solicitud de cambio pendiente. 401 sin sesión (A1). */
+  verCambioCorreo: () => pedir<CambioCorreoPendiente>('GET', '/me/cambio-correo'),
+  /** CU-06 pasos 4 a 8. 422 con `errores` por campo; 401 con `errores[contrasena]` si la contraseña no es; 429 si bloqueó. */
+  cambioCorreo: (d: { nuevo_email: string; confirmar_email: string; contrasena: string }) =>
+    pedir<{ mensaje: string }>('POST', '/me/cambio-correo', d),
+  reenviarCambioCorreo: () => pedir<{ mensaje: string }>('POST', '/me/cambio-correo/reenvio'),
+  cancelarCambioCorreo: () => pedir<{ mensaje: string }>('DELETE', '/me/cambio-correo'),
+  /** CU-06 pasos 10 a 12. 410 vencido o usado (A5); 409 si otra cuenta tomó el correo (A4). Cierra todas las sesiones. */
   confirmarCambioCorreo: (token: string) =>
-    pedir<{ mensaje: string }>('POST', '/auth/cambio-correo/confirmar', { token }),
+    pedir<{ mensaje: string; email: string }>('POST', '/auth/cambio-correo/confirmar', { token }),
   /** CU-05 pasos 2 a 4. 401 si no hay sesión (A1). */
   verPerfilPedagogico: () => pedir<PerfilPedagogico>('GET', '/me/perfil'),
   /** CU-05 pasos 6 a 9. 422 con `errores` por campo si el nombre o una opción no valen (A4). */

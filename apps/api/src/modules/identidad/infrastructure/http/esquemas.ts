@@ -42,9 +42,11 @@ export type RestablecerInput = z.infer<typeof restablecerSchema>;
 export const validarEnlaceSchema = z.object({ token: z.string().min(1).max(512) });
 export type ValidarEnlaceInput = z.infer<typeof validarEnlaceSchema>;
 
+// CU-06 (v2): formato, coincidencia y diferencia con el actual se validan en el dominio, un mensaje por campo.
 export const cambioEmailSchema = z.object({
-  nuevo_email: z.string().email(),
-  contrasena: z.string().min(1),
+  nuevo_email: z.string().max(320),
+  confirmar_email: z.string().max(320),
+  contrasena: z.string().max(1000),
 });
 export type CambioEmailInput = z.infer<typeof cambioEmailSchema>;
 

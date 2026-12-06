@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import type {
   TipoTokenDeUso,
   TokenDeUsoNuevo,
+  TokenPendiente,
   TokenRepository,
   TokenVigente,
 } from '../../domain/ports/unidad-de-trabajo';
@@ -52,6 +53,17 @@ export class TokenRepositoryPg implements TokenRepository {
     );
     const fila = r.rows[0];
     return fila ? { id: fila.id, cuentaId: fila.user_id, emailNuevo: fila.target_email } : null;
+  }
+
+  async pendienteDeCuenta(cuentaId: string, tipo: TipoTokenDeUso, ahora: Date): Promise<TokenPendiente | null> {
+    const r = await this.db.query<{ id: string; target_email: string | null; expires_at: Date }>(
+      `SELECT id, target_email, expires_at FROM auth_tokens
+        WHERE user_id = $1 AND token_type = $2::token_purpose AND used_at IS NULL AND expires_at > $3
+        ORDER BY created_at DESC LIMIT 1`,
+      [cuentaId, PROPOSITO[tipo], ahora],
+    );
+    const f = r.rows[0];
+    return f ? { id: f.id, emailNuevo: f.target_email, expiraEn: f.expires_at } : null;
   }
 
   async marcarUsado(id: string): Promise<void> {

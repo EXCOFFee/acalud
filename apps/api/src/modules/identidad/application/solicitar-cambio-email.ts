@@ -1,74 +1,118 @@
+import {
+  MAX_FALLOS_CONTRASENA_CAMBIO_CORREO,
+  MENSAJE_SOLICITUD_ENVIADA,
+  VENTANA_FALLOS_CAMBIO_CORREO_MS,
+  VIGENCIA_TOKEN_CAMBIO_CORREO_MS,
+  validarCambioCorreo,
+} from '../domain/cambio-correo';
 import { normalizarEmail } from '../domain/email';
-import { ContrasenaIncorrecta, EmailIgualAlActual, EmailYaRegistrado } from '../domain/errores';
-import type { CuentaRepository } from '../domain/ports/cuenta.repository';
+import {
+  ContrasenaIncorrecta,
+  DatosCambioCorreoInvalidos,
+  DemasiadosIntentosCambioCorreo,
+  EmailYaRegistrado,
+} from '../domain/errores';
 import type { GeneradorTokenOpaco, HasherContrasena, Reloj } from '../domain/ports/servicios';
-import type { UnidadDeTrabajo } from '../domain/ports/unidad-de-trabajo';
+import type { ReposTransaccionales, UnidadDeTrabajo } from '../domain/ports/unidad-de-trabajo';
 
 export interface SolicitarCambioEmailInput {
   cuentaId: string;
   nuevoEmail: string;
+  confirmacion: string;
   contrasena: string;
+  ip?: string | null;
 }
 
-const VIGENCIA_TOKEN_CAMBIO_EMAIL_MS = 24 * 60 * 60 * 1000; // RNF-003: 24 h
+/**
+ * Deja el enlace en el correo nuevo y un aviso de seguridad en el actual (RN-06.4). Invalida antes
+ * cualquier solicitud pendiente (RN-06.5). Lo comparten la solicitud y el reenvío.
+ */
+export async function emitirCambioDeCorreo(
+  repos: ReposTransaccionales,
+  generador: GeneradorTokenOpaco,
+  ahora: Date,
+  cuenta: { id: string; email: string },
+  nuevoEmail: string,
+  ip: string | null,
+  reenvio: boolean,
+): Promise<void> {
+  await repos.tokens.invalidarVigentesPorCuenta(cuenta.id, 'cambio_email');
+  const token = generador.generar();
+  await repos.tokens.crear({
+    cuentaId: cuenta.id,
+    tipo: 'cambio_email',
+    tokenHash: token.hash,
+    expiraEn: new Date(ahora.getTime() + VIGENCIA_TOKEN_CAMBIO_CORREO_MS),
+    emailNuevo: nuevoEmail,
+  });
+  await repos.outbox.encolar({ tipo: 'cambio_email_verificacion', destinatario: nuevoEmail, payload: { token: token.valor } });
+  await repos.outbox.encolar({ tipo: 'cambio_email_aviso_actual', destinatario: cuenta.email, payload: { email_nuevo: nuevoEmail } });
+  await repos.auditoria.registrar({
+    tipo: 'email_change_requested',
+    sujetoTipo: 'users',
+    sujetoId: cuenta.id,
+    actorId: cuenta.id,
+    modulo: 'auth',
+    datos: { nuevo_email: nuevoEmail, reenvio },
+    ip,
+  });
+}
 
 /**
- * CU-34 (pasos 1-13) · Solicitar cambio de correo. El docente, ya logueado, pide cambiar su
- * email: la contraseña vigente verifica identidad (RN-006) y el nuevo correo debe ser único
- * (RN-005/RN-011, sin revelar la otra cuenta) y distinto del actual. El cambio recién se
- * efectiviza cuando se confirma el testigo enviado al correo nuevo (RN-001/RN-002) — hasta
- * entonces el correo actual sigue vigente y operativo (RN-003/RN-004).
+ * CU-06 (v2) · Solicitar el cambio de correo (Fase 1, pasos 4 a 8).
+ *  - Pasos 4-5 y A3: formato, coincidencia y diferencia con el actual, un mensaje por campo.
+ *  - A2: la contraseña se verifica fuera de la transacción (argon2 es costoso). Cada error queda en
+ *    la auditoría y, tras 5 en 15 minutos, el pedido se bloquea sin ni siquiera mirar la contraseña.
+ *  - A4: un correo de otra cuenta se rechaza con el texto del CU.
+ *  - RN-06.2: `users.email` no cambia hasta que se confirme el enlace.
  */
 export class SolicitarCambioEmail {
   constructor(
     private readonly uow: UnidadDeTrabajo,
-    private readonly cuentas: CuentaRepository,
     private readonly hasher: HasherContrasena,
     private readonly generador: GeneradorTokenOpaco,
     private readonly reloj: Reloj,
   ) {}
 
-  async ejecutar(input: SolicitarCambioEmailInput): Promise<void> {
+  async ejecutar(input: SolicitarCambioEmailInput): Promise<{ mensaje: string; nuevoEmail: string }> {
     const nuevoEmail = normalizarEmail(input.nuevoEmail);
+    const ip = input.ip ?? null;
+    const ahora = this.reloj.ahora();
 
-    const cuenta = await this.cuentas.buscarPorId(input.cuentaId);
-    if (cuenta === null) throw new Error('Cuenta no encontrada');
+    const cuenta = await this.uow.transaccion((r) => r.cuentas.buscarPorId(input.cuentaId));
+    if (cuenta === null || !cuenta.activa) throw new Error('Cuenta no encontrada');
 
-    // Paso 7 (el formato ya lo validó Zod en el borde): el nuevo correo debe diferir del actual.
-    if (nuevoEmail === normalizarEmail(cuenta.email)) throw new EmailIgualAlActual();
+    const errores = validarCambioCorreo(
+      { nuevoEmail: input.nuevoEmail, confirmacion: input.confirmacion, contrasena: input.contrasena },
+      cuenta.email,
+    );
+    if (errores.length > 0) throw new DatosCambioCorreoInvalidos(errores);
 
-    // Paso 8: contraseña vigente. Fuera de la transacción —argon2 es costoso en CPU y no debe
-    // retener una conexión de la pool (mismo criterio que CU-02/IniciarSesion).
-    const passwordOk = await this.hasher.verificar(cuenta.hashPassword, input.contrasena);
-    if (!passwordOk) throw new ContrasenaIncorrecta();
+    const fallos = await this.uow.transaccion((r) =>
+      r.auditoria.contarDesde('email_change_invalid_password', cuenta.id, new Date(ahora.getTime() - VENTANA_FALLOS_CAMBIO_CORREO_MS)),
+    );
+    if (fallos >= MAX_FALLOS_CONTRASENA_CAMBIO_CORREO) throw new DemasiadosIntentosCambioCorreo();
+
+    if (!(await this.hasher.verificar(cuenta.hashPassword, input.contrasena))) {
+      // Se audita en su propia transacción: el rechazo no debe deshacer el registro del intento.
+      await this.uow.transaccion((r) =>
+        r.auditoria.registrar({
+          tipo: 'email_change_invalid_password',
+          sujetoTipo: 'users',
+          sujetoId: cuenta.id,
+          actorId: cuenta.id,
+          modulo: 'auth',
+          datos: {},
+          ip,
+        }),
+      );
+      throw new ContrasenaIncorrecta();
+    }
 
     await this.uow.transaccion(async (repos) => {
-      // Paso 9 (RN-005/RN-011): unicidad, sin revelar la existencia de la otra cuenta.
-      const existente = await repos.cuentas.buscarPorEmail(nuevoEmail);
-      if (existente !== null) throw new EmailYaRegistrado();
-
-      // Al emitir un testigo nuevo, cualquier solicitud de cambio anterior queda invalidada.
-      await repos.tokens.invalidarVigentesPorCuenta(cuenta.id, 'cambio_email');
-      const token = this.generador.generar();
-      await repos.tokens.crear({
-        cuentaId: cuenta.id,
-        tipo: 'cambio_email',
-        tokenHash: token.hash,
-        expiraEn: new Date(this.reloj.ahora().getTime() + VIGENCIA_TOKEN_CAMBIO_EMAIL_MS),
-        emailNuevo: nuevoEmail,
-      });
-      await repos.outbox.encolar({
-        tipo: 'cambio_email_verificacion',
-        destinatario: nuevoEmail,
-        payload: { token: token.valor },
-      });
-      await repos.auditoria.registrar({
-        tipo: 'CambioEmailSolicitado',
-        sujetoTipo: 'cuenta',
-        sujetoId: cuenta.id,
-        actorId: cuenta.id,
-        datos: { email_actual: cuenta.email, email_nuevo: nuevoEmail },
-      });
+      if ((await repos.cuentas.buscarPorEmail(nuevoEmail)) !== null) throw new EmailYaRegistrado();
+      await emitirCambioDeCorreo(repos, this.generador, ahora, cuenta, nuevoEmail, ip, false);
     });
+    return { mensaje: MENSAJE_SOLICITUD_ENVIADA(nuevoEmail), nuevoEmail };
   }
 }

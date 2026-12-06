@@ -1,5 +1,13 @@
 import { ErrorDeDominio } from '../../../shared/errors/problem-details';
 import type { ErrorCampoPerfil } from './perfil-pedagogico';
+import {
+  type ErrorCampoCambioCorreo,
+  MENSAJE_CONTRASENA_ACTUAL_INCORRECTA,
+  MENSAJE_CORREO_OCUPADO,
+  MENSAJE_CORREO_YA_NO_DISPONIBLE,
+  MENSAJE_DEMASIADOS_INTENTOS_CAMBIO,
+  MENSAJE_ENLACE_CAMBIO_VENCIDO,
+} from './cambio-correo';
 import { MENSAJE_ENLACE_VENCIDO, type ErrorCampoRestablecimiento } from './recuperacion';
 import { MENSAJE_CORREO_REGISTRADO, type ErrorCampoRegistro } from './registro';
 
@@ -47,16 +55,15 @@ export class DatosRestablecimientoInvalidos extends ErrorDeDominio {
 export class ContrasenaIncorrecta extends ErrorDeDominio {
   readonly clase = 'BUSINESS_RULE' as const;
   constructor() {
-    super('Contraseña incorrecta');
+    super(MENSAJE_CONTRASENA_ACTUAL_INCORRECTA);
   }
 }
 
-/** El nuevo correo ya está registrado en otra cuenta (CU-34 A2, RN-005/RN-011). No revela la
- *  existencia de la otra cuenta: el mensaje es genérico. → 422 */
+/** El nuevo correo ya está registrado en otra cuenta (CU-06 A4, texto del CU: V84). → 422 */
 export class EmailYaRegistrado extends ErrorDeDominio {
   readonly clase = 'VALIDATION' as const;
   constructor() {
-    super('El correo electrónico ingresado no está disponible');
+    super(MENSAJE_CORREO_OCUPADO);
   }
 }
 
@@ -97,5 +104,37 @@ export class CuentaDesactivada extends ErrorDeDominio {
   readonly clase = 'BUSINESS_RULE' as const;
   constructor() {
     super('Tu cuenta se encuentra desactivada. Contactá al soporte de Acalud para más información.');
+  }
+}
+
+/** CU-06 A3: correo inválido, igual al actual o con confirmación distinta (un mensaje por campo). → 422 */
+export class DatosCambioCorreoInvalidos extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(readonly errores: ErrorCampoCambioCorreo[]) {
+    super('Revisá los datos del cambio de correo');
+  }
+}
+
+/** CU-06 A2/A7: demasiadas contraseñas erróneas seguidas al pedir el cambio. → 429 */
+export class DemasiadosIntentosCambioCorreo extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super(MENSAJE_DEMASIADOS_INTENTOS_CAMBIO);
+  }
+}
+
+/** CU-06 A5: enlace de confirmación vencido, inexistente o ya usado. → 410 */
+export class EnlaceCambioCorreoInvalido extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super(MENSAJE_ENLACE_CAMBIO_VENCIDO);
+  }
+}
+
+/** CU-06 A4 (paso 10): otra cuenta tomó el correo entre el pedido y la confirmación. → 409 */
+export class CorreoYaNoDisponible extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super(MENSAJE_CORREO_YA_NO_DISPONIBLE);
   }
 }

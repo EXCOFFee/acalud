@@ -14,6 +14,8 @@ import {
   DatosRegistroInvalidos,
   DatosRestablecimientoInvalidos,
   TokenInvalido,
+  EnlaceCambioCorreoInvalido,
+  CorreoYaNoDisponible,
 } from '../../domain/errores';
 import { normalizarEmail } from '../../domain/email';
 import type { ContextoCuenta } from '../../domain/ports/cuenta.repository';
@@ -119,8 +121,11 @@ function mapearError(error: unknown): never {
   if (error instanceof DatosRestablecimientoInvalidos) {
     throw new HttpException({ type: PROBLEMA_RECUPERACION_INVALIDA, title: 'Revisá los datos', detail: error.message, errores: error.errores }, 422);
   }
-  if (error instanceof TokenInvalido) {
+  if (error instanceof TokenInvalido || error instanceof EnlaceCambioCorreoInvalido) {
     throw new HttpException({ title: 'Enlace inválido', detail: error.message }, 410);
+  }
+  if (error instanceof CorreoYaNoDisponible) {
+    throw new HttpException({ title: 'Correo no disponible', detail: error.message }, 409);
   }
   throw error;
 }
@@ -266,18 +271,21 @@ export class AuthController {
     return { mensaje: MENSAJE_CONTRASENA_RESTABLECIDA };
   }
 
-  /** CU-34 (pasos 14-25). Confirma el testigo enviado al correo nuevo y efectiviza el cambio. */
+  /**
+   * CU-06 pasos 10 a 12. Confirma el enlace enviado al correo nuevo y efectiviza el cambio. Cierra todas
+   * las sesiones: la pantalla lleva a ingresar con el correo nuevo.
+   */
   @Post('cambio-correo/confirmar')
   @HttpCode(200)
   async confirmarCambioCorreo(
     @Body(new ZodValidationPipe(confirmarCambioEmailSchema)) input: ConfirmarCambioEmailInput,
-  ): Promise<{ mensaje: string }> {
+    @Req() req: Request,
+  ): Promise<{ mensaje: string; email: string }> {
     try {
-      await this.confirmarCambioEmail.ejecutar(input.token);
+      return await this.confirmarCambioEmail.ejecutar(input.token, req.ip ?? null);
     } catch (error) {
-      mapearError(error);
+      return mapearError(error);
     }
-    return { mensaje: '¡Correo electrónico actualizado exitosamente!' };
   }
 
   /**

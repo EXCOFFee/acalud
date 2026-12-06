@@ -4,6 +4,7 @@ import { PG_POOL } from '../../../platform/db/pg.module';
 import { ActualizarPerfilPedagogico } from '../application/actualizar-perfil-pedagogico';
 import { CerrarSesion } from '../application/cerrar-sesion';
 import { ConfirmarCambioEmail } from '../application/confirmar-cambio-email';
+import { CancelarCambioCorreo, ReenviarCambioCorreo, VerCambioCorreo } from '../application/gestionar-cambio-correo';
 import { IniciarSesion } from '../application/iniciar-sesion';
 import { ReenviarVerificacion } from '../application/reenviar-verificacion';
 import { RegistrarUsuario } from '../application/registrar-usuario';
@@ -170,14 +171,25 @@ import { UnidadDeTrabajoPg } from './persistencia/unidad-de-trabajo.pg';
     },
     {
       provide: SolicitarCambioEmail,
-      useFactory: (
-        uow: UnidadDeTrabajo,
-        cuentas: CuentaRepository,
-        hasher: HasherContrasena,
-        gen: GeneradorTokenOpaco,
-        reloj: Reloj,
-      ): SolicitarCambioEmail => new SolicitarCambioEmail(uow, cuentas, hasher, gen, reloj),
-      inject: [UNIDAD_DE_TRABAJO, CUENTA_REPOSITORY, HASHER, GENERADOR_TOKEN, RELOJ],
+      useFactory: (uow: UnidadDeTrabajo, hasher: HasherContrasena, gen: GeneradorTokenOpaco, reloj: Reloj): SolicitarCambioEmail =>
+        new SolicitarCambioEmail(uow, hasher, gen, reloj),
+      inject: [UNIDAD_DE_TRABAJO, HASHER, GENERADOR_TOKEN, RELOJ],
+    },
+    {
+      provide: VerCambioCorreo,
+      useFactory: (uow: UnidadDeTrabajo, reloj: Reloj): VerCambioCorreo => new VerCambioCorreo(uow, reloj),
+      inject: [UNIDAD_DE_TRABAJO, RELOJ],
+    },
+    {
+      provide: ReenviarCambioCorreo,
+      useFactory: (uow: UnidadDeTrabajo, gen: GeneradorTokenOpaco, reloj: Reloj): ReenviarCambioCorreo =>
+        new ReenviarCambioCorreo(uow, gen, reloj),
+      inject: [UNIDAD_DE_TRABAJO, GENERADOR_TOKEN, RELOJ],
+    },
+    {
+      provide: CancelarCambioCorreo,
+      useFactory: (uow: UnidadDeTrabajo): CancelarCambioCorreo => new CancelarCambioCorreo(uow),
+      inject: [UNIDAD_DE_TRABAJO],
     },
     {
       provide: ConfirmarCambioEmail,

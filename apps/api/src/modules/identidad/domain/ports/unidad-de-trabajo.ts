@@ -24,6 +24,8 @@ export interface EventoAuditoria {
 }
 export interface AuditoriaPort {
   registrar(evento: EventoAuditoria): Promise<void>;
+  /** Cuántas veces se registró esa acción sobre esa entidad desde el instante dado (CU-06 A2: tope de fallos). */
+  contarDesde(accion: string, sujetoId: string, desde: Date): Promise<number>;
 }
 
 export type TipoTokenDeUso = 'verificacion_email' | 'recuperacion_password' | 'cambio_email';
@@ -43,7 +45,16 @@ export interface TokenVigente {
   emailNuevo: string | null;
 }
 
+/** Solicitud vigente de un tipo para una cuenta (CU-06 paso 2: mostrar el cambio pendiente). */
+export interface TokenPendiente {
+  id: string;
+  emailNuevo: string | null;
+  expiraEn: Date;
+}
+
 export interface TokenRepository {
+  /** El token vigente (no usado, no vencido) de ese tipo para la cuenta, si lo hay. */
+  pendienteDeCuenta(cuentaId: string, tipo: TipoTokenDeUso, ahora: Date): Promise<TokenPendiente | null>;
   crear(token: TokenDeUsoNuevo): Promise<void>;
   /** Busca un token no usado y no vencido por su hash y tipo (CU-E02). */
   buscarVigentePorHash(

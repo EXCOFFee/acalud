@@ -306,10 +306,12 @@ paths:
   /auth/cambio-correo/confirmar:
     post:
       tags: [identidad]
-      summary: Confirmar cambio de correo con el token enviado al correo nuevo (CU-34)
+      summary: Confirmar cambio de correo con el enlace enviado al correo nuevo (CU-06)
       description: >
-        Efectiviza el cambio, marca el email como verificado y notifica a ambas direcciones.
-        No cierra la sesión activa (RN-004).
+        Efectiviza el cambio, marca el email como verificado, CIERRA TODAS las sesiones de la cuenta
+        (hay que ingresar con el correo nuevo) y notifica a ambas direcciones. 410 si el enlace
+        venció, no existe o ya se usó; 409 si otra cuenta tomó el correo mientras tanto (el enlace
+        queda invalidado).
       operationId: confirmarCambioCorreo
       security: []
       requestBody:
@@ -322,7 +324,17 @@ paths:
           description: Correo actualizado
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Mensaje' }
+              schema:
+                type: object
+                required: [mensaje, email]
+                properties:
+                  mensaje: { type: string }
+                  email: { type: string, format: email }
+        '409':
+          description: El correo ya no está disponible
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '410': { $ref: '#/components/responses/Problem410' }
         '422': { $ref: '#/components/responses/Problem422' }
 
@@ -482,12 +494,39 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
 
   /me/cambio-correo:
+    get:
+      tags: [identidad]
+      summary: Correo actual y solicitud de cambio pendiente (CU-06 paso 2)
+      operationId: verCambioCorreo
+      responses:
+        '200':
+          description: Correo vigente y, si existe, el cambio pendiente de confirmar
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [email_actual, pendiente]
+                properties:
+                  email_actual: { type: string, format: email }
+                  pendiente:
+                    type: [object, 'null']
+                    required: [nuevo_email, vence_en]
+                    properties:
+                      nuevo_email: { type: string, format: email }
+                      vence_en: { type: string, format: date-time }
+        '401':
+          description: No autenticado
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
     post:
       tags: [identidad]
-      summary: Solicitar cambio de correo (CU-34)
+      summary: Solicitar cambio de correo (CU-06 pasos 4 a 8)
       description: >
-        No cambia el correo todavía: valida la contraseña vigente y envía un enlace (24 h) al
-        correo NUEVO. El cambio se efectiviza con `POST /auth/cambio-correo/confirmar`.
+        No cambia el correo todavía: valida el formato, la coincidencia y la contraseña actual, y
+        envía un enlace (24 h) al correo NUEVO y un aviso de seguridad al actual. Una solicitud nueva
+        invalida la anterior. Se limita por cuenta (5 por hora). Tras 5 contraseñas erróneas en 15
+        minutos responde 429.
       operationId: solicitarCambioCorreo
       requestBody:
         required: true
@@ -495,23 +534,74 @@ paths:
           application/json:
             schema:
               type: object
-              required: [nuevo_email, contrasena]
+              required: [nuevo_email, confirmar_email, contrasena]
               properties:
-                nuevo_email: { type: string, format: email }
-                contrasena: { type: string, minLength: 1 }
+                nuevo_email: { type: string }
+                confirmar_email: { type: string }
+                contrasena: { type: string }
       responses:
         '202':
-          description: Enlace de verificación enviado al correo nuevo
+          description: Enlace enviado al correo nuevo; el actual sigue vigente
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Mensaje' }
         '401':
-          description: No autenticado, o contraseña vigente incorrecta
+          description: No autenticado, o contraseña actual incorrecta
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '422':
-          description: Entrada inválida, correo ya registrado o igual al actual
+          description: 'Formato, coincidencia o igualdad con el actual (un mensaje por campo en errores), o correo de otra cuenta (type urn:acalud:problema:cambio-correo-invalido)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429':
+          description: Demasiadas solicitudes o contraseñas erróneas seguidas
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+    delete:
+      tags: [identidad]
+      summary: Cancelar la solicitud de cambio pendiente (CU-06 A6)
+      description: Invalida el enlace pendiente y audita `email_change_cancelled`. Idempotente.
+      operationId: cancelarCambioCorreo
+      responses:
+        '200':
+          description: Solicitud cancelada; el correo actual no se modificó
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mensaje' }
+        '401':
+          description: No autenticado
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /me/cambio-correo/reenvio:
+    post:
+      tags: [identidad]
+      summary: Reenviar el enlace de la solicitud pendiente (CU-06 paso 2)
+      description: Emite un enlace nuevo para la misma dirección; el anterior queda invalidado. 410 si no hay solicitud vigente.
+      operationId: reenviarCambioCorreo
+      responses:
+        '202':
+          description: Enlace reenviado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mensaje' }
+        '401':
+          description: No autenticado
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '410': { $ref: '#/components/responses/Problem410' }
+        '422':
+          description: La dirección pendiente ya pertenece a otra cuenta
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429':
+          description: Demasiados reenvíos
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }

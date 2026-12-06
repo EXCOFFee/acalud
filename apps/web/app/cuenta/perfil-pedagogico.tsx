@@ -3,7 +3,7 @@
 import { type FormEvent, useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Alerta, Boton, Campo, Insignia } from '@/components/ui';
+import { Alerta, Campo, Insignia } from '@/components/ui';
 import { Interruptor } from '@/components/ui/switch';
 import { api, ApiError, type PerfilPedagogico } from '@/lib/api';
 import { useCambiosSinGuardar } from '@/lib/sesion-local';
@@ -95,7 +95,7 @@ function GrupoOpciones({
  * CU-05 (v2) · Perfil pedagógico: nombre, niveles, materias y aviso de ofertas. El correo y las
  * instituciones se muestran en solo lectura (el correo se cambia en CU-06; las escuelas, desde su módulo).
  */
-export function PerfilPedagogicoForm({ onCambiarCorreo, onNombre }: { onCambiarCorreo: () => void; onNombre: (nombre: string) => void }) {
+export function PerfilPedagogicoForm({ onNombre }: { onNombre: (nombre: string) => void }) {
   const router = useRouter();
   const [datos, setDatos] = useState<PerfilPedagogico | null>(null);
   const [estado, setEstado] = useState<'cargando' | 'listo' | 'error'>('cargando');
@@ -225,9 +225,9 @@ export function PerfilPedagogicoForm({ onCambiarCorreo, onNombre }: { onCambiarC
         <span className="dato__v perfil__correo">
           {datos.email}
           <Insignia variante={datos.email_verificado ? 'ok' : 'neutra'}>{datos.email_verificado ? 'Verificado' : 'Pendiente de verificar'}</Insignia>
-          <Boton variante="fantasma" type="button" onClick={onCambiarCorreo}>
+          <Link className="boton boton--fantasma" href="/cuenta/correo">
             Cambiar correo
-          </Boton>
+          </Link>
         </span>
       </div>
 

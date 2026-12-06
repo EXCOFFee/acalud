@@ -227,6 +227,18 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         ),
       };
     }
+    case 'cambio_email_aviso_actual': {
+      // CU-06 RN-06.4/paso 7: aviso de seguridad al correo VIGENTE; el cambio todavía no se hizo.
+      const emailNuevo = String(payload['email_nuevo'] ?? '');
+      return {
+        asunto: 'Pediste cambiar el correo de tu cuenta de Acalud',
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">Se pidió cambiar tu correo</h1>
+           <p style="margin:0 0 20px;">Alguien con tu sesión abierta pidió cambiar el correo de tu cuenta a <strong>${emailNuevo}</strong>. Tu correo actual sigue vigente hasta que se confirme el enlace enviado a esa dirección.</p>
+           <p style="margin:0 0 20px;">Si no fuiste vos, cambiá tu contraseña ahora: ${boton(`${WEB}/recuperar`, 'Cambiar mi contraseña')}</p>`,
+        ),
+      };
+    }
     case 'cambio_email_confirmado_anterior': {
       // CU-34 RN-009/paso 21: aviso a título informativo al correo viejo.
       const emailNuevo = String(payload['email_nuevo'] ?? '');
