@@ -498,6 +498,118 @@ describe('CU-16 · Registrar institución', () => {
   });
 });
 
+describe('CU-03 v2 · Cerrar sesión', () => {
+  const cerrar = (token: string) => ctx.request.delete('/api/v1/auth/sesion').set('Cookie', `acalud_sesion=${token}`);
+
+  it('revoca en el servidor, audita user_logged_out (módulo auth) y expira la cookie con sus atributos', async () => {
+    const email = emailNuevo();
+    await registrar(email);
+    const token = (await login(email)).body.token as string;
+
+    const r = await cerrar(token);
+    expect(r.status).toBe(200);
+    expect(r.body).toEqual({ ya_cerrada: false });
+    const cookie = (r.headers['set-cookie'] as unknown as string[]).find((c) => c.startsWith('acalud_sesion='))!;
+    expect(cookie).toMatch(/^acalud_sesion=;/);
+    expect(cookie).toMatch(/Expires=Thu, 01 Jan 1970/);
+    expect(cookie.toLowerCase()).toContain('httponly');
+    expect(cookie.toLowerCase()).toContain('samesite=lax');
+    expect(cookie).toContain('Path=/');
+
+    // RN-03.3: el token interceptado ya no sirve, ni como cookie ni como Bearer.
+    expect((await ctx.request.get('/api/v1/me').set('Cookie', `acalud_sesion=${token}`)).status).toBe(401);
+    expect((await ctx.request.get('/api/v1/me').set('Authorization', `Bearer ${token}`)).status).toBe(401);
+    // Queda solo la sesión que abrió el registro (CU-01): la del login ya no existe.
+    const sesiones = await ctx.pg.query(`SELECT 1 FROM sessions WHERE user_id = (SELECT id FROM users WHERE email = $1)`, [email]);
+    expect(sesiones.rows).toHaveLength(1);
+
+    const ev = await ctx.pg.query<{ module: string; entity_type: string; actor_user_id: string; entity_id: string }>(
+      `SELECT module, entity_type, actor_user_id, entity_id FROM audit_log
+        WHERE action = 'user_logged_out' AND entity_id = (SELECT id FROM users WHERE email = $1)`,
+      [email],
+    );
+    expect(ev.rows).toHaveLength(1);
+    expect(ev.rows[0]).toMatchObject({ module: 'auth', entity_type: 'users' });
+    expect(ev.rows[0]?.actor_user_id).toBe(ev.rows[0]?.entity_id);
+  });
+
+  it('A2 · idempotente: repetir el cierre, o cerrar sin sesión, responde 200 con ya_cerrada y no audita de nuevo', async () => {
+    const email = emailNuevo();
+    await registrar(email);
+    const token = (await login(email)).body.token as string;
+    expect((await cerrar(token)).body).toEqual({ ya_cerrada: false });
+
+    const segunda = await cerrar(token);
+    expect(segunda.status).toBe(200);
+    expect(segunda.body).toEqual({ ya_cerrada: true });
+    const sinCredenciales = await ctx.request.delete('/api/v1/auth/sesion');
+    expect(sinCredenciales.status).toBe(200);
+    expect(sinCredenciales.body).toEqual({ ya_cerrada: true });
+    expect(sinCredenciales.headers['set-cookie']).toBeDefined();
+
+    const n = await ctx.pg.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM audit_log WHERE action = 'user_logged_out' AND entity_id = (SELECT id FROM users WHERE email = $1)`,
+      [email],
+    );
+    expect(n.rows[0]?.n).toBe('1');
+  });
+
+  it('A2 · una sesión ya vencida se cierra igual (el cliente la informa como "ya cerrada")', async () => {
+    const email = emailNuevo();
+    await registrar(email);
+    const token = (await login(email)).body.token as string;
+    await ctx.pg.query(`UPDATE sessions SET created_at = now() - interval '2 days', expires_at = now() - interval '1 minute' WHERE user_id = (SELECT id FROM users WHERE email = $1)`, [email]);
+    const r = await cerrar(token);
+    expect(r.status).toBe(200);
+    expect(r.headers['set-cookie']).toBeDefined();
+  });
+
+  it('cerrar una sesión no cierra las otras sesiones de la cuenta', async () => {
+    const email = emailNuevo();
+    await registrar(email);
+    const a = (await login(email)).body.token as string;
+    const b = (await login(email)).body.token as string;
+    await cerrar(a);
+    expect((await ctx.request.get('/api/v1/me').set('Authorization', `Bearer ${b}`)).status).toBe(200);
+  });
+
+  it('RN-03.2 · el carrito de la cuenta sigue en la base y vuelve al iniciar sesión de nuevo', async () => {
+    const email = emailNuevo();
+    await registrar(email);
+    const token = (await login(email)).body.token as string;
+    const prod = await ctx.pg.query<{ id: string }>(`SELECT id FROM products WHERE is_active AND stock > 0 LIMIT 1`);
+    const producto = prod.rows[0];
+    if (!producto) return; // sin catálogo sembrado no hay qué guardar
+    const lleno = await ctx.request
+      .post('/api/v1/carrito/fusionar')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ lineas: [{ producto_id: producto.id, cantidad: 1 }] });
+    expect(lleno.body.lineas).toHaveLength(1);
+
+    await cerrar(token);
+    const filas = await ctx.pg.query(
+      `SELECT 1 FROM cart_items WHERE cart_id = (SELECT id FROM carts WHERE user_id = (SELECT id FROM users WHERE email = $1))`,
+      [email],
+    );
+    expect(filas.rows).toHaveLength(1);
+
+    const otra = (await login(email)).body.token as string;
+    const vuelta = await ctx.request.post('/api/v1/carrito/fusionar').set('Authorization', `Bearer ${otra}`).send({ lineas: [] });
+    expect(vuelta.body.lineas).toHaveLength(1);
+  });
+
+  it('RNF-02 · las respuestas a pedidos con credenciales no se guardan en caché; las anónimas no se tocan', async () => {
+    const email = emailNuevo();
+    await registrar(email);
+    const token = (await login(email)).body.token as string;
+    const privada = await ctx.request.get('/api/v1/me').set('Cookie', `acalud_sesion=${token}`);
+    expect(privada.headers['cache-control']).toBe('no-store');
+    expect(privada.headers['vary']).toMatch(/Cookie/i);
+    const anonima = await ctx.request.get('/api/v1/me');
+    expect(anonima.headers['cache-control']).toBeUndefined();
+  });
+});
+
 describe('Sesión dual (ADR-004) · cookie y Bearer sobre el mismo store', () => {
   it('GET /me funciona con Bearer y con cookie; el logout revoca en ambos canales', async () => {
     const email = emailNuevo();
@@ -521,7 +633,8 @@ describe('Sesión dual (ADR-004) · cookie y Bearer sobre el mismo store', () =>
     const logout = await ctx.request
       .delete('/api/v1/auth/sesion')
       .set('Authorization', `Bearer ${token}`);
-    expect(logout.status).toBe(204);
+    expect(logout.status).toBe(200);
+    expect(logout.body).toEqual({ ya_cerrada: false });
 
     // La revocación afecta a ambos canales.
     expect((await ctx.request.get('/api/v1/me').set('Authorization', `Bearer ${token}`)).status).toBe(

@@ -1,13 +1,27 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Alerta, Boton, Dialogo, IconoCerrar, IconoMenu, IconoAtras } from '@/components/ui';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { type AjusteCarrito, api, CLAVE_AJUSTES_CARRITO } from '@/lib/api';
 import { cantidadEnCarrito } from '@/lib/carrito';
-import { EVENTO_CARRITO } from '@/lib/carrito-local';
+import { avisarCambioCarrito, EVENTO_CARRITO, vaciarCarritoLocal } from '@/lib/carrito-local';
+import {
+  alCerrarseEnOtraPestana,
+  AVISO_CERRADA,
+  AVISO_SIN_CONFIRMAR,
+  AVISO_YA_CERRADA,
+  type AvisoSalida,
+  avisarSalidaAOtrasPestanas,
+  destinoTrasSalir,
+  esRutaPrivada,
+  guardarAvisoSalida,
+  hayCambiosSinGuardar,
+  limpiarMemoriaDePestana,
+  tomarAvisoSalida,
+} from '@/lib/sesion-local';
 
 /** Texto de la etiqueta del carrito: con unidades, también para lectores de pantalla (CU-10 paso 9). */
 function etiquetaCarrito(cantidad: number): string {
@@ -41,6 +55,11 @@ export function SiteNav() {
   const [reenviando, setReenviando] = useState(false);
   // CU-02 A5: ítems del carrito ajustados al fusionarlo; se avisan una sola vez.
   const [ajustes, setAjustes] = useState<AjusteCarrito[]>([]);
+  // CU-03: aviso tras cerrar sesión ("Cerraste tu sesión de forma segura."), visible en la pantalla de destino.
+  const [aviso, setAviso] = useState<AvisoSalida | null>(null);
+  const avisoEn = useRef<string | null>(null);
+  const rutaActual = useRef(pathname);
+  rutaActual.current = pathname;
 
   useEffect(() => {
     let vivo = true;
@@ -92,19 +111,81 @@ export function SiteNav() {
     };
   }, []);
 
+  // CU-03: el aviso de salida se muestra una vez, en la pantalla a la que se llegó, y se va al navegar.
+  useEffect(() => {
+    const guardado = tomarAvisoSalida();
+    if (guardado !== null) {
+      setAviso(guardado);
+      avisoEn.current = pathname;
+    } else if (avisoEn.current !== null && avisoEn.current !== pathname) {
+      setAviso(null);
+      avisoEn.current = null;
+    }
+  }, [pathname]);
+
+  // CU-03 A3 y A4: ante un cierre en otra pestaña, o al volver con "Atrás" a una pantalla guardada por
+  // el navegador, se comprueba la sesión y se saca al usuario de las vistas privadas.
+  useEffect(() => {
+    const soltarOtraPestana = alCerrarseEnOtraPestana(() => {
+      limpiarMemoriaDePestana();
+      vaciarCarritoLocal();
+      avisarCambioCarrito(0);
+      setLogueado(false);
+      setSinVerificar(false);
+      setConfirmando(false);
+      if (esRutaPrivada(rutaActual.current)) {
+        guardarAvisoSalida(AVISO_YA_CERRADA);
+        router.replace(destinoTrasSalir(rutaActual.current));
+      }
+    });
+    const alVolver = (e: PageTransitionEvent): void => {
+      if (!e.persisted) return;
+      api
+        .me()
+        .then(() => setLogueado(true))
+        .catch(() => {
+          setLogueado(false);
+          if (esRutaPrivada(rutaActual.current)) router.replace(destinoTrasSalir(rutaActual.current));
+        });
+    };
+    window.addEventListener('pageshow', alVolver);
+    return () => {
+      soltarOtraPestana();
+      window.removeEventListener('pageshow', alVolver);
+    };
+  }, [router]);
+
   // El menú mobile se cierra al navegar — evita quedar abierto tapando la página siguiente.
   useEffect(() => {
     setMovilAbierto(false);
   }, [pathname]);
 
-  async function confirmarSalida(): Promise<void> {
+  /** Paso 2: sin cambios sin guardar el cierre es inmediato; con cambios se pide confirmar (A1). */
+  function pedirSalida(): void {
+    if (hayCambiosSinGuardar()) setConfirmando(true);
+    else void cerrarSesion();
+  }
+
+  /**
+   * Pasos 3 a 8. `api.logout` limpia el dispositivo aunque el servidor no responda (A2/A5). Desde la
+   * tienda se vuelve al catálogo; desde la ludoteca o el Backoffice, y ante A2/A5, al acceso (RN-03.4).
+   */
+  async function cerrarSesion(): Promise<void> {
     setSaliendo(true);
-    try {
-      await api.logout(); // A2/A4: si el backend falla, igual se completa el logout local
-    } finally {
-      setConfirmando(false);
-      setSaliendo(false);
-      router.push('/'); // RN-006: siempre a home, nunca deja al usuario en una página autenticada
+    const resultado = await api.logout();
+    avisarSalidaAOtrasPestanas();
+    limpiarMemoriaDePestana();
+    const destino = resultado === 'cerrada' ? destinoTrasSalir(pathname) : '/login';
+    guardarAvisoSalida(resultado === 'cerrada' ? AVISO_CERRADA : resultado === 'ya_cerrada' ? AVISO_YA_CERRADA : AVISO_SIN_CONFIRMAR);
+    setLogueado(false);
+    setSinVerificar(false);
+    setConfirmando(false);
+    setSaliendo(false);
+    router.replace(destino); // replace: "Atrás" no vuelve a la pantalla privada
+    if (destino === pathname) {
+      // Misma ruta: no cambia el pathname, así que el aviso se toma acá.
+      setAviso(tomarAvisoSalida());
+      avisoEn.current = pathname;
     }
   }
 
@@ -113,7 +194,7 @@ export function SiteNav() {
       <Link className="boton boton--fantasma" href="/cuenta">
         Mi cuenta
       </Link>
-      <Boton variante="primario" onClick={() => setConfirmando(true)}>
+      <Boton variante="primario" onClick={pedirSalida} cargando={saliendo}>
         Cerrar sesión
       </Boton>
     </>
@@ -178,6 +259,12 @@ export function SiteNav() {
         </div>
       </header>
 
+      {aviso !== null ? (
+        <div className="contenedor" style={{ paddingTop: '1rem' }}>
+          <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta>
+        </div>
+      ) : null}
+
       {sinVerificar ? (
         <div className="aviso-verificacion" role="region" aria-label="Verificación del correo">
           <p>
@@ -223,19 +310,19 @@ export function SiteNav() {
       <Dialogo
         abierto={confirmando}
         onCerrar={() => setConfirmando(false)}
-        titulo="¿Cerrar sesión?"
+        titulo="Tenés cambios sin guardar"
         acciones={
           <>
             <Boton variante="fantasma" onClick={() => setConfirmando(false)} disabled={saliendo}>
-              No, cancelar
+              Permanecer en la página
             </Boton>
-            <Boton variante="peligro" onClick={confirmarSalida} cargando={saliendo}>
-              Sí, cerrar sesión
+            <Boton variante="peligro" onClick={() => void cerrarSesion()} cargando={saliendo}>
+              Cerrar sesión igual
             </Boton>
           </>
         }
       >
-        <p>Vas a salir de tu cuenta en este dispositivo.</p>
+        <p>Si cerrás sesión ahora, se van a perder los cambios que no guardaste.</p>
       </Dialogo>
     </>
   );

@@ -7,6 +7,7 @@ import { AuthShell } from '@/components/auth-shell';
 import { Alerta, Campo } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { destinoTrasIngreso, volverDeLaUrl } from '@/lib/destino';
+import { type AvisoSalida, tomarAvisoSalida } from '@/lib/sesion-local';
 
 type ErroresLogin = { email?: string | undefined; contrasena?: string | undefined };
 type ErrorIngreso = { texto: string; recuperar?: boolean } | null;
@@ -24,8 +25,12 @@ export default function LoginPage() {
   const [error, setError] = useState<ErrorIngreso>(null);
   const [cargando, setCargando] = useState(false);
   const [registro, setRegistro] = useState('/registro');
+  // CU-03: tras cerrar sesión se llega acá con "Cerraste tu sesión de forma segura."
+  const [aviso, setAviso] = useState<AvisoSalida | null>(null);
 
   useEffect(() => {
+    const salida = tomarAvisoSalida();
+    if (salida !== null) setAviso(salida);
     const volver = volverDeLaUrl();
     if (volver) setRegistro(`/registro?volver=${encodeURIComponent(volver)}`);
     // A1 · con una sesión vigente no se piden credenciales: se va al destino de su rol.
@@ -82,6 +87,7 @@ export default function LoginPage() {
       }
     >
       <form onSubmit={(e) => void enviar(e)} noValidate>
+        {aviso !== null ? <Alerta tipo={aviso.tipo}>{aviso.texto}</Alerta> : null}
         {error ? (
           <Alerta tipo="error">
             {error.texto}

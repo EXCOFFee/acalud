@@ -4,6 +4,7 @@ import { type FormEvent, useCallback, useEffect, useId, useMemo, useState } from
 import { useRouter } from 'next/navigation';
 import { Alerta, Boton, Campo, Dialogo, EstadoCarga, EstadoError, GrupoOpciones, Insignia, Selector } from '@/components/ui';
 import { precioARS } from '@/components/site-nav';
+import { useCambiosSinGuardar } from '@/lib/sesion-local';
 import {
   api,
   ApiError,
@@ -106,12 +107,8 @@ export function EditorPresupuesto({
   // Cambios sin emitir: se avisa antes de perderlos (Web Interface Guidelines).
   const sucio = editable && estado === 'ok' && JSON.stringify([lineas, ciclo, jornadas, precio, validaHasta, notas]) !== foto;
 
-  useEffect(() => {
-    if (!sucio) return;
-    const avisar = (e: BeforeUnloadEvent): void => e.preventDefault();
-    window.addEventListener('beforeunload', avisar);
-    return () => window.removeEventListener('beforeunload', avisar);
-  }, [sucio]);
+  // CU-03 A1: también frena el cierre de sesión y avisa antes de cerrar la pestaña.
+  useCambiosSinGuardar(sucio);
 
   const volver = (): void => (sucio ? setConfirmarSalida(true) : onVolver());
 

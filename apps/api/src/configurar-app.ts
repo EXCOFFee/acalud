@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import type { NextFunction, Request, Response } from 'express';
 import { ProblemDetailsFilter } from './platform/http/problem-details.filter';
 
 /**
@@ -8,6 +9,18 @@ import { ProblemDetailsFilter } from './platform/http/problem-details.filter';
 export function configurarApp(app: INestApplication): void {
   // Detrás del proxy de Render: `req.ip` es la IP real del cliente (límite de intentos, auditoría).
   app.getHttpAdapter().getInstance().set('trust proxy', 1);
+
+  // CU-03 RNF-02: toda respuesta a un pedido con credenciales (cookie o Bearer) es privada y no se
+  // guarda en caché: tras cerrar sesión, "Atrás" no puede mostrar datos de la cuenta anterior.
+  // Una ruta que fije su propia política (p. ej. `private, no-store`) la conserva.
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.headers.authorization !== undefined || (req.headers.cookie ?? '').includes('acalud_sesion=')) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.vary('Cookie');
+      res.vary('Authorization');
+    }
+    next();
+  });
 
   // Prefijo de versión de la API (contrato 2.4: servers = /api/v1).
   app.setGlobalPrefix('api/v1');

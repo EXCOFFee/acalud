@@ -334,13 +334,26 @@ paths:
       tags: [identidad]
       summary: Cerrar sesión (CU-03)
       description: >
-        Borra la sesión del store (revocación inmediata) y limpia la cookie. Idempotente:
-        responde 204 aunque no haya sesión.
+        Borra la sesión del store (revocación inmediata, cookie y Bearer a la vez), audita
+        `user_logged_out` y expira la cookie `acalud_sesion`. No toca el carrito de la cuenta
+        (RN-03.2). Idempotente (A2): sin sesión vigente responde 200 igual, con `ya_cerrada: true`
+        y sin auditar.
       operationId: cerrarSesion
       security: []
       responses:
-        '204':
-          description: Sesión cerrada (o no había)
+        '200':
+          description: Sesión cerrada; la cookie queda expirada
+          headers:
+            Set-Cookie: { $ref: '#/components/headers/SetCookieSesion' }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ya_cerrada]
+                properties:
+                  ya_cerrada:
+                    type: boolean
+                    description: true si ya no había una sesión vigente (expirada o cerrada antes)
 
   /me/contexto:
     get:

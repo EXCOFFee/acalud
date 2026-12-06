@@ -64,8 +64,12 @@ export class SesionRepositoryPg implements SesionRepository {
    * El cierre de sesión ELIMINA el registro (addendum §4): la credencial deja de existir, sin
    * ventana residual ni dependencia de una lista de revocación. Idempotente.
    */
-  async revocarPorTokenHash(tokenHash: string, _ahora: Date): Promise<void> {
-    await this.db.query(`DELETE FROM sessions WHERE token_hash = $1`, [tokenHash]);
+  async revocarPorTokenHash(tokenHash: string, _ahora: Date): Promise<string | null> {
+    const r = await this.db.query<{ user_id: string }>(
+      `DELETE FROM sessions WHERE token_hash = $1 RETURNING user_id`,
+      [tokenHash],
+    );
+    return r.rows[0]?.user_id ?? null;
   }
 
   async revocarTodasDeCuenta(cuentaId: string, _ahora: Date): Promise<void> {

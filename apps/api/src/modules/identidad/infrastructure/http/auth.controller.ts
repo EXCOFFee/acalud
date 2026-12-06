@@ -231,13 +231,22 @@ export class AuthController {
     }
   }
 
-  /** CU-003. Invalidación server-side; idempotente. */
+  /**
+   * CU-03 (v2). Revoca la sesión en el servidor, audita `user_logged_out` y expira la cookie con
+   * los mismos atributos con que se creó. Idempotente (A2): sin sesión vigente responde igual y
+   * lo informa en `ya_cerrada`.
+   */
   @Delete('sesion')
-  @HttpCode(204)
-  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<void> {
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<{ ya_cerrada: boolean }> {
     const token = this.extraerToken(req);
-    if (token !== null) await this.cerrar.ejecutar(token);
-    res.clearCookie(COOKIE_SESION, { path: '/' });
+    const r = token === null ? { yaCerrada: true } : await this.cerrar.ejecutar(token, req.ip ?? null);
+    res.clearCookie(COOKIE_SESION, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+    });
+    return { ya_cerrada: r.yaCerrada };
   }
 
   private setCookieSesion(res: Response, token: string): void {

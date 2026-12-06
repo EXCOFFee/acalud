@@ -110,12 +110,9 @@ import { UnidadDeTrabajoPg } from './persistencia/unidad-de-trabajo.pg';
     },
     {
       provide: CerrarSesion,
-      useFactory: (
-        sesiones: SesionRepository,
-        gen: GeneradorTokenOpaco,
-        reloj: Reloj,
-      ): CerrarSesion => new CerrarSesion(sesiones, gen, reloj),
-      inject: [SESION_REPOSITORY, GENERADOR_TOKEN, RELOJ],
+      useFactory: (uow: UnidadDeTrabajo, gen: GeneradorTokenOpaco, reloj: Reloj): CerrarSesion =>
+        new CerrarSesion(uow, gen, reloj),
+      inject: [UNIDAD_DE_TRABAJO, GENERADOR_TOKEN, RELOJ],
     },
     {
       provide: VerificarEmail,

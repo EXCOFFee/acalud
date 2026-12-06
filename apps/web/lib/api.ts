@@ -1889,14 +1889,23 @@ export const api = {
   recuperar: (email: string) => pedir<{ mensaje: string }>('POST', '/auth/recuperacion', { email }),
   restablecer: (token: string, contrasena_nueva: string) =>
     pedir<{ mensaje: string }>('POST', '/auth/recuperacion/restablecer', { token, contrasena_nueva }),
-  logout: async () => {
+  /**
+   * CU-03 v2 · Cierra la sesión en el servidor y deja el dispositivo limpio pase lo que pase (A2/A5).
+   * El carrito de la cuenta sigue en la base (RN-03.2); acá solo se borra la copia local (RN-03.1).
+   * Devuelve cómo terminó el cierre para que la pantalla elija el aviso.
+   */
+  logout: async (): Promise<'cerrada' | 'ya_cerrada' | 'sin_confirmar'> => {
+    let resultado: 'cerrada' | 'ya_cerrada' | 'sin_confirmar' = 'sin_confirmar';
     try {
-      await pedir<void>('DELETE', '/auth/sesion');
-    } finally {
-      guardarTokenSesion(null);
-      vaciarCarritoLocal(); // CU-10 RNF-02 / CU-03: nada del carrito queda en el dispositivo
-      avisarCambioCarrito(0);
+      const r = await pedir<{ ya_cerrada: boolean }>('DELETE', '/auth/sesion');
+      resultado = r.ya_cerrada ? 'ya_cerrada' : 'cerrada';
+    } catch {
+      /* sin red o servidor caído: igual se limpia lo local */
     }
+    guardarTokenSesion(null);
+    vaciarCarritoLocal(); // CU-10 RNF-02 / CU-03: nada del carrito queda en el dispositivo
+    avisarCambioCarrito(0);
+    return resultado;
   },
   me: () => pedir<PerfilPropio>('GET', '/me'),
   cambioCorreo: (nuevo_email: string, contrasena: string) =>

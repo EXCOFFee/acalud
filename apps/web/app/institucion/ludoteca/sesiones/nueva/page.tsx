@@ -7,6 +7,7 @@ import { Alerta, Boton, Campo, EstadoCarga, EstadoError, Selector } from '@/comp
 import { SiteNav } from '@/components/site-nav';
 import { api, ApiError, type FormularioSesion, PROBLEMA_SESIONES_CERRADAS, PROBLEMA_SIN_PRESTAMOS, type ValorRespuestaPi } from '@/lib/api';
 import { fechaHora } from '@/lib/cotizaciones';
+import { useCambiosSinGuardar } from '@/lib/sesion-local';
 import { Estrellas } from './estrellas';
 import { PreguntaPi } from './pregunta-pi';
 
@@ -39,6 +40,12 @@ export default function NuevaSesionPage() {
   const [guardada, setGuardada] = useState<{ versionActualizada: boolean } | null>(null);
   // Idempotency-Key: una por intento de carga; los reintentos del mismo intento la reusan (A7).
   const [clave, setClave] = useState(() => crypto.randomUUID());
+
+  // CU-03 A1: con datos cargados y sin guardar, cerrar sesión pide confirmación.
+  const sucio =
+    guardada === null &&
+    (prestamo !== '' || n.curso !== '' || n.alumnos !== '' || n.duracion !== '' || n.satisfaccion !== null || Object.keys(respuestas).length > 0);
+  useCambiosSinGuardar(sucio);
 
   const alExpirar = useCallback(
     (err: unknown): boolean => {
