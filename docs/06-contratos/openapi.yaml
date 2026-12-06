@@ -1030,6 +1030,28 @@ paths:
               schema: { $ref: '#/components/schemas/Problem' }
 
   /pedidos/{pedido_id}/comprobante:
+    get:
+      tags: [compras]
+      summary: Ver el comprobante propio mediante un enlace firmado (CU-13)
+      description: >
+        Devuelve un enlace firmado y temporal (RNF-02). Si la orden no es propia o no tiene
+        comprobante cargado → 404.
+      operationId: verComprobantePedido
+      parameters:
+        - { $ref: '#/components/parameters/pedido_id' }
+      responses:
+        '200':
+          description: Enlace firmado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expira_en_segundos]
+                properties:
+                  url: { type: string }
+                  expira_en_segundos: { type: integer }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '404': { $ref: '#/components/responses/Problem404' }
     post:
       tags: [compras]
       summary: Adjuntar el comprobante de una transferencia (CU-12 A2, CU-13 A3)
@@ -1068,6 +1090,25 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '422': { $ref: '#/components/responses/Problem422' }
+
+  /pedidos/{pedido_id}/resumen-pdf:
+    get:
+      tags: [compras]
+      summary: Descargar el comprobante resumen de la compra en PDF (CU-13 A4)
+      description: >
+        PDF A4 con los importes congelados de la orden (RN-13.3). Es una constancia, no una
+        factura. No escribe nada en la base.
+      operationId: descargarResumenPedido
+      parameters:
+        - { $ref: '#/components/parameters/pedido_id' }
+      responses:
+        '200':
+          description: PDF (Content-Disposition attachment; acalud-compra-[número].pdf)
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '404': { $ref: '#/components/responses/Problem404' }
 
   /webhooks/mercadopago/b2b:
     post:
@@ -1158,15 +1199,25 @@ paths:
   /pedidos:
     get:
       tags: [compras]
-      summary: Historial de compras propio (CU-05, CU-24 RN-009)
+      summary: Historial de compras propio (CU-13)
+      description: >
+        Solo órdenes B2C de la cuenta autenticada (RN-13.1). `desde` y `hasta` son días argentinos
+        inclusivos; si `desde` es posterior a `hasta` → 422 (A5). `q` busca por número de orden o título
+        de un juego comprado.
       operationId: verHistorialPedidos
       parameters:
         - name: estado
           in: query
           schema: { $ref: '#/components/schemas/EstadoPedido' }
-        - name: order_type
+        - name: desde
           in: query
-          schema: { type: string, enum: [b2c, b2b] }
+          schema: { type: string, format: date }
+        - name: hasta
+          in: query
+          schema: { type: string, format: date }
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 100 }
         - name: orden_por
           in: query
           schema: { type: string, enum: [created_at, total_amount], default: created_at }
@@ -1198,13 +1249,13 @@ paths:
   /pedidos/{pedido_id}:
     get:
       tags: [compras]
-      summary: Detalle de un pedido propio (CU-05)
+      summary: Detalle de un pedido propio (CU-13)
       operationId: verDetallePedido
       parameters:
         - { $ref: '#/components/parameters/pedido_id' }
       responses:
         '200':
-          description: Detalle con líneas, domicilio y facturación
+          description: Detalle con líneas, importes congelados y domicilio
           content:
             application/json:
               schema: { $ref: '#/components/schemas/DetallePedido' }
@@ -7436,7 +7487,7 @@ components:
 
     EstadoPedido:
       type: string
-      enum: [pending, paid, shipped, delivered, cancelled, under_review]
+      enum: [pending, under_review, paid, preparing, shipped, delivered, cancelled]
 
     LineaCarritoInput:
       type: object
@@ -7493,7 +7544,7 @@ components:
 
     OrdenHistorial:
       type: object
-      required: [id, numero, fecha, total, estado, tracking_code, order_type, institution_id]
+      required: [id, numero, fecha, total, estado, tracking_code, medio_pago, cantidad_productos, comprobante_cargado]
       properties:
         id: { type: string, format: uuid }
         numero: { type: string }
@@ -7501,32 +7552,23 @@ components:
         total: { type: number }
         estado: { $ref: '#/components/schemas/EstadoPedido' }
         tracking_code: { type: [string, 'null'] }
-        order_type: { type: string, enum: [b2c, b2b] }
-        institution_id: { type: [string, 'null'], format: uuid }
+        medio_pago: { type: string, enum: [mercado_pago, bank_transfer] }
+        cantidad_productos: { type: integer, description: Unidades compradas en la orden }
+        comprobante_cargado: { type: boolean, description: 'Transferencia con comprobante adjunto (En revisión de transferencia)' }
 
     DetallePedido:
       type: object
-      required: [id, numero, fecha, estado, subtotal, envio_costo, total, tracking_code, order_type, institution_id, billing_data, medio_pago, modalidad_envio, comprobante_cargado, domicilio, lineas]
+      required: [id, numero, fecha, estado, subtotal, descuento_total, envio_costo, total, tracking_code, medio_pago, modalidad_envio, comprobante_cargado, domicilio, lineas]
       properties:
         id: { type: string, format: uuid }
         numero: { type: string }
         fecha: { type: string, format: date-time }
         estado: { $ref: '#/components/schemas/EstadoPedido' }
-        subtotal: { type: number }
+        subtotal: { type: number, description: 'Importe congelado al comprar, sin descuento (RN-13.3)' }
+        descuento_total: { type: number, description: Descuento por volumen congelado }
         envio_costo: { type: number }
         total: { type: number }
         tracking_code: { type: [string, 'null'] }
-        order_type: { type: string, enum: [b2c, b2b] }
-        institution_id: { type: [string, 'null'], format: uuid }
-        billing_data:
-          description: Solo en B2B (CU-24 RN-007); armado en el servidor desde la institución
-          oneOf:
-            - type: 'null'
-            - type: object
-              required: [razon_social, cuit]
-              properties:
-                razon_social: { type: string }
-                cuit: { type: string }
         medio_pago: { type: string, enum: [mercado_pago, bank_transfer] }
         modalidad_envio: { $ref: '#/components/schemas/ModalidadEnvio' }
         comprobante_cargado: { type: boolean, description: 'Transferencia con comprobante adjunto (CU-12 A2)' }
@@ -7542,13 +7584,18 @@ components:
           type: array
           items:
             type: object
-            required: [juego_id, nombre, cantidad, precio_unitario, descuento_pct]
+            required: [juego_id, nombre, imagen_url, editorial, cantidad, precio_unitario, descuento_pct, subtotal, disponible, puede_resenar]
             properties:
               juego_id: { type: string, format: uuid }
               nombre: { type: string, description: Snapshot del nombre al comprar }
+              imagen_url: { type: [string, 'null'] }
+              editorial: { type: [string, 'null'] }
               cantidad: { type: integer }
-              precio_unitario: { type: number, description: Snapshot del precio al comprar }
+              precio_unitario: { type: number, description: Snapshot del precio al comprar (ya con el descuento por volumen) }
               descuento_pct: { type: number }
+              subtotal: { type: number }
+              disponible: { type: boolean, description: 'false si el juego fue dado de baja (A6): se conservan los datos, sin ficha' }
+              puede_resenar: { type: boolean, description: 'Orden confirmada y sin reseña previa del usuario sobre el juego (RN-06)' }
 
     SeguimientoPedido:
       type: object

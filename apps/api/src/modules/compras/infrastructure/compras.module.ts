@@ -23,7 +23,8 @@ import { EnvioController } from './http/envio.controller';
 import { CarritoRepositoryPg, CarritoTransaccionalPg } from './persistencia/carrito.repository.pg';
 import { EnvioRepositoryPg } from './persistencia/envio.repository.pg';
 import { UnidadDeTrabajoComprasPg } from './persistencia/unidad-de-trabajo.pg';
-import { VerHistorial } from '../application/ver-historial';
+import { DescargarComprobanteResumen, VerComprobanteDelPedido, VerHistorial } from '../application/ver-historial';
+import type { EmisorComprobante } from '../application/generar-pdf-comprobante';
 import { HistorialController } from './http/historial.controller';
 import { HistorialRepositoryPg } from './persistencia/historial.repository.pg';
 import { HistorialRepository } from '../domain/ports/historial.repository';
@@ -37,6 +38,17 @@ import { AdminOrdenesController } from './http/admin-ordenes.controller';
 import { STORAGE_PROVIDER, type StorageProvider } from '../../../platform/storage/storage-provider.port';
 import { AdjuntarComprobantePedido, VerMediosDePago } from '../application/comprobante-pedido';
 import { leerDatosTransferencia } from '../domain/transferencia';
+
+/** Membrete del comprobante (CU-13 A4): mismas variables de entorno que usa CU-33. */
+function leerEmisor(entorno: Record<string, string | undefined>): EmisorComprobante {
+  const leer = (clave: string): string | null => entorno[clave]?.trim() || null;
+  return {
+    razonSocial: leer('ACALUD_RAZON_SOCIAL'),
+    cuit: leer('ACALUD_CUIT'),
+    domicilio: leer('ACALUD_DOMICILIO_FISCAL'),
+    condicionIva: leer('ACALUD_CONDICION_IVA'),
+  };
+}
 
 export const HISTORIAL_REPOSITORY = Symbol('HistorialRepository');
 export const TRACKING_REPOSITORY = Symbol('TrackingRepository');
@@ -122,6 +134,17 @@ export const TRACKING_REPOSITORY = Symbol('TrackingRepository');
     {
       provide: VerHistorial,
       useFactory: (repo: HistorialRepository): VerHistorial => new VerHistorial(repo),
+      inject: [HISTORIAL_REPOSITORY],
+    },
+    {
+      provide: VerComprobanteDelPedido,
+      useFactory: (repo: HistorialRepository, storage: StorageProvider): VerComprobanteDelPedido =>
+        new VerComprobanteDelPedido(repo, storage),
+      inject: [HISTORIAL_REPOSITORY, STORAGE_PROVIDER],
+    },
+    {
+      provide: DescargarComprobanteResumen,
+      useFactory: (repo: HistorialRepository): DescargarComprobanteResumen => new DescargarComprobanteResumen(repo, leerEmisor(process.env)),
       inject: [HISTORIAL_REPOSITORY],
     },
     {

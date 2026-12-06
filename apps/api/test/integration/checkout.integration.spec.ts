@@ -368,6 +368,8 @@ describe('CU-12 A2 · Transferencia bancaria', () => {
     const ruta1 = (await orden(pedidoId)).transfer_receipt_url!;
     expect(ruta1).toMatch(new RegExp(`^pedidos/${pedidoId}/comprobante-\\d+\\.png$`));
     expect(ctx.storageMock.has(`comprobantes/${ruta1}`)).toBe(true);
+    // CU-13 A3: el Backoffice es avisado de que hay un comprobante para validar.
+    expect(await correos('comprobante_pedido_cargado', adminEmail)).toBeGreaterThanOrEqual(1);
 
     await new Promise((r) => setTimeout(r, 5));
     expect((await subir()).status).toBe(201);

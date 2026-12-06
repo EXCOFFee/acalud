@@ -105,7 +105,15 @@ export class StockInsuficiente extends ErrorDeDominio {
 export class OrdenNoEncontrada extends ErrorDeDominio {
   readonly clase = 'BUSINESS_RULE' as const;
   constructor() {
-    super('No se encontró el pedido o no tenés permiso para verlo');
+    super('No tenés permisos para visualizar esta compra.');
+  }
+}
+
+/** CU-13 A5: rango de fechas invertido. → 422. */
+export class RangoDeFechasInvalido extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor() {
+    super("La fecha 'desde' no puede ser posterior a la fecha 'hasta'.");
   }
 }
 

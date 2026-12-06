@@ -127,6 +127,18 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         ),
       };
     }
+    // CU-13 A3: el comprador cargó (o reemplazó) el comprobante de su transferencia.
+    case 'comprobante_pedido_cargado': {
+      const numero = escaparHtml(String(payload['numero'] ?? ''));
+      return {
+        asunto: enLinea(`Comprobante recibido · Pedido ${String(payload['numero'] ?? '')}`),
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">Comprobante de transferencia cargado</h1>
+           <p style="margin:0 0 20px;">El comprador adjuntó el comprobante del pedido <strong>${numero}</strong>. Verificá la acreditación.</p>
+           <p style="margin:0;">${boton(`${WEB}/admin/ordenes`, 'Ir a Órdenes')}</p>`,
+        ),
+      };
+    }
     case 'cuenta-existente':
       return {
         asunto: 'Ya tenés una cuenta en Acalud',

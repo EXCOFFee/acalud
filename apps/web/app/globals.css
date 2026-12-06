@@ -1021,6 +1021,72 @@ a {
   cursor: progress;
 }
 
+/* ============================ Historial de compras (CU-13) ============================ */
+.linea-pasos {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0.4rem 0 1rem;
+  padding: 0;
+}
+.linea-pasos li {
+  color: var(--tinta-suave);
+  font-size: 0.85rem;
+}
+.linea-pasos li::before {
+  content: '○ ';
+}
+.linea-pasos li[data-hecho] {
+  color: var(--marca);
+}
+.linea-pasos li[data-hecho]::before {
+  content: '● ';
+}
+.linea-pasos li[aria-current='step'] {
+  font-weight: 700;
+  color: var(--tinta);
+}
+.lista-lineas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.linea-compra {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--borde);
+}
+.linea-compra__img {
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: cover;
+  border-radius: var(--r-sm);
+  background: var(--borde);
+}
+.linea-compra__cuerpo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.linea-compra__acciones {
+  display: flex;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+.linea-compra__acciones a {
+  color: var(--marca);
+}
+.linea-compra__subtotal {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
 /* ============================ Seguimiento (CU-13) ============================ */
 .linea-tiempo {
   list-style: none;

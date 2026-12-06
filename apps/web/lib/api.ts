@@ -355,8 +355,6 @@ export interface OpcionEnvio {
 }
 
 export type EstadoPedido = 'pending' | 'paid' | 'preparing' | 'shipped' | 'delivered' | 'cancelled' | 'under_review';
-export type TipoOrden = 'b2c' | 'b2b';
-
 export interface OrdenHistorial {
   id: string;
   numero: string;
@@ -364,8 +362,11 @@ export interface OrdenHistorial {
   total: number;
   estado: EstadoPedido;
   tracking_code: string | null;
-  order_type: TipoOrden;
-  institution_id: string | null;
+  medio_pago: MedioPago;
+  /** Unidades compradas en la orden. */
+  cantidad_productos: number;
+  /** Transferencia con comprobante adjunto (CU-13: "En revisión de transferencia"). */
+  comprobante_cargado: boolean;
 }
 
 export interface ResultadoPaginado<T> {
@@ -378,9 +379,17 @@ export interface ResultadoPaginado<T> {
 export interface LineaOrdenHistorial {
   juego_id: string;
   nombre: string;
+  imagen_url: string | null;
+  editorial: string | null;
   cantidad: number;
+  /** Ya con el descuento por volumen, congelado al comprar. */
   precio_unitario: number;
   descuento_pct: number;
+  subtotal: number;
+  /** A6: false si el juego fue dado de baja (se conservan los datos, sin ficha). */
+  disponible: boolean;
+  /** RN-06: orden confirmada y sin reseña previa. */
+  puede_resenar: boolean;
 }
 
 export interface DetalleOrdenHistorial {
@@ -389,12 +398,10 @@ export interface DetalleOrdenHistorial {
   fecha: string;
   estado: EstadoPedido;
   subtotal: number;
+  descuento_total: number;
   envio_costo: number;
   total: number;
   tracking_code: string | null;
-  order_type: TipoOrden;
-  institution_id: string | null;
-  billing_data: { razon_social: string; cuit: string } | null;
   /** CU-12: medio de pago, modalidad de entrega y si ya se adjuntó el comprobante (A2). */
   medio_pago: MedioPago;
   modalidad_envio: ModalidadEnvio;
@@ -1295,7 +1302,11 @@ export interface DetalleDocenteAsignaciones {
 
 export interface FiltroPedidos {
   estado?: EstadoPedido | undefined;
-  order_type?: TipoOrden | undefined;
+  /** YYYY-MM-DD, día argentino inclusivo. */
+  desde?: string | undefined;
+  hasta?: string | undefined;
+  /** Número de orden o título de un juego comprado. */
+  q?: string | undefined;
   orden_por?: 'created_at' | 'total_amount' | undefined;
   orden_dir?: 'asc' | 'desc' | undefined;
   pagina?: number | undefined;
@@ -1851,7 +1862,9 @@ export const api = {
   listarPedidos: (filtro?: FiltroPedidos) => {
     const qs = new URLSearchParams();
     if (filtro?.estado) qs.set('estado', filtro.estado);
-    if (filtro?.order_type) qs.set('order_type', filtro.order_type);
+    if (filtro?.desde) qs.set('desde', filtro.desde);
+    if (filtro?.hasta) qs.set('hasta', filtro.hasta);
+    if (filtro?.q) qs.set('q', filtro.q);
     if (filtro?.orden_por) qs.set('orden_por', filtro.orden_por);
     if (filtro?.orden_dir) qs.set('orden_dir', filtro.orden_dir);
     if (filtro?.pagina) qs.set('pagina', String(filtro.pagina));
@@ -1860,6 +1873,25 @@ export const api = {
     return pedir<ResultadoPaginado<OrdenHistorial>>('GET', `/pedidos${cola}`);
   },
   verPedido: (id: string) => pedir<DetalleOrdenHistorial>('GET', `/pedidos/${id}`),
+  /** CU-13 RNF-02: enlace firmado y temporal al comprobante propio. */
+  verComprobantePedido: (id: string) => pedir<{ url: string; expira_en_segundos: number }>('GET', `/pedidos/${id}/comprobante`),
+  /** CU-13 A4: el PDF llega como archivo (no JSON), así que no pasa por `pedir`. */
+  descargarResumenPedido: async (id: string): Promise<Blob> => {
+    const headers: Record<string, string> = {};
+    const token = tokenActual();
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const res = await fetch(`${BASE}/api/v1/pedidos/${id}/resumen-pdf`, { credentials: 'include', headers });
+    if (!res.ok) {
+      let problema: ProblemDetails = {};
+      try {
+        problema = (await res.json()) as ProblemDetails;
+      } catch {
+        /* respuesta sin cuerpo */
+      }
+      throw new ApiError(res.status, problema);
+    }
+    return res.blob();
+  },
   // CU-13: RNF-009, el código de tracking nunca va en la URL — se resuelve server-side por order_id.
   verSeguimiento: (id: string) => pedir<Seguimiento>('GET', `/pedidos/${id}/tracking`),
   // CU-08: directorio y perfil públicos (anónimo o logueado), solo lectura.

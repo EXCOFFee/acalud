@@ -1,5 +1,5 @@
-import { Controller, Get, HttpException, Param, Query, Req, UseGuards } from '@nestjs/common';
-import { VerHistorial } from '../../application/ver-historial';
+import { Controller, Get, Header, HttpException, Param, Query, Req, StreamableFile, UseGuards } from '@nestjs/common';
+import { DescargarComprobanteResumen, VerComprobanteDelPedido, VerHistorial } from '../../application/ver-historial';
 import { VerSeguimientoPedido } from '../../application/ver-seguimiento-pedido';
 import { AuthGuard } from '../../../../platform/auth/auth.guard';
 import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
@@ -7,14 +7,21 @@ import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe
 import { FiltroHistorialSchema, FiltroHistorialDto } from './esquemas';
 import {
   OrdenNoEncontrada,
+  OrdenSinComprobante,
   PedidoNoDespachado,
   PedidoSinTracking,
+  RangoDeFechasInvalido,
   ProveedorLogisticoNoDisponible,
 } from '../../domain/errores';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function mapearError(error: unknown): never {
-  if (error instanceof OrdenNoEncontrada) {
+  if (error instanceof OrdenNoEncontrada || error instanceof OrdenSinComprobante) {
     throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
+  }
+  if (error instanceof RangoDeFechasInvalido) {
+    throw new HttpException({ title: 'Datos inválidos', detail: error.message }, 422);
   }
   if (error instanceof PedidoSinTracking || error instanceof PedidoNoDespachado) {
     throw new HttpException({ title: 'Conflicto', detail: error.message }, 409);
@@ -31,6 +38,8 @@ export class HistorialController {
   constructor(
     private readonly verHistorial: VerHistorial,
     private readonly verSeguimiento: VerSeguimientoPedido,
+    private readonly verComprobante: VerComprobanteDelPedido,
+    private readonly descargarResumen: DescargarComprobanteResumen,
   ) {}
 
   @Get()
@@ -40,6 +49,32 @@ export class HistorialController {
   ) {
     try {
       return await this.verHistorial.ejecutar(req.autenticado!.id, filtro);
+    } catch (error) {
+      mapearError(error);
+    }
+  }
+
+  /** CU-13 RNF-02: enlace firmado y temporal al comprobante propio. */
+  @Get(':id/comprobante')
+  async comprobante(@Req() req: RequestAutenticada, @Param('id') pedidoId: string) {
+    if (!UUID_RE.test(pedidoId)) mapearError(new OrdenNoEncontrada());
+    try {
+      const r = await this.verComprobante.ejecutar(req.autenticado!.id, pedidoId);
+      return { url: r.url, expira_en_segundos: r.expiraEnSegundos };
+    } catch (error) {
+      mapearError(error);
+    }
+  }
+
+  /** CU-13 A4: comprobante resumen de la compra en PDF. */
+  @Get(':id/resumen-pdf')
+  @Header('Content-Type', 'application/pdf')
+  @Header('Cache-Control', 'private, no-store')
+  async resumenPdf(@Req() req: RequestAutenticada, @Param('id') pedidoId: string): Promise<StreamableFile> {
+    if (!UUID_RE.test(pedidoId)) mapearError(new OrdenNoEncontrada());
+    try {
+      const r = await this.descargarResumen.ejecutar(req.autenticado!.id, pedidoId);
+      return new StreamableFile(r.pdf, { disposition: `attachment; filename="acalud-compra-${r.numero.replace(/[^\w-]/g, '')}.pdf"` });
     } catch (error) {
       mapearError(error);
     }

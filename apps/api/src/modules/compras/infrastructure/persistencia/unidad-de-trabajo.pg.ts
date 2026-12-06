@@ -46,9 +46,9 @@ class PedidoRepositorioPg implements PedidoRepositorio {
       `INSERT INTO orders
          (order_number, order_type, user_id, payment_method,
           shipping_street, shipping_number, shipping_city, shipping_province, shipping_postal_code,
-          shipping_method, shipping_cost, shipping_quote_source, total_amount)
+          shipping_method, shipping_cost, shipping_quote_source, total_amount, subtotal, discount_total)
        VALUES ($1, $2::order_type, $3, $4, $5, $6, $7, $8, $9, $10::shipping_modality, $11,
-               $12::shipping_quote_source, $13)
+               $12::shipping_quote_source, $13, $14, $15)
        RETURNING id`,
       [
         numero,
@@ -64,6 +64,8 @@ class PedidoRepositorioPg implements PedidoRepositorio {
         datos.envio_costo,
         datos.envio_modalidad === 'acalud_pickup' ? null : VALOR_ORIGEN_COTIZACION_LOCAL,
         datos.monto_total,
+        datos.subtotal,
+        datos.descuento_total,
       ],
     );
     const id = r.rows[0]!.id;

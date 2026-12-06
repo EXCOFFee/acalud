@@ -99,10 +99,14 @@ export const calcularEnvioSchema = z.object({
 });
 export type CalcularEnvioInput = z.infer<typeof calcularEnvioSchema>;
 
+const FECHA = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Usá el formato AAAA-MM-DD').refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), 'La fecha no es válida');
+
+/** CU-13 paso 3: filtros del historial (estado, rango de fechas, búsqueda) y paginación. */
 export const FiltroHistorialSchema = z.object({
-  estado: z.enum(['pending', 'paid', 'shipped', 'delivered', 'cancelled', 'under_review']).optional(),
-  // CU-24 RN-009: filtrar el historial institucional del personal.
-  order_type: z.enum(['b2c', 'b2b']).optional(),
+  estado: z.enum(['pending', 'under_review', 'paid', 'preparing', 'shipped', 'delivered', 'cancelled']).optional(),
+  desde: FECHA.optional(),
+  hasta: FECHA.optional(),
+  q: z.string().trim().max(100).optional(),
   orden_por: z.enum(['created_at', 'total_amount']).optional(),
   orden_dir: z.enum(['asc', 'desc']).optional(),
   pagina: z.coerce.number().int().min(1).optional(),

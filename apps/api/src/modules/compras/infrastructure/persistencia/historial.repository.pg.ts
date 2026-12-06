@@ -1,77 +1,78 @@
 import type { Pool, PoolClient } from 'pg';
-import type { DatosFacturacion, EstadoPedido, MedioPago, ModalidadEnvio } from '../../domain/pedido';
-import type { DetalleOrdenHistorial, FiltroHistorial, HistorialRepository, OrdenHistorial, ResultadoPaginado, TipoOrden } from '../../domain/ports/historial.repository';
+import type { EstadoPedido, MedioPago, ModalidadEnvio } from '../../domain/pedido';
+import type {
+  DetalleOrdenHistorial,
+  FiltroHistorial,
+  HistorialRepository,
+  LineaDetalleHistorial,
+  OrdenHistorial,
+  ResultadoPaginado,
+} from '../../domain/ports/historial.repository';
 
 type Ejecutor = Pool | PoolClient;
 
+const ZONA = 'America/Argentina/Buenos_Aires';
+/** RN-06: estados que habilitan la reseña verificada. */
+const ESTADOS_RESENABLES = ['paid', 'preparing', 'shipped', 'delivered'];
+
+/** Escapa `%`, `_` y `\` para que el texto buscado se tome literal dentro de un ILIKE. */
+const literalLike = (texto: string): string => texto.replace(/[\\%_]/g, (c) => `\\${c}`);
+
+/**
+ * CU-13 · Historial de compras. RN-13.1: toda consulta filtra por `user_id` en el servidor.
+ * RN-13.2: solo órdenes B2C. RN-13.3: importes siempre desde las columnas congeladas.
+ */
 export class HistorialRepositoryPg implements HistorialRepository {
   constructor(private readonly db: Ejecutor) {}
 
   async listar(usuarioId: string, filtro: FiltroHistorial): Promise<ResultadoPaginado<OrdenHistorial>> {
-    const page = filtro.pagina && filtro.pagina > 0 ? filtro.pagina : 1;
-    const limit = filtro.limite && filtro.limite > 0 ? filtro.limite : 20;
-    const offset = (page - 1) * limit;
+    const pagina = filtro.pagina && filtro.pagina > 0 ? filtro.pagina : 1;
+    const limite = filtro.limite && filtro.limite > 0 ? filtro.limite : 20;
 
-    const values: unknown[] = [usuarioId];
-    let where = 'WHERE user_id = $1';
+    const valores: unknown[] = [usuarioId];
+    const condiciones = [`o.user_id = $1`, `o.order_type = 'b2c'::order_type`];
+    const agregar = (sql: (n: number) => string, valor: unknown): void => {
+      valores.push(valor);
+      condiciones.push(sql(valores.length));
+    };
 
-    if (filtro.estado) {
-      values.push(filtro.estado);
-      where += ` AND status = $${values.length}`;
+    if (filtro.estado) agregar((n) => `o.status = $${n}::order_status`, filtro.estado);
+    // Días argentinos, ambos extremos inclusivos.
+    if (filtro.desde) agregar((n) => `o.created_at >= ($${n}::date)::timestamp AT TIME ZONE '${ZONA}'`, filtro.desde);
+    if (filtro.hasta) agregar((n) => `o.created_at < (($${n}::date) + 1)::timestamp AT TIME ZONE '${ZONA}'`, filtro.hasta);
+    const q = filtro.q?.trim().replace(/^#/, '');
+    if (q) {
+      agregar(
+        (n) =>
+          `(o.order_number ILIKE $${n} OR EXISTS (SELECT 1 FROM order_items i WHERE i.order_id = o.id AND i.product_name_snapshot ILIKE $${n}))`,
+        `%${literalLike(q)}%`,
+      );
     }
+    const donde = `WHERE ${condiciones.join(' AND ')}`;
 
-    if (filtro.order_type) {
-      values.push(filtro.order_type);
-      where += ` AND order_type = $${values.length}`;
-    }
+    const columna = filtro.orden_por === 'total_amount' ? 'o.total_amount' : 'o.created_at';
+    const sentido = filtro.orden_dir === 'asc' ? 'ASC' : 'DESC';
 
-    const orderCol = filtro.orden_por === 'total_amount' ? 'total_amount' : 'created_at';
-    const orderDir = filtro.orden_dir === 'asc' ? 'ASC' : 'DESC';
+    const conteo = await this.db.query<{ total: number }>(`SELECT COUNT(*)::int AS total FROM orders o ${donde}`, valores);
+    const totalItems = conteo.rows[0]?.total ?? 0;
 
-    // Para obtener el total usamos window functions y lo sacamos de la primera fila o con count()
-    const countQuery = `SELECT COUNT(*)::int as total FROM orders ${where}`;
-    const countResult = await this.db.query<{ total: number }>(countQuery, values);
-    const total_items = countResult.rows[0]?.total ?? 0;
-
-    const total_paginas = Math.ceil(total_items / limit);
-
-    const dataQuery = `
-      SELECT id, order_number as numero, created_at as fecha, total_amount::float8 as total,
-             status as estado, tracking_code, order_type, institution_id
-      FROM orders
-      ${where}
-      ORDER BY ${orderCol} ${orderDir}
-      LIMIT $${values.length + 1} OFFSET $${values.length + 2}
-    `;
-
-    const dataValues = [...values, limit, offset];
-    const dataResult = await this.db.query<{
-      id: string;
-      numero: string;
-      fecha: Date;
-      total: number;
-      estado: EstadoPedido;
-      tracking_code: string | null;
-      order_type: TipoOrden;
-      institution_id: string | null;
-    }>(dataQuery, dataValues);
-
-    const items: OrdenHistorial[] = dataResult.rows.map((row) => ({
-      id: row.id,
-      numero: row.numero,
-      fecha: row.fecha,
-      total: row.total,
-      estado: row.estado,
-      tracking_code: row.tracking_code,
-      order_type: row.order_type,
-      institution_id: row.institution_id,
-    }));
+    const filas = await this.db.query<OrdenHistorial>(
+      `SELECT o.id, o.order_number AS numero, o.created_at AS fecha, o.total_amount::float8 AS total,
+              o.status AS estado, o.tracking_code, o.payment_method AS medio_pago,
+              (o.transfer_receipt_url IS NOT NULL) AS comprobante_cargado,
+              COALESCE((SELECT sum(i.quantity) FROM order_items i WHERE i.order_id = o.id), 0)::int AS cantidad_productos
+         FROM orders o
+         ${donde}
+        ORDER BY ${columna} ${sentido}, o.id
+        LIMIT $${valores.length + 1} OFFSET $${valores.length + 2}`,
+      [...valores, limite, (pagina - 1) * limite],
+    );
 
     return {
-      items,
-      total_items,
-      total_paginas,
-      pagina_actual: page,
+      items: filas.rows,
+      total_items: totalItems,
+      total_paginas: Math.ceil(totalItems / limite),
+      pagina_actual: pagina,
     };
   }
 
@@ -81,76 +82,78 @@ export class HistorialRepositoryPg implements HistorialRepository {
       numero: string;
       fecha: Date;
       estado: EstadoPedido;
-      total: number;
+      subtotal: number;
+      descuento_total: number;
       envio_costo: number;
+      total: number;
       shipping_street: string | null;
       shipping_number: string | null;
       shipping_city: string | null;
       shipping_province: string | null;
       shipping_postal_code: string | null;
       tracking_code: string | null;
-      order_type: TipoOrden;
-      institution_id: string | null;
-      billing_data: DatosFacturacion | null;
       medio_pago: MedioPago;
       modalidad_envio: ModalidadEnvio;
       comprobante_cargado: boolean;
-      lineas: { juego_id: string; nombre: string; cantidad: number; precio_unitario: number; descuento_pct: number }[];
     }>(
-      `
-      SELECT o.id, o.order_number as numero, o.created_at as fecha, o.status as estado,
-             o.total_amount::float8 as total, o.shipping_cost::float8 as envio_costo,
-             o.shipping_street, o.shipping_number, o.shipping_city, o.shipping_province, o.shipping_postal_code,
-             o.tracking_code, o.order_type, o.institution_id, o.billing_data,
-             o.payment_method AS medio_pago, o.shipping_method AS modalidad_envio,
-             (o.transfer_receipt_url IS NOT NULL) AS comprobante_cargado,
-             COALESCE(
-               json_agg(
-                 json_build_object(
-                   'juego_id', pl.product_id,
-                   'nombre', pl.product_name_snapshot,
-                   'cantidad', pl.quantity,
-                   'precio_unitario', pl.unit_price::float8,
-                   'descuento_pct', pl.discount_applied::float8
-                 ) ORDER BY pl.id
-               ) FILTER (WHERE pl.id IS NOT NULL), '[]'
-             ) as lineas
-      FROM orders o
-      LEFT JOIN order_items pl ON pl.order_id = o.id
-      WHERE o.id = $1 AND o.user_id = $2
-      GROUP BY o.id
-      `,
-      [ordenId, usuarioId]
+      `SELECT o.id, o.order_number AS numero, o.created_at AS fecha, o.status AS estado,
+              o.subtotal::float8 AS subtotal, o.discount_total::float8 AS descuento_total,
+              o.shipping_cost::float8 AS envio_costo, o.total_amount::float8 AS total,
+              o.shipping_street, o.shipping_number, o.shipping_city, o.shipping_province, o.shipping_postal_code,
+              o.tracking_code, o.payment_method AS medio_pago, o.shipping_method AS modalidad_envio,
+              (o.transfer_receipt_url IS NOT NULL) AS comprobante_cargado
+         FROM orders o
+        WHERE o.id = $1 AND o.user_id = $2 AND o.order_type = 'b2c'::order_type`,
+      [ordenId, usuarioId],
+    );
+    const o = r.rows[0];
+    if (o === undefined) return null;
+
+    const lineas = await this.db.query<LineaDetalleHistorial>(
+      `SELECT i.product_id AS juego_id, i.product_name_snapshot AS nombre, p.image_url AS imagen_url,
+              e.name AS editorial, i.quantity AS cantidad, i.unit_price::float8 AS precio_unitario,
+              i.discount_applied::float8 AS descuento_pct, (i.quantity * i.unit_price)::float8 AS subtotal,
+              p.is_active AS disponible,
+              ($3::boolean AND NOT EXISTS (
+                 SELECT 1 FROM reviews rv WHERE rv.user_id = $2 AND rv.product_id = i.product_id
+              )) AS puede_resenar
+         FROM order_items i
+         JOIN products p ON p.id = i.product_id
+         LEFT JOIN editorial_partners e ON e.id = p.editorial_partner_id
+        WHERE i.order_id = $1
+        ORDER BY i.id`,
+      [ordenId, usuarioId, ESTADOS_RESENABLES.includes(o.estado)],
     );
 
-    if (r.rows.length === 0) return null;
-    const row = r.rows[0]!;
-
-    const subtotal = row.total - row.envio_costo;
-
     return {
-      id: row.id,
-      numero: row.numero,
-      fecha: row.fecha,
-      estado: row.estado,
-      subtotal,
-      envio_costo: row.envio_costo,
-      total: row.total,
-      tracking_code: row.tracking_code,
-      order_type: row.order_type,
-      institution_id: row.institution_id,
-      billing_data: row.billing_data,
-      medio_pago: row.medio_pago,
-      modalidad_envio: row.modalidad_envio,
-      comprobante_cargado: row.comprobante_cargado,
+      id: o.id,
+      numero: o.numero,
+      fecha: o.fecha,
+      estado: o.estado,
+      subtotal: o.subtotal,
+      descuento_total: o.descuento_total,
+      envio_costo: o.envio_costo,
+      total: o.total,
+      tracking_code: o.tracking_code,
+      medio_pago: o.medio_pago,
+      modalidad_envio: o.modalidad_envio,
+      comprobante_cargado: o.comprobante_cargado,
       domicilio: {
-        calle: row.shipping_street,
-        numero: row.shipping_number,
-        localidad: row.shipping_city,
-        provincia: row.shipping_province,
-        codigo_postal: row.shipping_postal_code,
+        calle: o.shipping_street,
+        numero: o.shipping_number,
+        localidad: o.shipping_city,
+        provincia: o.shipping_province,
+        codigo_postal: o.shipping_postal_code,
       },
-      lineas: row.lineas,
+      lineas: lineas.rows,
     };
+  }
+
+  async rutaComprobante(usuarioId: string, ordenId: string): Promise<string | null> {
+    const r = await this.db.query<{ ruta: string | null }>(
+      `SELECT transfer_receipt_url AS ruta FROM orders WHERE id = $1 AND user_id = $2 AND order_type = 'b2c'::order_type`,
+      [ordenId, usuarioId],
+    );
+    return r.rows[0]?.ruta ?? null;
   }
 }

@@ -50,6 +50,9 @@ export interface NuevoPedido {
   domicilio_snapshot: Domicilio | null;
   envio_modalidad: ModalidadEnvio;
   envio_costo: number;
+  /** RN-12.2 / RN-13.3: subtotal bruto y descuento por volumen, congelados en la orden. */
+  subtotal: number;
+  descuento_total: number;
   monto_total: number;
   lineas: LineaPedido[];
 }

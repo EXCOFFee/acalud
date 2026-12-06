@@ -43,6 +43,10 @@ export class AdjuntarComprobantePedido {
           modulo: 'b2c',
           datos: { numero: o.numero, reemplaza: o.comprobante !== null },
         });
+        // CU-13 A3: avisar al Backoffice que hay un comprobante para validar (CU-32).
+        for (const admin of await repos.pedidos.correosBackoffice()) {
+          await repos.outbox.encolar({ tipo: 'comprobante_pedido_cargado', destinatario: admin, payload: { numero: o.numero } });
+        }
         return { numero: o.numero, anterior: o.comprobante };
       });
       if (anterior !== null) await this.storage.eliminarArchivo(BUCKET_COMPROBANTES, anterior).catch(() => undefined);

@@ -120,6 +120,8 @@ export class IniciarCheckout {
         domicilio_snapshot: input.modalidadEnvio === 'acalud_pickup' ? null : input.domicilio,
         envio_modalidad: input.modalidadEnvio,
         envio_costo: envioCosto,
+        subtotal: resumen.subtotal,
+        descuento_total: resumen.descuento_total,
         monto_total: resumen.total,
         lineas: lineasPedido,
       });
