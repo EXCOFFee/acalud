@@ -6,6 +6,13 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Boton, Dialogo, IconoCerrar, IconoMenu, IconoAtras } from '@/components/ui';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { api } from '@/lib/api';
+import { cantidadEnCarrito } from '@/lib/carrito';
+import { EVENTO_CARRITO } from '@/lib/carrito-local';
+
+/** Texto de la etiqueta del carrito: con unidades, también para lectores de pantalla (CU-10 paso 9). */
+function etiquetaCarrito(cantidad: number): string {
+  return cantidad > 0 ? `Carrito (${cantidad})` : 'Carrito';
+}
 
 const LINKS = [
   { href: '/catalogo', etiqueta: 'Catálogo' },
@@ -27,6 +34,7 @@ export function SiteNav() {
   const [confirmando, setConfirmando] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
   const [movilAbierto, setMovilAbierto] = useState(false);
+  const [enCarrito, setEnCarrito] = useState(0); // CU-10 paso 9: contador del ícono del carrito
 
   useEffect(() => {
     let vivo = true;
@@ -36,6 +44,18 @@ export function SiteNav() {
       .catch(() => vivo && setLogueado(false));
     return () => {
       vivo = false;
+    };
+  }, []);
+
+  // CU-10 paso 9: el contador se carga al abrir y se actualiza cuando cualquier pantalla opera el carrito.
+  useEffect(() => {
+    let vivo = true;
+    cantidadEnCarrito().then((n) => vivo && setEnCarrito(n));
+    const alCambiar = (e: Event): void => setEnCarrito((e as CustomEvent<number>).detail);
+    window.addEventListener(EVENTO_CARRITO, alCambiar);
+    return () => {
+      vivo = false;
+      window.removeEventListener(EVENTO_CARRITO, alCambiar);
     };
   }, []);
 
@@ -104,7 +124,7 @@ export function SiteNav() {
         <nav className="nav__acciones" aria-label="Principal">
           {LINKS.map((l) => (
             <Link key={l.href} className="boton boton--fantasma" href={l.href}>
-              {l.etiqueta}
+              {l.href === '/carrito' ? etiquetaCarrito(enCarrito) : l.etiqueta}
             </Link>
           ))}
           {accionSesion}
@@ -129,7 +149,7 @@ export function SiteNav() {
         <nav id="nav-movil" className="nav__movil" aria-label="Principal (mobile)">
           {LINKS.map((l) => (
             <Link key={l.href} className="nav__movil-link" href={l.href}>
-              {l.etiqueta}
+              {l.href === '/carrito' ? etiquetaCarrito(enCarrito) : l.etiqueta}
             </Link>
           ))}
           <div className="nav__movil-sesion">{accionSesion}</div>

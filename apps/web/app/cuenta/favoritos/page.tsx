@@ -9,6 +9,7 @@ import { precioARS, SiteNav } from '@/components/site-nav';
 import { TileProducto } from '@/components/tile-producto';
 import { juegosTexto, ROTULO_ALIADA, ROTULO_PROPIA } from '@/app/editoriales/formato';
 import { api, ApiError, type FavoritoResumen } from '@/lib/api';
+import { agregarAlCarrito as agregarJuego, interpretarFallo } from '@/lib/carrito';
 
 // Textos literales del CU-09.
 const VACIO = 'Todavía no guardaste favoritos aquí';
@@ -76,14 +77,15 @@ export default function FavoritosPage() {
     }
   }
 
+  /** CU-10 desde favoritos: suma una unidad; los avisos de stock (A2/A3) vienen del servidor. */
   async function agregarAlCarrito(f: FavoritoResumen): Promise<void> {
     setAgregando(f.id);
     try {
-      await api.ponerLinea(f.item_id, 1);
+      await agregarJuego(f.item_id, 1);
       notificar('Agregado al carrito.', 'ok');
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) router.replace('/login?volver=/cuenta/favoritos');
-      else notificar('No pudimos agregar el juego al carrito. Probá de nuevo.', 'error');
+      const fallo = interpretarFallo(err);
+      notificar(fallo.mensaje, fallo.tipo === 'error' ? 'error' : 'info');
     } finally {
       setAgregando(null);
     }

@@ -278,12 +278,12 @@ export default function InventarioInstitucionalPage() {
             icono={<IconoPaquete size={40} />}
             titulo="Tu institución aún no adquirió juegos"
             accion={
-              <Boton variante="primario" href="/institucion/carrito">
-                Comprar en lote
+              <Boton variante="primario" href="/institucion/cotizaciones/nueva">
+                Solicitar cotización
               </Boton>
             }
           >
-            Comprá en lote para empezar a armar tu inventario institucional.
+            Solicitá una cotización para empezar a armar tu ludoteca.
           </EstadoVacio>
         ) : null}
 

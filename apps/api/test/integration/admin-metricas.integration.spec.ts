@@ -34,10 +34,12 @@ async function juego(nombre: string, editorialId: string, stock: number): Promis
   ).rows[0]!.id;
 }
 
+// `purchase_date` explícita (ayer): el DEFAULT es CURRENT_DATE en UTC y de 21:00 a 24:00 hora argentina
+// ya es "mañana" respecto del `hasta` del filtro, con lo que el costo de la compra no se contaba.
 async function lote(editorialId: string, productoId: string, cantidad: number, costo: number, estado: 'received' | 'ordered' = 'received'): Promise<string> {
   const compra = (
     await ctx.pg.query<{ id: string }>(
-      `INSERT INTO supplier_purchases (editorial_partner_id, recorded_by_user_id, invoice_number, total_cost, status) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      `INSERT INTO supplier_purchases (editorial_partner_id, recorded_by_user_id, invoice_number, total_cost, status, purchase_date) VALUES ($1, $2, $3, $4, $5, current_date - 1) RETURNING id`,
       [editorialId, admin.id, `FC-${randomUUID().slice(0, 6)}`, cantidad * costo, estado],
     )
   ).rows[0]!.id;

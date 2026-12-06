@@ -9,7 +9,6 @@ import {
   EstadoCarga,
   EstadoError,
   EstadoVacio,
-  IconoCarrito,
   IconoEscuela,
   IconoGraficoBarras,
   IconoGraficoLinea,
@@ -97,11 +96,6 @@ export default function InstitucionPage() {
             <Link className="boton boton--fantasma" href="/institucion/ludoteca">
               <IconoPaquete size={18} /> Catálogo de Ludoteca
             </Link>
-            {mia?.es_encargado ? (
-              <Link className="boton boton--fantasma" href="/institucion/carrito" style={{ marginLeft: '0.6rem' }}>
-                <IconoCarrito size={18} /> Comprar en lote
-              </Link>
-            ) : null}
             {mia?.es_encargado ? (
               <Link className="boton boton--fantasma" href="/institucion/cotizaciones/nueva" style={{ marginLeft: '0.6rem' }}>
                 <IconoPaquete size={18} /> Solicitar cotización

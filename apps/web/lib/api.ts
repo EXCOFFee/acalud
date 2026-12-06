@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { avisarCambioCarrito, leerCarritoLocal, vaciarCarritoLocal } from '@/lib/carrito-local';
 
 // Cliente HTTP de la API. En WEB las llamadas son relativas (`/api/v1/...`) y el rewrite de
 // Vercel las lleva a Render same-site → la cookie httpOnly viaja sola (ADR-004). En la APK
@@ -49,7 +50,13 @@ export interface ProblemDetails {
   trace_id?: string;
   /** Errores por campo de un formulario (CU-25 A4/A5); `campo` null = error general. */
   errores?: { campo: number | string | null; mensaje: string }[];
+  /** CU-10 A2: stock comercial y unidades que ya había en el carrito (para "ajustar al máximo"). */
+  stock?: { disponible: number; en_carrito: number };
 }
+
+/** CU-10: tipos de problema que la pantalla del carrito distingue sin comparar textos. */
+export const PROBLEMA_SIN_STOCK = 'urn:acalud:problema:sin-stock';
+export const PROBLEMA_STOCK_INSUFICIENTE = 'urn:acalud:problema:stock-insuficiente';
 
 export class ApiError extends Error {
   constructor(
@@ -252,19 +259,39 @@ export interface ContenidoDemo {
 export interface LineaCarrito {
   juego_id: string;
   nombre: string;
+  imagen_url: string | null;
+  editorial: string | null;
   cantidad: number;
   precio_lista: number;
   descuento_pct: number;
   precio_unitario: number;
+  subtotal_bruto: number;
   subtotal: number;
+  ahorro: number;
+  stock_disponible: number;
   disponible: boolean;
+  umbral_volumen: number | null;
+  descuento_volumen_pct: number | null;
+  unidades_para_descuento: number | null;
+  /** Paso 8: "Agregá N unidades más de este juego para obtener X% de descuento por volumen". */
+  aviso_volumen: string | null;
 }
 
 export interface CarritoView {
   lineas: LineaCarrito[];
+  subtotal: number;
+  descuento_total: number;
   total: number;
   ahorro_total: number;
-  contexto: string | null;
+  /** Unidades totales, para el contador del ícono del carrito. */
+  cantidad_items: number;
+  contexto: null;
+}
+
+export interface OperacionCarrito {
+  tipo: 'agregar' | 'fijar';
+  producto_id: string;
+  cantidad: number;
 }
 
 export type ModalidadEnvio = 'home_delivery' | 'branch_pickup';
@@ -1662,25 +1689,48 @@ export interface FiltroPropuestasAdmin {
   order?: 'asc' | 'desc' | undefined;
 }
 
+/**
+ * CU-10 A1 · Al iniciar sesión o registrarse, suma el carrito del navegador al de la cuenta. Es de
+ * mejor esfuerzo: si falla, el carrito local se conserva y se vuelve a intentar en el próximo ingreso.
+ */
+async function fusionarCarritoLocal(): Promise<void> {
+  const lineas = leerCarritoLocal();
+  if (lineas.length === 0) return;
+  try {
+    const carrito = await pedir<CarritoView>('POST', '/carrito/fusionar', { lineas });
+    vaciarCarritoLocal();
+    avisarCambioCarrito(carrito.cantidad_items);
+  } catch {
+    /* se conserva el carrito local */
+  }
+}
+
 export const api = {
   registro: (d: { email: string; contrasena: string; nombre: string; apellido: string }) =>
     pedir<void>('POST', '/auth/registro', d),
   login: async (d: { email: string; contrasena: string }) => {
     const r = await pedir<{ token: string; capacidades_limitadas: boolean }>('POST', '/auth/sesion', d);
     guardarTokenSesion(r.token); // no-op en web; guarda el Bearer en la APK
+    await fusionarCarritoLocal();
     return r;
   },
   verificar: async (token: string) => {
     const r = await pedir<{ token: string; capacidades_limitadas: boolean }>('POST', '/auth/verificacion', { token });
     guardarTokenSesion(r.token);
+    await fusionarCarritoLocal();
     return r;
   },
   recuperar: (email: string) => pedir<{ mensaje: string }>('POST', '/auth/recuperacion', { email }),
   restablecer: (token: string, contrasena_nueva: string) =>
     pedir<{ mensaje: string }>('POST', '/auth/recuperacion/restablecer', { token, contrasena_nueva }),
   logout: async () => {
-    await pedir<void>('DELETE', '/auth/sesion');
-    guardarTokenSesion(null);
+    try {
+      await pedir<void>('DELETE', '/auth/sesion');
+    } finally {
+      guardarTokenSesion(null);
+      vaciarCarritoLocal(); // CU-10 RNF-02 / CU-03: nada del carrito queda en el dispositivo
+      avisarCambioCarrito(0);
+    }
   },
   me: () => pedir<PerfilPropio>('GET', '/me'),
   cambioCorreo: (nuevo_email: string, contrasena: string) =>
@@ -1716,13 +1766,19 @@ export const api = {
   // CU-08 (recurso libre, sin sesión) / CU-09 (licenciado, requiere haberlo comprado).
   descargarRecurso: (recursoId: string) =>
     pedir<{ url_firmada: string; expira_en?: string }>('POST', `/catalogo/recursos/${recursoId}/descarga`),
-  // `contexto` = institucion_id (CU-24, carrito institucional) — ausente = carrito personal.
-  verCarrito: (contexto?: string) =>
-    pedir<CarritoView>('GET', `/carrito${contexto ? `?contexto=${contexto}` : ''}`),
-  ponerLinea: (juegoId: string, cantidad: number, contexto?: string) =>
-    pedir<CarritoView>('PUT', `/carrito/lineas/${juegoId}${contexto ? `?contexto=${contexto}` : ''}`, { cantidad }),
-  quitarLinea: (juegoId: string, contexto?: string) =>
-    pedir<CarritoView>('DELETE', `/carrito/lineas/${juegoId}${contexto ? `?contexto=${contexto}` : ''}`),
+  // CU-10 · carrito B2C de la cuenta (el institucional quedó oculto, V45).
+  verCarrito: () => pedir<CarritoView>('GET', '/carrito'),
+  agregarAlCarrito: (producto_id: string, cantidad: number) =>
+    pedir<CarritoView>('POST', '/carrito/lineas', { producto_id, cantidad }),
+  /** Fija la cantidad (no la suma); 0 quita la línea. */
+  ponerLinea: (juegoId: string, cantidad: number) =>
+    pedir<CarritoView>('PUT', `/carrito/lineas/${juegoId}`, { cantidad }),
+  quitarLinea: (juegoId: string) => pedir<CarritoView>('DELETE', `/carrito/lineas/${juegoId}`),
+  // CU-10 A1 · visitante sin sesión: el servidor cotiza el carrito del navegador sin guardarlo.
+  cotizarCarrito: (lineas: { producto_id: string; cantidad: number }[], operacion?: OperacionCarrito) =>
+    pedir<CarritoView>('POST', '/carrito/cotizar', operacion ? { lineas, operacion } : { lineas }),
+  fusionarCarrito: (lineas: { producto_id: string; cantidad: number }[]) =>
+    pedir<CarritoView>('POST', '/carrito/fusionar', { lineas }),
   // CU-11: cotización en tiempo real, sin autenticación (también la usa un usuario anónimo).
   calcularEnvio: (codigo_postal: string, items: { product_id: string; quantity: number }[]) =>
     pedir<{ opciones: OpcionEnvio[] }>('POST', '/shipping/calculate', { codigo_postal, items }),

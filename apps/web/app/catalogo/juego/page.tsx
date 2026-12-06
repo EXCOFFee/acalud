@@ -18,6 +18,13 @@ import {
   type OpcionEnvio,
   type ResenaPublica,
 } from '@/lib/api';
+import {
+  agregarAlCarrito as agregarJuego,
+  type FalloCarrito,
+  fijarCantidad,
+  interpretarFallo,
+  MENSAJE_CANTIDAD_INVALIDA,
+} from '@/lib/carrito';
 import { MOTIVOS_REPORTE, NO_DISPONIBLE, promedioTexto, rango, resenasTexto, SIN_STOCK } from '../formato';
 
 const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -35,7 +42,7 @@ export default function FichaJuegoPage() {
 
   const [cantidad, setCantidad] = useState(1);
   const [agregando, setAgregando] = useState(false);
-  const [errorCarrito, setErrorCarrito] = useState<string | null>(null);
+  const [errorCarrito, setErrorCarrito] = useState<FalloCarrito | null>(null);
 
   const [cp, setCp] = useState('');
   const [envio, setEnvio] = useState<OpcionEnvio[] | null>(null);
@@ -92,16 +99,35 @@ export default function FichaJuegoPage() {
 
   const volverALaFicha = () => `/login?volver=${encodeURIComponent(`/catalogo/juego?id=${juegoId ?? ''}`)}`;
 
+  /** CU-10 pasos 1–9. Sin sesión el carrito queda en el navegador (A1); no se pide iniciar sesión acá. */
   async function agregarAlCarrito(): Promise<void> {
     if (!juego) return;
+    if (!Number.isInteger(cantidad) || cantidad < 1) {
+      setErrorCarrito({ tipo: 'invalido', mensaje: MENSAJE_CANTIDAD_INVALIDA }); // A6
+      return;
+    }
     setAgregando(true);
     setErrorCarrito(null);
     try {
-      await api.ponerLinea(juego.id, cantidad);
+      await agregarJuego(juego.id, cantidad);
       notificar('Agregado al carrito.', 'ok');
     } catch (err) {
-      if (err instanceof ApiError && err.status === 401) router.replace(volverALaFicha());
-      else setErrorCarrito('No pudimos agregar el juego al carrito. Probá de nuevo.');
+      setErrorCarrito(interpretarFallo(err));
+    } finally {
+      setAgregando(false);
+    }
+  }
+
+  /** A2: dejar el carrito en el máximo que se puede comprar. */
+  async function ajustarAlMaximo(disponible: number): Promise<void> {
+    if (!juego) return;
+    setAgregando(true);
+    try {
+      await fijarCantidad(juego.id, disponible);
+      setErrorCarrito(null);
+      notificar(`Ajustamos tu carrito a ${disponible} unidad(es).`, 'ok');
+    } catch (err) {
+      setErrorCarrito(interpretarFallo(err));
     } finally {
       setAgregando(false);
     }
@@ -295,8 +321,23 @@ export default function FichaJuegoPage() {
                   </Boton>
                 </div>
                 {errorCarrito ? (
-                  <div style={{ marginTop: '0.7rem' }}>
-                    <Alerta tipo="error">{errorCarrito}</Alerta>
+                  <div style={{ marginTop: '0.7rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    <Alerta tipo={errorCarrito.tipo === 'error' ? 'error' : 'aviso'}>{errorCarrito.mensaje}</Alerta>
+                    {errorCarrito.tipo === 'stock-insuficiente' ? (
+                      <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                        <Boton onClick={() => ajustarAlMaximo(errorCarrito.disponible)} cargando={agregando} disabled={errorCarrito.disponible < 1}>
+                          {`Ajustar a ${errorCarrito.disponible}`}
+                        </Boton>
+                        <Boton variante="fantasma" onClick={() => setErrorCarrito(null)}>
+                          Mantener lo que tengo
+                        </Boton>
+                      </div>
+                    ) : null}
+                    {errorCarrito.tipo === 'sin-stock' ? (
+                      <p className="juego__meta" style={{ margin: 0 }}>
+                        Guardalo en favoritos con el corazón de arriba para volver a verlo cuando haya stock.
+                      </p>
+                    ) : null}
                   </div>
                 ) : null}
 
