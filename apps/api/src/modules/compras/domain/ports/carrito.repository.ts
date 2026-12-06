@@ -1,28 +1,31 @@
-import type { LineaConJuego } from '../carrito';
+import type { DatosJuego, LineaConJuego } from '../carrito';
 
-/** Puerto de persistencia del carrito (BC Compras). El carrito es por (cuenta, contexto). */
+/**
+ * Puerto de persistencia del carrito B2C (CU-10). Un carrito por cuenta: el carrito
+ * institucional (`contexto`) quedó oculto como Fase 2 (decisión V45) y se retira con `v1-final`.
+ */
 export interface CarritoRepository {
-  /** Líneas del carrito de (cuenta, contexto) con los datos de juego para el cálculo. */
-  verLineas(cuentaId: string, contexto: string | null): Promise<LineaConJuego[]>;
-  /** Upsert de la cantidad de una línea (crea el carrito si no existía). */
-  ponerLinea(
-    cuentaId: string,
-    contexto: string | null,
-    juegoId: string,
-    cantidad: number,
-  ): Promise<void>;
-  /** Quita una línea del carrito (idempotente). */
-  quitarLinea(cuentaId: string, contexto: string | null, juegoId: string): Promise<void>;
-  /** ¿El juego existe y está publicado? (no se agregan juegos no publicados). */
-  juegoPublicado(juegoId: string): Promise<boolean>;
+  /** Líneas del carrito de la cuenta con los datos de juego para el cálculo (no crea el carrito). */
+  verLineas(cuentaId: string): Promise<LineaConJuego[]>;
+  /** Datos vigentes de los juegos pedidos (paso 4); los inexistentes no vienen. */
+  datosJuegos(ids: string[]): Promise<Map<string, DatosJuego>>;
   /**
-   * CU-24 RN-001/A1/A3: ¿el usuario es encargado principal (`role = 'encargado'`, membresía
-   * `active`) de esa institución? Lectura directa sobre `institution_members` — no importa
-   * código de `institucional` (ADR-002, no-cruce-entre-módulos: la frontera es sobre imports de
-   * TS, no sobre tablas; ver precedente en `institucional/inventario.repository.pg.ts`, que lee
-   * `orders`/`order_items` de la misma forma en sentido inverso).
+   * Crea el carrito si no existía (poscondición 1) y actualiza `carts.updated_at`. Dentro de una
+   * transacción, además bloquea la fila del carrito: dos pestañas no pierden unidades al sumar.
    */
-  esEncargadoActivo(userId: string, institutionId: string): Promise<boolean>;
+  asegurarCarrito(cuentaId: string): Promise<string>;
+  /** Cantidad actual del juego en el carrito (0 si no está). */
+  cantidadEnCarrito(carritoId: string, juegoId: string): Promise<number>;
+  /** Fija la cantidad de la línea (insert o update, UNIQUE (cart_id, product_id)). */
+  fijarLinea(carritoId: string, juegoId: string, cantidad: number): Promise<void>;
+  /** Quita la línea (idempotente). */
+  quitarLinea(carritoId: string, juegoId: string): Promise<void>;
+}
+
+/** Unidad de trabajo del carrito: todo lo que hace `fn` entra en una sola transacción (RNF-03). */
+export interface CarritoTransaccional {
+  transaccion<T>(fn: (repo: CarritoRepository) => Promise<T>): Promise<T>;
 }
 
 export const CARRITO_REPOSITORY = Symbol('CarritoRepository');
+export const CARRITO_TRANSACCIONAL = Symbol('CarritoTransaccional');

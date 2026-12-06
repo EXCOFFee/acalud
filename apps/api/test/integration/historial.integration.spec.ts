@@ -42,6 +42,8 @@ describe('GET /pedidos · historial distinguible (order_type/institution_id/bill
   /** Encargado nuevo por test: cada uno necesita un carrito personal e institucional propios —
    *  el índice parcial `uq_orders_pending_per_cart` rechaza un segundo checkout sobre el mismo
    *  carrito mientras el primer pedido siga `pending`. */
+  const usuarioDe = new Map<string, string>();
+
   async function nuevoEncargado(): Promise<{ token: string }> {
     const email = `${randomUUID()}@escuela.edu.ar`;
     await ctx.request.post('/api/v1/auth/registro').send({ email, contrasena: PW, nombre: 'N', apellido: 'A' });
@@ -52,14 +54,28 @@ describe('GET /pedidos · historial distinguible (order_type/institution_id/bill
        VALUES ($1, $2, $3, 'encargado', 'active', now())`,
       [institucionId, id, email],
     );
+    usuarioDe.set(login.body.token as string, id as string);
     return { token: login.body.token as string };
   }
 
   async function checkout(token: string, contexto: string | undefined): Promise<string> {
-    await ctx.request
-      .put(`/api/v1/carrito/lineas/${productoId}${contexto ? `?contexto=${contexto}` : ''}`)
-      .set(bearer(token))
-      .send({ cantidad: 1 });
+    if (contexto) {
+      // V45: el carrito institucional ya no se arma por la API (Fase 2), pero las órdenes B2B
+      // existentes siguen en el historial. Se siembra el carrito como dato heredado.
+      const userId = usuarioDe.get(token)!;
+      const cart = await ctx.pg.query<{ id: string }>(
+        `INSERT INTO carts (user_id, institution_context_id) VALUES ($1, $2)
+         ON CONFLICT (user_id, institution_context_id) DO UPDATE SET updated_at = now() RETURNING id`,
+        [userId, contexto],
+      );
+      await ctx.pg.query(
+        `INSERT INTO cart_items (cart_id, product_id, quantity) VALUES ($1, $2, 1)
+         ON CONFLICT (cart_id, product_id) DO NOTHING`,
+        [cart.rows[0]!.id, productoId],
+      );
+    } else {
+      await ctx.request.post('/api/v1/carrito/lineas').set(bearer(token)).send({ producto_id: productoId, cantidad: 1 });
+    }
     const res = await ctx.request
       .post('/api/v1/checkout')
       .set(bearer(token))

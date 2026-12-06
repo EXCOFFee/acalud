@@ -23,6 +23,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     // comparar textos. Solo se acepta un URN propio; el resto queda en 'about:blank'.
     let type = 'about:blank';
     let errores: ProblemDetails['errores'];
+    let stock: ProblemDetails['stock'];
 
     if (!(exception instanceof HttpException)) {
       // Error no controlado (500): se registra en el servidor (NFR-O1), nunca al cliente.
@@ -35,8 +36,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       if (typeof cuerpo === 'string') {
         title = cuerpo;
       } else if (cuerpo && typeof cuerpo === 'object') {
-        const r = cuerpo as { message?: unknown; error?: unknown; title?: unknown; detail?: unknown; type?: unknown; errores?: unknown };
+        const r = cuerpo as { message?: unknown; error?: unknown; title?: unknown; detail?: unknown; type?: unknown; errores?: unknown; stock?: unknown };
         if (Array.isArray(r.errores)) errores = r.errores as ProblemDetails['errores'];
+        if (r.stock !== null && typeof r.stock === 'object') stock = r.stock as ProblemDetails['stock'];
         if (typeof r.type === 'string' && r.type.startsWith('urn:acalud:problema:')) type = r.type;
         title = String(r.title ?? r.error ?? 'Error');
         const mensaje = Array.isArray(r.message) ? r.message.join('; ') : r.message ?? r.detail;
@@ -52,6 +54,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       trace_id: traceId,
       ...(detail !== undefined ? { detail } : {}),
       ...(errores !== undefined ? { errores } : {}),
+      ...(stock !== undefined ? { stock } : {}),
     };
 
     res

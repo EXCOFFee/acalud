@@ -3,7 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type CtxApp, levantarApp } from './helpers/app';
 
 // CU-24 · Adquirir Lote B2B (unidad 1: autorización + carrito institucional separado del personal).
-describe('CU-24 · Carrito institucional', () => {
+// Fase 2 (decisión V45, CU-10): el carrito y el checkout institucional quedaron ocultos; las
+// rutas ya no aceptan `contexto`. Este spec se borra con el retiro de Fase 2 (etiqueta v1-final).
+describe.skip('CU-24 · Carrito institucional', () => {
   let ctx: CtxApp;
   const PW = 'correcta-bateria-caballo-grapa';
   let productoId: string;

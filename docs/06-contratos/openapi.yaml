@@ -730,13 +730,11 @@ paths:
   /carrito:
     get:
       tags: [compras]
-      summary: Ver carrito (CU-10; institucional con `contexto`, CU-24)
+      summary: Ver el carrito B2C (CU-10)
       description: >
-        Un carrito por (cuenta, contexto). Precios y descuentos por cantidad calculados en el
-        servidor al momento de leer.
+        Un carrito por cuenta (el institucional quedó oculto como Fase 2, V45). Precios,
+        descuentos por volumen y totales calculados en el servidor al leer (RN-10.5).
       operationId: verCarrito
-      parameters:
-        - { $ref: '#/components/parameters/contexto' }
       responses:
         '200':
           description: Carrito (vacío si no existe)
@@ -744,22 +742,40 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CarritoView' }
         '401': { $ref: '#/components/responses/Problem401' }
-        '404':
-          description: '`contexto` de una institución de la que no sos encargado activo'
+
+  /carrito/lineas:
+    post:
+      tags: [compras]
+      summary: Agregar un juego al carrito (CU-10 pasos 1–8)
+      description: >
+        Suma la cantidad a la que ya había del mismo juego y valida el total contra el stock
+        comercial, en una transacción (RNF-03). No reserva stock (RN-10.3). El cliente manda solo
+        juego y cantidad, nunca precios.
+      operationId: agregarAlCarrito
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LineaCarritoInput' }
+      responses:
+        '200':
+          description: Carrito actualizado
           content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
+            application/json:
+              schema: { $ref: '#/components/schemas/CarritoView' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '404': { $ref: '#/components/responses/ProblemJuegoNoDisponible' }
+        '409': { $ref: '#/components/responses/ProblemStockCarrito' }
         '422': { $ref: '#/components/responses/Problem422' }
 
   /carrito/lineas/{juego_id}:
     put:
       tags: [compras]
-      summary: Poner un juego en el carrito con una cantidad, upsert (CU-10)
-      description: Fija la cantidad (no la suma). El cliente manda SOLO la cantidad.
-      operationId: ponerLineaCarrito
+      summary: Fijar la cantidad de un juego del carrito (CU-10 A4)
+      description: Reemplaza la cantidad (no suma) y revalida el stock. 0 quita la línea.
+      operationId: fijarLineaCarrito
       parameters:
         - { $ref: '#/components/parameters/juego_id' }
-        - { $ref: '#/components/parameters/contexto' }
       requestBody:
         required: true
         content:
@@ -768,7 +784,7 @@ paths:
               type: object
               required: [cantidad]
               properties:
-                cantidad: { type: integer, minimum: 1, maximum: 99 }
+                cantidad: { type: integer, minimum: 0, maximum: 9999 }
       responses:
         '200':
           description: Carrito actualizado
@@ -776,19 +792,15 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CarritoView' }
         '401': { $ref: '#/components/responses/Problem401' }
-        '404':
-          description: Juego inexistente/inactivo, o `contexto` institucional ajeno
-          content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
+        '404': { $ref: '#/components/responses/ProblemJuegoNoDisponible' }
+        '409': { $ref: '#/components/responses/ProblemStockCarrito' }
         '422': { $ref: '#/components/responses/Problem422' }
     delete:
       tags: [compras]
-      summary: Quitar un juego del carrito (CU-10)
+      summary: Quitar un juego del carrito (CU-10 A4)
       operationId: quitarLineaCarrito
       parameters:
         - { $ref: '#/components/parameters/juego_id' }
-        - { $ref: '#/components/parameters/contexto' }
       responses:
         '200':
           description: Carrito actualizado (idempotente si el juego no estaba)
@@ -796,11 +808,76 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/CarritoView' }
         '401': { $ref: '#/components/responses/Problem401' }
-        '404':
-          description: '`contexto` institucional ajeno'
+        '404': { $ref: '#/components/responses/ProblemJuegoNoDisponible' }
+
+  /carrito/cotizar:
+    post:
+      tags: [compras]
+      summary: Cotizar el carrito del visitante anónimo (CU-10 A1)
+      description: >
+        Sin sesión (V44): el carrito anónimo vive en el navegador y esta ruta lo cotiza sin
+        guardar nada. Junta líneas repetidas, omite juegos inexistentes y marca como no
+        disponible lo que ya no se puede comprar. Si viene `operacion`, la valida igual que con
+        sesión (A2, A3) y la aplica en la respuesta.
+      operationId: cotizarCarrito
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lineas]
+              properties:
+                lineas:
+                  type: array
+                  maxItems: 100
+                  items: { $ref: '#/components/schemas/LineaCarritoInput' }
+                operacion:
+                  type: object
+                  required: [tipo, producto_id, cantidad]
+                  properties:
+                    tipo: { type: string, enum: [agregar, fijar], description: 'agregar suma; fijar reemplaza (0 quita)' }
+                    producto_id: { type: string, format: uuid }
+                    cantidad: { type: integer, minimum: 0, maximum: 9999 }
+      responses:
+        '200':
+          description: Carrito cotizado
           content:
-            application/problem+json:
-              schema: { $ref: '#/components/schemas/Problem' }
+            application/json:
+              schema: { $ref: '#/components/schemas/CarritoView' }
+        '404': { $ref: '#/components/responses/ProblemJuegoNoDisponible' }
+        '409': { $ref: '#/components/responses/ProblemStockCarrito' }
+        '422': { $ref: '#/components/responses/Problem422' }
+
+  /carrito/fusionar:
+    post:
+      tags: [compras]
+      summary: Sumar el carrito del navegador al de la cuenta (CU-10 A1)
+      description: >
+        Se llama al iniciar sesión o registrarse (V44). Si el juego ya estaba se suman las
+        cantidades con tope en el stock; lo agotado, desactivado o inexistente se descarta.
+      operationId: fusionarCarrito
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lineas]
+              properties:
+                lineas:
+                  type: array
+                  maxItems: 100
+                  items: { $ref: '#/components/schemas/LineaCarritoInput' }
+      responses:
+        '200':
+          description: Carrito de la cuenta, ya fusionado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CarritoView' }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '422': { $ref: '#/components/responses/Problem422' }
 
   /shipping/calculate:
     post:
@@ -6616,11 +6693,6 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
-    contexto:
-      name: contexto
-      in: query
-      description: institution_id para el carrito institucional (CU-24). Ausente = personal.
-      schema: { type: string, format: uuid }
     pedido_id:
       name: pedido_id
       in: path
@@ -6717,6 +6789,19 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     Problem422:
       description: Entrada inválida (Zod) o regla de negocio incumplida
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ProblemJuegoNoDisponible:
+      description: 'El juego no existe (type urn:acalud:problema:juego-no-disponible)'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ProblemStockCarrito:
+      description: >
+        CU-10. A3 (type urn:acalud:problema:sin-stock): juego agotado, desactivado o de editorial
+        inactiva. A2 (type urn:acalud:problema:stock-insuficiente): la cantidad supera el stock;
+        trae la extensión `stock` para ofrecer ajustar al máximo.
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -6890,6 +6975,13 @@ components:
             properties:
               campo: { type: [integer, string, 'null'], description: 'Índice del campo (CU-25) o clave (CU-26: fecha, curso, alumnos, duracion, satisfaccion o el id del campo del PI); null = error general' }
               mensaje: { type: string }
+        stock:
+          type: object
+          description: Extensión de CU-10 A2. Stock comercial y unidades que ya había en el carrito.
+          required: [disponible, en_carrito]
+          properties:
+            disponible: { type: integer }
+            en_carrito: { type: integer }
 
     CampoPi:
       type: object
@@ -7232,27 +7324,46 @@ components:
       type: string
       enum: [pending, paid, shipped, delivered, cancelled, under_review]
 
+    LineaCarritoInput:
+      type: object
+      required: [producto_id, cantidad]
+      properties:
+        producto_id: { type: string, format: uuid }
+        cantidad: { type: integer, minimum: 1, maximum: 9999 }
+
     CarritoView:
       type: object
-      required: [lineas, total, ahorro_total, contexto]
+      required: [lineas, subtotal, descuento_total, total, ahorro_total, cantidad_items, contexto]
       properties:
         lineas:
           type: array
           items:
             type: object
-            required: [juego_id, nombre, cantidad, precio_lista, descuento_pct, precio_unitario, subtotal, disponible]
+            required: [juego_id, nombre, imagen_url, editorial, cantidad, precio_lista, descuento_pct, precio_unitario, subtotal_bruto, subtotal, ahorro, stock_disponible, disponible, umbral_volumen, descuento_volumen_pct, unidades_para_descuento, aviso_volumen]
             properties:
               juego_id: { type: string, format: uuid }
               nombre: { type: string }
+              imagen_url: { type: [string, 'null'] }
+              editorial: { type: [string, 'null'] }
               cantidad: { type: integer }
               precio_lista: { type: number }
-              descuento_pct: { type: number }
-              precio_unitario: { type: number, description: precio_lista con el descuento por cantidad aplicado }
+              descuento_pct: { type: number, description: Descuento por volumen aplicado (0 si no se alcanza el umbral) }
+              precio_unitario: { type: number, description: precio_lista con el descuento aplicado }
+              subtotal_bruto: { type: number, description: precio_lista × cantidad }
               subtotal: { type: number }
-              disponible: { type: boolean, description: false si no hay stock suficiente }
-        total: { type: number, description: Sin envío }
-        ahorro_total: { type: number }
-        contexto: { type: [string, 'null'], format: uuid }
+              ahorro: { type: number, description: subtotal_bruto − subtotal }
+              stock_disponible: { type: integer, description: Stock comercial vigente }
+              disponible: { type: boolean, description: false si está inactivo o no alcanza el stock }
+              umbral_volumen: { type: [integer, 'null'], description: Regla de volumen del juego (RN-10.1) }
+              descuento_volumen_pct: { type: [number, 'null'] }
+              unidades_para_descuento: { type: [integer, 'null'], description: null si ya aplica o no hay regla }
+              aviso_volumen: { type: [string, 'null'], description: 'Texto del paso 8: "Agregá N unidades más…"' }
+        subtotal: { type: number, description: Suma de subtotales brutos }
+        descuento_total: { type: number, description: Descuentos por volumen aplicados }
+        total: { type: number, description: 'Total parcial de productos, sin envío (CU-11)' }
+        ahorro_total: { type: number, description: Igual a descuento_total (compatibilidad) }
+        cantidad_items: { type: integer, description: 'Unidades totales, para el ícono del carrito' }
+        contexto: { type: 'null', description: 'Siempre null (el carrito institucional quedó oculto, V45)' }
 
     OpcionEnvio:
       type: object

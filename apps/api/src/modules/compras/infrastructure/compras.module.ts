@@ -3,11 +3,14 @@ import type { Pool } from 'pg';
 import { PG_POOL } from '../../../platform/db/pg.module';
 import { CalcularEnvio } from '../application/calcular-envio';
 import { IniciarCheckout } from '../application/iniciar-checkout';
-import { PonerLinea } from '../application/poner-linea';
 import { ProcesarPago } from '../application/procesar-pago';
-import { QuitarLinea } from '../application/quitar-linea';
-import { VerCarrito } from '../application/ver-carrito';
-import { CARRITO_REPOSITORY, type CarritoRepository } from '../domain/ports/carrito.repository';
+import { CotizarCarrito, FusionarCarrito, OperarCarrito, QuitarLinea, VerCarrito } from '../application/carrito';
+import {
+  CARRITO_REPOSITORY,
+  CARRITO_TRANSACCIONAL,
+  type CarritoRepository,
+  type CarritoTransaccional,
+} from '../domain/ports/carrito.repository';
 import { ENVIO_REPOSITORY, type EnvioRepository } from '../domain/ports/envio.repository';
 import {
   UNIDAD_DE_TRABAJO_COMPRAS,
@@ -17,7 +20,7 @@ import { PAYMENT_PROVIDER, type PaymentProvider } from '../../../platform/pagos/
 import { CarritoController } from './http/carrito.controller';
 import { CheckoutController } from './http/checkout.controller';
 import { EnvioController } from './http/envio.controller';
-import { CarritoRepositoryPg } from './persistencia/carrito.repository.pg';
+import { CarritoRepositoryPg, CarritoTransaccionalPg } from './persistencia/carrito.repository.pg';
 import { EnvioRepositoryPg } from './persistencia/envio.repository.pg';
 import { UnidadDeTrabajoComprasPg } from './persistencia/unidad-de-trabajo.pg';
 import { VerHistorial } from '../application/ver-historial';
@@ -56,19 +59,34 @@ export const TRACKING_REPOSITORY = Symbol('TrackingRepository');
       inject: [PG_POOL],
     },
     {
+      provide: CARRITO_TRANSACCIONAL,
+      useFactory: (pool: Pool): CarritoTransaccional => new CarritoTransaccionalPg(pool),
+      inject: [PG_POOL],
+    },
+    {
       provide: VerCarrito,
       useFactory: (repo: CarritoRepository): VerCarrito => new VerCarrito(repo),
       inject: [CARRITO_REPOSITORY],
     },
     {
-      provide: PonerLinea,
-      useFactory: (repo: CarritoRepository): PonerLinea => new PonerLinea(repo),
+      provide: CotizarCarrito,
+      useFactory: (repo: CarritoRepository): CotizarCarrito => new CotizarCarrito(repo),
       inject: [CARRITO_REPOSITORY],
     },
     {
+      provide: OperarCarrito,
+      useFactory: (uow: CarritoTransaccional): OperarCarrito => new OperarCarrito(uow),
+      inject: [CARRITO_TRANSACCIONAL],
+    },
+    {
       provide: QuitarLinea,
-      useFactory: (repo: CarritoRepository): QuitarLinea => new QuitarLinea(repo),
-      inject: [CARRITO_REPOSITORY],
+      useFactory: (uow: CarritoTransaccional): QuitarLinea => new QuitarLinea(uow),
+      inject: [CARRITO_TRANSACCIONAL],
+    },
+    {
+      provide: FusionarCarrito,
+      useFactory: (uow: CarritoTransaccional): FusionarCarrito => new FusionarCarrito(uow),
+      inject: [CARRITO_TRANSACCIONAL],
     },
     {
       provide: IniciarCheckout,

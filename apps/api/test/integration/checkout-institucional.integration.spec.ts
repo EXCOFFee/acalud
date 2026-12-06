@@ -6,7 +6,9 @@ import { type CtxApp, levantarApp } from './helpers/app';
 
 // CU-24 · Adquirir Lote B2B (unidad 2: checkout institucional — order_type/institution_id;
 // unidad 3: sync de institutional_inventories.quantity_purchased al confirmarse el pago, D-32).
-describe('CU-24 · Checkout institucional', () => {
+// Fase 2 (decisión V45, CU-10): el carrito y el checkout institucional quedaron ocultos; las
+// rutas ya no aceptan `contexto`. Este spec se borra con el retiro de Fase 2 (etiqueta v1-final).
+describe.skip('CU-24 · Checkout institucional', () => {
   let ctx: CtxApp;
   let procesar: ProcesarPago;
   const PW = 'correcta-bateria-caballo-grapa';

@@ -126,3 +126,31 @@ const ETIQUETA_ESTADO: Record<string, string> = {
   delivered: 'entregada',
   cancelled: 'cancelada',
 };
+
+/**
+ * CU-10 A3: el juego se agotó, fue desactivado (CU-30) o su editorial está inactiva (V42).
+ * → 409 `urn:acalud:problema:sin-stock`, con el texto literal del CU.
+ */
+export class ProductoSinStock extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(readonly titulo: string) {
+    super(`Lo sentimos, '${titulo}' se quedó sin stock en este momento`);
+  }
+}
+
+/**
+ * CU-10 A2: la cantidad acumulada supera el stock comercial. → 409
+ * `urn:acalud:problema:stock-insuficiente`, con `stock` para ofrecer "ajustar al máximo".
+ */
+export class StockInsuficienteCarrito extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor(
+    readonly titulo: string,
+    readonly disponible: number,
+    readonly enCarrito: number,
+  ) {
+    super(
+      `Solo contamos con ${disponible} unidad(es) disponibles para compra online de '${titulo}' (ya tenés ${enCarrito} en tu carrito).`,
+    );
+  }
+}
