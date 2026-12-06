@@ -2670,3 +2670,37 @@ main:focus {
 .carrito__cta p {
   margin: 0;
 }
+
+/* ============================ CU-11 · Cotizador de envío ============================ */
+.cotizador__fallo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+.cotizador__opciones {
+  border: 0;
+  padding: 0;
+  margin: 0.6rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.cotizador__opcion {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--borde);
+  border-radius: calc(var(--r) / 2);
+  cursor: pointer;
+  min-height: 2.75rem;
+}
+.cotizador__opcion:has(:checked) {
+  border-color: var(--marca);
+}
+.cotizador__opcion:has(:focus-visible) {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
+}

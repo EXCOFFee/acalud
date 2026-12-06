@@ -89,7 +89,8 @@ class EnvioFake implements ShippingProvider {
 }
 
 const pesos: EnvioRepository = {
-  obtenerPesos: async (ids) => new Map(ids.map((id) => [id, 1500])),
+  obtenerDatos: async (ids) =>
+    new Map(ids.map((id) => [id, { activo: true, pesoGramos: 1500, largoCm: null, anchoCm: null, altoCm: null }])),
 };
 
 function checkout(uow: UowFake, pagos = new PagosFake(), caido = false): IniciarCheckout {

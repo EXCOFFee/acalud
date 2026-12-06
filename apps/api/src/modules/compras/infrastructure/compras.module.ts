@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { PG_POOL } from '../../../platform/db/pg.module';
 import { CalcularEnvio } from '../application/calcular-envio';
@@ -135,7 +135,7 @@ export const TRACKING_REPOSITORY = Symbol('TrackingRepository');
     {
       provide: CalcularEnvio,
       useFactory: (repo: EnvioRepository, shipping: ShippingProvider): CalcularEnvio =>
-        new CalcularEnvio(repo, shipping),
+        new CalcularEnvio(repo, shipping, { advertir: (m) => new Logger('Envio').warn(m) }),
       inject: [ENVIO_REPOSITORY, SHIPPING_PROVIDER],
     },
     // CU-32 (v2): Backoffice de órdenes B2C y despachos.

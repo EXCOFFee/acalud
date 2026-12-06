@@ -1,12 +1,13 @@
 'use client';
 
-import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Alerta, Boton, EstadoCarga, EstadoError, EstadoVacio, IconoCarrito, Insignia, useToast } from '@/components/ui';
 import { BotonFavorito } from '@/components/favorito-boton';
+import { CotizadorEnvio } from '@/components/cotizador-envio';
 import { precioARS, SiteNav } from '@/components/site-nav';
 import { TileProducto } from '@/components/tile-producto';
-import { api, ApiError, type CarritoView, type FavoritoResumen, type LineaCarrito, type OpcionEnvio } from '@/lib/api';
+import { api, type CarritoView, type FavoritoResumen, type LineaCarrito, type OpcionEnvio } from '@/lib/api';
 import {
   type FalloCarrito,
   fijarCantidad,
@@ -34,6 +35,7 @@ export default function CarritoPage() {
   const [fallos, setFallos] = useState<Record<string, FalloCarrito>>({});
   const [borradores, setBorradores] = useState<Record<string, string>>({});
   const [favoritos, setFavoritos] = useState<FavoritoResumen[]>([]);
+  const [envio, setEnvio] = useState<OpcionEnvio | null>(null); // CU-11 paso 9: modalidad elegida
 
   const cargar = useCallback(() => {
     setEstado('cargando');
@@ -100,6 +102,11 @@ export default function CarritoPage() {
     });
 
   const hayNoDisponibles = carrito?.lineas.some((l) => !l.disponible) ?? false;
+  // CU-11: se cotiza lo que se puede comprar; un cambio en el carrito recalcula la tarifa (A5).
+  const itemsEnvio = useMemo(
+    () => (carrito?.lineas ?? []).filter((l) => l.disponible).map((l) => ({ product_id: l.juego_id, quantity: l.cantidad })),
+    [carrito],
+  );
 
   return (
     <>
@@ -281,9 +288,22 @@ export default function CarritoPage() {
                   <dd>{precioARS(carrito.total)}</dd>
                 </div>
               </dl>
-              <p className="juego__meta">El envío se calcula aparte y no está incluido en el total.</p>
-
-              <CalcularEnvio carrito={carrito} />
+              <CotizadorEnvio items={itemsEnvio} seleccionable onElegida={setEnvio} />
+              {envio ? (
+                // Paso 9: Total estimado = subtotal − descuentos + envío
+                <dl className="carrito__totales">
+                  <div>
+                    <dt>Envío ({envio.nombre_servicio})</dt>
+                    <dd>{precioARS(envio.costo)}</dd>
+                  </div>
+                  <div className="carrito__total">
+                    <dt>Total estimado</dt>
+                    <dd>{precioARS(carrito.total + envio.costo)}</dd>
+                  </div>
+                </dl>
+              ) : (
+                <p className="juego__meta">El envío no está incluido en el total: calculalo con tu código postal.</p>
+              )}
 
               {anonimo ? (
                 // A1: para finalizar la compra hay que iniciar sesión o registrarse; el carrito se conserva
@@ -312,66 +332,5 @@ export default function CarritoPage() {
         ) : null}
       </main>
     </>
-  );
-}
-
-/** Acceso directo a "Calcular Envío" (CU-11): sirve también sin sesión y no guarda nada. */
-function CalcularEnvio({ carrito }: { carrito: CarritoView }) {
-  const uid = useId();
-  const [cp, setCp] = useState('');
-  const [opciones, setOpciones] = useState<OpcionEnvio[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [cotizando, setCotizando] = useState(false);
-
-  async function calcular(e: FormEvent<HTMLFormElement>): Promise<void> {
-    e.preventDefault();
-    setError(null);
-    setOpciones(null);
-    if (!/^\d{4}$/.test(cp.trim())) {
-      setError('Ingresá un código postal de 4 números.');
-      return;
-    }
-    setCotizando(true);
-    try {
-      const items = carrito.lineas.filter((l) => l.disponible).map((l) => ({ product_id: l.juego_id, quantity: l.cantidad }));
-      setOpciones((await api.calcularEnvio(cp.trim(), items)).opciones);
-    } catch (err) {
-      setError(err instanceof ApiError && err.status === 422 ? err.message : 'No pudimos calcular el envío. Probá de nuevo.');
-    } finally {
-      setCotizando(false);
-    }
-  }
-
-  return (
-    <details className="ficha__envio">
-      <summary>Calcular envío</summary>
-      <form onSubmit={calcular} noValidate>
-        <label htmlFor={`${uid}-cp`}>Código postal</label>
-        <div className="ficha__envio-fila">
-          <input
-            id={`${uid}-cp`}
-            inputMode="numeric"
-            autoComplete="postal-code"
-            maxLength={4}
-            value={cp}
-            aria-invalid={error ? true : undefined}
-            onChange={(e) => setCp(e.target.value)}
-          />
-          <Boton type="submit" variante="fantasma" cargando={cotizando}>
-            Calcular
-          </Boton>
-        </div>
-      </form>
-      {error ? <Alerta tipo="error">{error}</Alerta> : null}
-      {opciones ? (
-        <ul className="ficha__opciones-envio">
-          {opciones.map((o) => (
-            <li key={o.modalidad}>
-              <strong>{o.nombre_servicio}</strong> · {precioARS(o.costo)} · {o.plazo_estimado_dias} días
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </details>
   );
 }

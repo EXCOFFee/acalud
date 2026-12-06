@@ -71,9 +71,24 @@ describe('CU-11 · Calcular costo de envío (tabla local)', () => {
     expect(pesado.body.opciones[0].costo).toBeGreaterThan(liviano.body.opciones[0].costo);
   });
 
-  it('A1: código postal con formato inválido responde 422', async () => {
-    const res = await calcular({ codigo_postal: 'ABCDE', items: [{ product_id: productoConPesoId, quantity: 1 }] });
-    expect(res.status).toBe(422);
+  it('A1 / V47: acepta 4 dígitos, letra + 4 dígitos y CPA de 8; rechaza el resto con el texto del CU', async () => {
+    for (const codigo_postal of ['1856', 'C1425', 'b1856abc']) {
+      const ok = await calcular({ codigo_postal, items: [{ product_id: productoConPesoId, quantity: 1 }] });
+      expect(ok.status).toBe(200);
+    }
+    for (const codigo_postal of ['ABCDE', '185', '', 'B1856AB']) {
+      const res = await calcular({ codigo_postal, items: [{ product_id: productoConPesoId, quantity: 1 }] });
+      expect(res.status).toBe(422);
+      expect(res.body.detail).toContain('Ingresá un código postal argentino válido (ej.: 1856 o C1425).');
+    }
+  });
+
+  it('A6: más de 25 kg se fracciona en bultos y cuesta más que uno solo', async () => {
+    const uno = await calcular({ codigo_postal: '1900', items: [{ product_id: productoConPesoId, quantity: 1 }] });
+    const muchos = await calcular({ codigo_postal: '1900', items: [{ product_id: productoConPesoId, quantity: 70 }] }); // 56 kg
+    expect(uno.body.opciones.every((o: { bultos: number }) => o.bultos === 1)).toBe(true);
+    expect(muchos.body.opciones.every((o: { bultos: number }) => o.bultos === 3)).toBe(true);
+    expect(muchos.body.opciones[0].costo).toBeGreaterThan(uno.body.opciones[0].costo);
   });
 
   it('A4: sin ítems responde 422', async () => {
@@ -81,9 +96,29 @@ describe('CU-11 · Calcular costo de envío (tabla local)', () => {
     expect(res.status).toBe(422);
   });
 
-  it('product_id inexistente no rompe la cotización (usa el peso predeterminado)', async () => {
-    const res = await calcular({ codigo_postal: '1900', items: [{ product_id: randomUUID(), quantity: 1 }] });
-    expect(res.status).toBe(200);
+  it('A3: un juego inexistente, desactivado o de editorial inactiva → 422 "actualizá el carrito"', async () => {
+    const baja = await ctx.pg.query<{ id: string }>(
+      `INSERT INTO products (name, price, stock, is_active, weight_grams) VALUES ('Envio Inactivo', 1000, 5, false, 500) RETURNING id`,
+    );
+    const editorial = await ctx.pg.query<{ id: string }>(
+      `INSERT INTO editorial_partners (name, slug, is_active) VALUES ('Envio Editorial Inactiva', 'envio-editorial-inactiva', false) RETURNING id`,
+    );
+    const deEditorial = await ctx.pg.query<{ id: string }>(
+      `INSERT INTO products (name, price, stock, is_active, weight_grams, editorial_partner_id) VALUES ('Envio De Editorial', 1000, 5, true, 500, $1) RETURNING id`,
+      [editorial.rows[0]!.id],
+    );
+    for (const id of [randomUUID(), baja.rows[0]!.id, deEditorial.rows[0]!.id]) {
+      const res = await calcular({ codigo_postal: '1900', items: [{ product_id: productoConPesoId, quantity: 1 }, { product_id: id, quantity: 1 }] });
+      expect(res.status).toBe(422);
+      expect(res.body.detail).toContain('Actualizá el carrito');
+    }
+  });
+
+  it('RN-11.2: cotizar no escribe nada en la base (solo lectura)', async () => {
+    const antes = await ctx.pg.query<{ n: number }>(`SELECT (SELECT count(*) FROM carts) + (SELECT count(*) FROM orders) AS n`);
+    await calcular({ codigo_postal: '1900', items: [{ product_id: productoConPesoId, quantity: 1 }] });
+    const despues = await ctx.pg.query<{ n: number }>(`SELECT (SELECT count(*) FROM carts) + (SELECT count(*) FROM orders) AS n`);
+    expect(despues.rows[0]!.n).toEqual(antes.rows[0]!.n);
   });
 });
 

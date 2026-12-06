@@ -19,6 +19,8 @@ import { type CheckoutIniciado, IniciarCheckout } from '../../application/inicia
 import { ProcesarPago } from '../../application/procesar-pago';
 import {
   CarritoNoCheckouteable,
+  CodigoPostalInvalido,
+  ItemsEnvioNoDisponibles,
   PagoIndisponible,
   PedidoPendienteExistente,
   ProveedorLogisticoNoDisponible,
@@ -32,6 +34,9 @@ function mapearError(error: unknown): never {
     throw new HttpException({ title: 'Pago en curso', detail: error.message }, 409);
   }
   if (error instanceof CarritoNoCheckouteable) {
+    throw new HttpException({ title: 'No se puede continuar', detail: error.message }, 422);
+  }
+  if (error instanceof CodigoPostalInvalido || error instanceof ItemsEnvioNoDisponibles) {
     throw new HttpException({ title: 'No se puede continuar', detail: error.message }, 422);
   }
   if (error instanceof SinPermisosInstitucionales) {

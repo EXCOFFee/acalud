@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MENSAJE_CODIGO_POSTAL_INVALIDO, normalizarCodigoPostal } from '../../domain/codigo-postal';
 
 /** CU-10 A6: texto literal para una cantidad cero, negativa o no numérica. */
 export const MENSAJE_CANTIDAD_INVALIDA = 'Ingresá una cantidad válida mayor o igual a 1.';
@@ -72,9 +73,11 @@ export const webhookQuerySchema = z.object({
 });
 export type WebhookQuery = z.infer<typeof webhookQuerySchema>;
 
-/** CU-11 A1: código postal argentino, 4 dígitos (ej: 1425). A4: al menos un ítem. */
+/** CU-11 A1: código postal argentino (1856, C1425 o B1856ABC, V47). Al menos un ítem. */
 export const calcularEnvioSchema = z.object({
-  codigo_postal: z.string().regex(/^\d{4}$/, 'El código postal debe tener 4 dígitos'),
+  codigo_postal: z
+    .string()
+    .refine((cp) => normalizarCodigoPostal(cp) !== null, { message: MENSAJE_CODIGO_POSTAL_INVALIDO }),
   items: z
     .array(
       z.object({

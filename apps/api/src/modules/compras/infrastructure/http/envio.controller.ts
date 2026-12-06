@@ -1,7 +1,7 @@
 import { Body, Controller, HttpCode, HttpException, Post } from '@nestjs/common';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
 import { CalcularEnvio, type OpcionEnvio } from '../../application/calcular-envio';
-import { ProveedorLogisticoNoDisponible } from '../../domain/errores';
+import { CodigoPostalInvalido, ItemsEnvioNoDisponibles, ProveedorLogisticoNoDisponible } from '../../domain/errores';
 import { type CalcularEnvioInput, calcularEnvioSchema } from './esquemas';
 
 interface RespuestaOpcionEnvio {
@@ -10,11 +10,15 @@ interface RespuestaOpcionEnvio {
   costo: number;
   plazo_estimado_dias: number;
   tracking_disponible: boolean;
+  bultos: number;
 }
 
 function mapearError(error: unknown): never {
   if (error instanceof ProveedorLogisticoNoDisponible) {
     throw new HttpException({ title: 'Servicio no disponible', detail: error.message }, 503);
+  }
+  if (error instanceof CodigoPostalInvalido || error instanceof ItemsEnvioNoDisponibles) {
+    throw new HttpException({ title: 'No se puede cotizar', detail: error.message }, 422);
   }
   throw error;
 }
@@ -26,6 +30,7 @@ function aRespuesta(o: OpcionEnvio): RespuestaOpcionEnvio {
     costo: o.costo,
     plazo_estimado_dias: o.plazoEstimadoDias,
     tracking_disponible: o.trackingDisponible,
+    bultos: o.bultos,
   };
 }
 

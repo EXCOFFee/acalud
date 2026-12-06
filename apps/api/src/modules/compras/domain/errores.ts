@@ -154,3 +154,19 @@ export class StockInsuficienteCarrito extends ErrorDeDominio {
     );
   }
 }
+
+/** CU-11 A1: código postal con formato inválido. → 422. */
+export class CodigoPostalInvalido extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor(mensaje: string) {
+    super(mensaje);
+  }
+}
+
+/** CU-11 A3: algún juego del envío no existe o fue desactivado; hay que actualizar el carrito. → 422. */
+export class ItemsEnvioNoDisponibles extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor() {
+    super('Algún juego de tu carrito ya no está disponible. Actualizá el carrito antes de calcular el envío.');
+  }
+}

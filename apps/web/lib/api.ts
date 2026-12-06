@@ -302,6 +302,8 @@ export interface OpcionEnvio {
   costo: number;
   plazo_estimado_dias: number;
   tracking_disponible: boolean;
+  /** CU-11 A6: paquetes en que se fracciona el envío (1 = un solo bulto). */
+  bultos: number;
 }
 
 export type EstadoPedido = 'pending' | 'paid' | 'shipped' | 'delivered' | 'cancelled' | 'under_review';

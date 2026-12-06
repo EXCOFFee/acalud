@@ -10,6 +10,8 @@ export type OrigenCotizacion = 'micorreo' | 'local_fallback';
 
 export interface CotizarInput {
   readonly peso_gramos: number;
+  /** CU-11 paso 6: volumen consolidado del bulto; `null` si algún juego no tiene medidas cargadas. */
+  readonly volumen_cm3?: number | null;
   readonly codigo_postal: string;
   readonly modalidad: ModalidadEnvio;
 }

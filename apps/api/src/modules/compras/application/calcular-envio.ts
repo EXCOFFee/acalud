@@ -1,4 +1,5 @@
-import { ProveedorLogisticoNoDisponible } from '../domain/errores';
+import { CodigoPostalInvalido, ItemsEnvioNoDisponibles, ProveedorLogisticoNoDisponible } from '../domain/errores';
+import { MENSAJE_CODIGO_POSTAL_INVALIDO, normalizarCodigoPostal } from '../domain/codigo-postal';
 import type { EnvioRepository } from '../domain/ports/envio.repository';
 import type { CotizacionEnvio, ModalidadEnvio, ShippingProvider } from '../domain/ports/shipping-provider.port';
 
@@ -10,72 +11,139 @@ export interface ItemEnvio {
 export interface OpcionEnvio {
   modalidad: ModalidadEnvio;
   nombreServicio: string;
+  /** Costo total del envío (suma de todos los bultos). */
   costo: number;
   plazoEstimadoDias: number;
   trackingDisponible: boolean;
+  /** CU-11 A6: cantidad de bultos en que se fracciona el envío (1 = un solo paquete). */
+  bultos: number;
 }
 
-// A5: si el producto no tiene `weight_grams` cargado, se usa este valor (peso promedio de un
-// juego de mesa) en su lugar — el flujo continúa con normalidad, nunca bloquea la cotización.
+/** V48: si un juego no tiene `weight_grams` se asume el peso promedio de un juego de mesa. */
 const PESO_PREDETERMINADO_GRAMOS = 500;
+/** CU-11 A6: máximo por paquete del correo (25 kg); por encima se fracciona en varios bultos. */
+export const PESO_MAXIMO_BULTO_GRAMOS = 25_000;
+/** CU-11 A4 / RNF-05: tiempo máximo de espera al correo antes de informar que no está disponible. */
+const TIMEOUT_MS = 2_500;
+/** CU-11 RNF-05: caché breve por (código postal, bultos, peso por bulto en kg, volumen). */
+const CACHE_TTL_MS = 60_000;
 
-// El proveedor no devuelve una lista abierta de servicios (A7): las dos modalidades son un
-// dominio cerrado ya establecido por CU-12 (`ModalidadEnvio`), así que se cotiza cada una.
+// El proveedor no devuelve una lista abierta de servicios: las dos modalidades son un dominio cerrado
+// ya establecido por CU-12 (`ModalidadEnvio`), así que se cotiza cada una. El retiro en el punto Acalud
+// se suma en CU-12, que es quien lo guarda en el pedido (V49).
 const MODALIDADES: ModalidadEnvio[] = ['home_delivery', 'branch_pickup'];
 const NOMBRE_SERVICIO: Record<ModalidadEnvio, string> = {
   home_delivery: 'Envío a domicilio',
   branch_pickup: 'Retiro en sucursal',
 };
-// Plazo de entrega: dato de presentación (RNF-002), no lo devuelve el `ShippingProvider` fake.
+// Plazo de entrega: dato de presentación, no lo devuelve el `ShippingProvider` fake.
 const PLAZO_ESTIMADO_DIAS: Record<ModalidadEnvio, number> = {
   home_delivery: 5,
   branch_pickup: 2,
 };
 
+/** CU-11 A4: texto literal cuando el correo no responde. */
+export const MENSAJE_CORREO_NO_DISPONIBLE =
+  'En este momento no podemos cotizar el envío con el correo. Intentá nuevamente en unos segundos';
+
+interface OpcionesCalculo {
+  /** Para avisar al log técnico (A4, V48) sin que la aplicación conozca el logger. */
+  advertir?: (mensaje: string) => void;
+  timeoutMs?: number;
+  ttlCacheMs?: number;
+  ahora?: () => number;
+}
+
 /**
- * CU-11 · Calcular costo de envío. Cotiza en tiempo real contra el `ShippingProvider` (RN-001),
- * en función del código postal y el peso total del carrito (RN-002), para las dos modalidades
- * disponibles, y las devuelve ordenadas de menor a mayor costo (A7). Sin autenticación (A8: un
- * usuario anónimo puede cotizar) y sin depender de un carrito persistido: el cliente manda los
- * ítems tal como los tiene en ese momento (server-side o `localStorage`).
+ * CU-11 · Calcular costo de envío. Cotiza en tiempo real contra el `ShippingProvider` el conjunto
+ * de los juegos a despachar desde el depósito único (RN-07), con peso y medidas leídos de la base
+ * (RN-11.1). Sin autenticación y sin carrito persistido: el cliente manda los ítems tal como los
+ * tiene en ese momento. Devuelve las dos modalidades ordenadas de menor a mayor costo.
  *
- * Simplificaciones documentadas: A3 (código postal sin cobertura) es inalcanzable hoy — ningún
- * adapter (MiCorreo fake ni tabla local) modela zonas sin cobertura, siempre cotizan. RN-006
- * (precargar el código postal del perfil) no se implementa: `GET /me` no expone el domicilio del
- * usuario todavía, y agregarlo excede el alcance de este caso de uso.
+ * Simplificaciones documentadas: A2 (código postal sin cobertura) es inalcanzable hoy, porque ningún
+ * adapter —MiCorreo fake ni tabla local— modela zonas sin cobertura: siempre cotizan.
  */
 export class CalcularEnvio {
+  private readonly cache = new Map<string, { vence: number; cotizacion: CotizacionEnvio }>();
+  private readonly timeoutMs: number;
+  private readonly ttlCacheMs: number;
+  private readonly ahora: () => number;
+
   constructor(
     private readonly repo: EnvioRepository,
     private readonly shipping: ShippingProvider,
-  ) {}
+    private readonly opciones: OpcionesCalculo = {},
+  ) {
+    this.timeoutMs = opciones.timeoutMs ?? TIMEOUT_MS;
+    this.ttlCacheMs = opciones.ttlCacheMs ?? CACHE_TTL_MS;
+    this.ahora = opciones.ahora ?? Date.now;
+  }
 
   async ejecutar(codigoPostal: string, items: ItemEnvio[]): Promise<OpcionEnvio[]> {
-    const pesos = await this.repo.obtenerPesos(items.map((i) => i.productoId));
-    const pesoTotalGramos = items.reduce(
-      (acc, i) => acc + (pesos.get(i.productoId) ?? PESO_PREDETERMINADO_GRAMOS) * i.cantidad,
-      0,
-    );
+    const cp = normalizarCodigoPostal(codigoPostal);
+    if (cp === null) throw new CodigoPostalInvalido(MENSAJE_CODIGO_POSTAL_INVALIDO);
 
-    let cotizaciones: CotizacionEnvio[];
-    try {
-      cotizaciones = await Promise.all(
-        MODALIDADES.map((modalidad) =>
-          this.shipping.cotizar({ peso_gramos: pesoTotalGramos, codigo_postal: codigoPostal, modalidad }),
-        ),
-      );
-    } catch {
-      throw new ProveedorLogisticoNoDisponible(
-        'El servicio de envíos no está disponible temporalmente. Intentá nuevamente más tarde.',
-      );
+    const datos = await this.repo.obtenerDatos([...new Set(items.map((i) => i.productoId))]);
+    let peso = 0;
+    let volumen: number | null = 0;
+    for (const item of items) {
+      const d = datos.get(item.productoId);
+      if (d === undefined || !d.activo) throw new ItemsEnvioNoDisponibles(); // A3
+      if (d.pesoGramos === null) {
+        this.opciones.advertir?.(`CU-11: el producto ${item.productoId} no tiene weight_grams; se asumen ${PESO_PREDETERMINADO_GRAMOS} g`);
+      }
+      peso += (d.pesoGramos ?? PESO_PREDETERMINADO_GRAMOS) * item.cantidad;
+      volumen =
+        volumen !== null && d.largoCm !== null && d.anchoCm !== null && d.altoCm !== null
+          ? volumen + d.largoCm * d.anchoCm * d.altoCm * item.cantidad
+          : null; // sin medidas de algún juego no hay volumen consolidado: se cotiza por peso
     }
+
+    // A6: por encima del máximo del correo se fracciona en varios bultos parejos.
+    const bultos = Math.max(1, Math.ceil(peso / PESO_MAXIMO_BULTO_GRAMOS));
+    const pesoPorBulto = Math.ceil(peso / bultos);
+    const volumenPorBulto = volumen === null ? null : Math.ceil(volumen / bultos);
+
+    const cotizaciones = await Promise.all(
+      MODALIDADES.map((modalidad) => this.cotizarBulto(cp, modalidad, pesoPorBulto, volumenPorBulto)),
+    );
 
     return MODALIDADES.map((modalidad, i) => ({
       modalidad,
       nombreServicio: NOMBRE_SERVICIO[modalidad],
-      costo: cotizaciones[i]!.monto,
+      costo: Math.round(cotizaciones[i]!.monto * bultos * 100) / 100,
       plazoEstimadoDias: PLAZO_ESTIMADO_DIAS[modalidad],
       trackingDisponible: cotizaciones[i]!.origen === 'micorreo',
+      bultos,
     })).sort((a, b) => a.costo - b.costo);
+  }
+
+  /** Una cotización por bulto, con caché breve y tope de espera (A4, RNF-05). */
+  private async cotizarBulto(
+    cp: string,
+    modalidad: ModalidadEnvio,
+    pesoGramos: number,
+    volumenCm3: number | null,
+  ): Promise<CotizacionEnvio> {
+    const clave = `${cp}|${modalidad}|${Math.ceil(pesoGramos / 1000)}|${volumenCm3 ?? '-'}`;
+    const guardada = this.cache.get(clave);
+    if (guardada !== undefined && guardada.vence > this.ahora()) return guardada.cotizacion;
+
+    let temporizador: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const cotizacion = await Promise.race([
+        this.shipping.cotizar({ peso_gramos: pesoGramos, volumen_cm3: volumenCm3, codigo_postal: cp, modalidad }),
+        new Promise<never>((_, rechazar) => {
+          temporizador = setTimeout(() => rechazar(new Error('timeout del proveedor logístico')), this.timeoutMs);
+        }),
+      ]);
+      this.cache.set(clave, { vence: this.ahora() + this.ttlCacheMs, cotizacion });
+      return cotizacion;
+    } catch (error) {
+      this.opciones.advertir?.(`CU-11 A4: falló la cotización de envío (${error instanceof Error ? error.message : 'error'})`);
+      throw new ProveedorLogisticoNoDisponible(MENSAJE_CORREO_NO_DISPONIBLE);
+    } finally {
+      if (temporizador !== undefined) clearTimeout(temporizador);
+    }
   }
 }

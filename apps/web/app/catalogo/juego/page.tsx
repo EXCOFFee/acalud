@@ -1,10 +1,11 @@
 'use client';
 
-import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Alerta, Boton, Dialogo, EstadoCarga, EstadoError, Insignia, useToast } from '@/components/ui';
 import { BotonFavorito } from '@/components/favorito-boton';
+import { CotizadorEnvio } from '@/components/cotizador-envio';
 import { TileProducto } from '@/components/tile-producto';
 import { Estrellas, TarjetaJuego } from '@/components/tarjeta-juego';
 import { precioARS, SiteNav } from '@/components/site-nav';
@@ -15,7 +16,6 @@ import {
   type JuegoDetalle,
   type JuegoResumen,
   type MotivoReporte,
-  type OpcionEnvio,
   type ResenaPublica,
 } from '@/lib/api';
 import {
@@ -43,11 +43,6 @@ export default function FichaJuegoPage() {
   const [cantidad, setCantidad] = useState(1);
   const [agregando, setAgregando] = useState(false);
   const [errorCarrito, setErrorCarrito] = useState<FalloCarrito | null>(null);
-
-  const [cp, setCp] = useState('');
-  const [envio, setEnvio] = useState<OpcionEnvio[] | null>(null);
-  const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
-  const [cotizando, setCotizando] = useState(false);
 
   const [resenas, setResenas] = useState<ResenaPublica[]>([]);
   const [totalResenas, setTotalResenas] = useState(0);
@@ -130,25 +125,6 @@ export default function FichaJuegoPage() {
       setErrorCarrito(interpretarFallo(err));
     } finally {
       setAgregando(false);
-    }
-  }
-
-  async function calcularEnvio(e: FormEvent<HTMLFormElement>): Promise<void> {
-    e.preventDefault();
-    if (!juego) return;
-    setErrorEnvio(null);
-    setEnvio(null);
-    if (!/^\d{4}$/.test(cp.trim())) {
-      setErrorEnvio('Ingresá un código postal de 4 números.');
-      return;
-    }
-    setCotizando(true);
-    try {
-      setEnvio((await api.calcularEnvio(cp.trim(), [{ product_id: juego.id, quantity: cantidad }])).opciones);
-    } catch (err) {
-      setErrorEnvio(err instanceof ApiError && err.status === 422 ? err.message : 'No pudimos calcular el envío. Probá de nuevo.');
-    } finally {
-      setCotizando(false);
     }
   }
 
@@ -341,44 +317,7 @@ export default function FichaJuegoPage() {
                   </div>
                 ) : null}
 
-                <details className="ficha__envio">
-                  <summary>Calcular envío</summary>
-                  <form onSubmit={calcularEnvio} noValidate>
-                    <label htmlFor={`${uid}-cp`}>Código postal</label>
-                    <div className="ficha__envio-fila">
-                      <input
-                        id={`${uid}-cp`}
-                        inputMode="numeric"
-                        autoComplete="postal-code"
-                        maxLength={4}
-                        value={cp}
-                        aria-invalid={errorEnvio ? true : undefined}
-                        aria-describedby={errorEnvio ? `${uid}-cp-error` : undefined}
-                        onChange={(e) => setCp(e.target.value)}
-                      />
-                      <Boton type="submit" variante="fantasma" cargando={cotizando}>
-                        Calcular
-                      </Boton>
-                    </div>
-                    {errorEnvio ? (
-                      <p id={`${uid}-cp-error`} className="campo__error" role="alert">
-                        {errorEnvio}
-                      </p>
-                    ) : null}
-                    {envio ? (
-                      <ul className="ficha__opciones-envio">
-                        {envio.map((o) => (
-                          <li key={o.modalidad}>
-                            <span>
-                              {o.nombre_servicio} · {o.plazo_estimado_dias} días hábiles
-                            </span>
-                            <strong>{precioARS(o.costo)}</strong>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </form>
-                </details>
+                <CotizadorEnvio items={[{ product_id: juego.id, quantity: cantidad }]} />
               </div>
             </section>
 

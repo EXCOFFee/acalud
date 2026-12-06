@@ -1,11 +1,19 @@
 'use client';
 
-import { type ChangeEvent, type FormEvent, useState } from 'react';
+import { type ChangeEvent, type FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Alerta, Boton, Campo, EstadoCarga } from '@/components/ui';
 import { precioARS, SiteNav } from '@/components/site-nav';
 import { api, ApiError, type ModalidadEnvio, type OpcionEnvio } from '@/lib/api';
+import {
+  codigoPostalValido,
+  guardarEnvioElegido,
+  interpretarFalloEnvio,
+  leerEnvioElegido,
+  MENSAJE_CP_INVALIDO,
+  plazoTexto,
+} from '@/lib/envio';
 
 type EstadoEnvio = 'inactivo' | 'calculando' | 'ok' | 'error';
 
@@ -40,10 +48,11 @@ export default function CheckoutPage() {
       }
     };
 
-  async function calcularEnvio(): Promise<void> {
+  /** CU-11 desde el checkout: cotiza con el carrito de la cuenta; `preferida` retoma la elección del carrito. */
+  async function calcularEnvio(cp: string = datos.codigo_postal, preferida?: ModalidadEnvio): Promise<void> {
     setEnvioError(null);
-    if (!/^\d{4}$/.test(datos.codigo_postal)) {
-      setEnvioError('Ingresá un código postal de 4 dígitos (ej: 1425).');
+    if (!codigoPostalValido(cp)) {
+      setEnvioError(MENSAJE_CP_INVALIDO); // A1
       return;
     }
     setEnvioEstado('calculando');
@@ -55,21 +64,30 @@ export default function CheckoutPage() {
         return;
       }
       const r = await api.calcularEnvio(
-        datos.codigo_postal,
+        cp.trim().toUpperCase(),
         carrito.lineas.map((l) => ({ product_id: l.juego_id, quantity: l.cantidad })),
       );
       setOpciones(r.opciones);
-      setModalidad(r.opciones[0]?.modalidad ?? null); // la más económica, ya viene ordenada así
+      // La que se eligió en el carrito, si sigue disponible; si no, la más económica (ya viene primera).
+      const elegida = r.opciones.find((o) => o.modalidad === preferida) ?? r.opciones[0] ?? null;
+      setModalidad(elegida?.modalidad ?? null);
+      if (elegida) guardarEnvioElegido(cp.trim().toUpperCase(), elegida);
       setEnvioEstado('ok');
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) return router.replace('/login?volver=/checkout');
-      if (err instanceof ApiError && err.status === 422) setEnvioError('Ese código postal no es válido.');
-      else if (err instanceof ApiError && err.status === 503)
-        setEnvioError('El servicio de envíos no está disponible ahora. Probá de nuevo en un rato.');
-      else setEnvioError('No pudimos calcular el envío. Probá de nuevo.');
+      setEnvioError(interpretarFalloEnvio(err).mensaje);
       setEnvioEstado('error');
     }
   }
+
+  // CU-11 paso 9 → CU-12: si en el carrito ya se calculó y se eligió el envío, se precarga (el servidor lo
+  // vuelve a calcular al confirmar, RN-11.2).
+  useEffect(() => {
+    const elegido = leerEnvioElegido();
+    if (!elegido) return;
+    setDatos((d) => ({ ...d, codigo_postal: elegido.codigo_postal }));
+    void calcularEnvio(elegido.codigo_postal, elegido.modalidad);
+  }, []);
 
   async function iniciar(e: FormEvent<HTMLFormElement>): Promise<void> {
     e.preventDefault();
@@ -127,7 +145,7 @@ export default function CheckoutPage() {
                     id="codigo_postal"
                     etiqueta="Código postal"
                     required
-                    placeholder="1425"
+                    placeholder="1856"
                     error={envioError ?? undefined}
                     value={datos.codigo_postal}
                     onChange={set('codigo_postal')}
@@ -137,7 +155,7 @@ export default function CheckoutPage() {
                   variante="fantasma"
                   type="button"
                   cargando={envioEstado === 'calculando'}
-                  onClick={calcularEnvio}
+                  onClick={() => void calcularEnvio()}
                   disabled={!datos.codigo_postal}
                   style={{ marginBottom: '1rem' }}
                 >
@@ -180,7 +198,8 @@ export default function CheckoutPage() {
                             <strong>{o.nombre_servicio}</strong>
                             <br />
                             <span style={{ fontSize: '0.85rem', color: 'var(--tinta-suave)' }}>
-                              Llega en {o.plazo_estimado_dias} día{o.plazo_estimado_dias === 1 ? '' : 's'} hábiles
+                              Llega en {plazoTexto(o.plazo_estimado_dias)}
+                              {o.bultos > 1 ? ` · ${o.bultos} bultos` : ''}
                               {o.tracking_disponible ? ' · con seguimiento' : ''}
                             </span>
                           </span>

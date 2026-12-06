@@ -889,7 +889,9 @@ paths:
         700 + 300 por kg iniciado, igual para ambas modalidades). Peso por producto con
         fallback a un peso por defecto (A5). Opciones ordenadas de menor a mayor costo. No
         persiste nada. Es exactamente el costo que después cobra `POST /checkout`, que
-        recalcula esta misma cotización en el servidor.
+        recalcula esta misma cotización en el servidor. Peso y medidas salen de la base (RN-11.1);
+        por encima de 25 kg se fracciona en bultos (A6, `bultos`) y el costo es la suma de todos.
+        Caché de 60 s por combinación y tope de espera de 2,5 s al correo (A4, 503).
       operationId: calcularEnvio
       security: []
       requestBody:
@@ -900,7 +902,7 @@ paths:
               type: object
               required: [codigo_postal, items]
               properties:
-                codigo_postal: { type: string, pattern: '^\d{4}$', examples: ['1900'] }
+                codigo_postal: { type: string, pattern: '^(\d{4}|[A-Za-z]\d{4}([A-Za-z]{3})?)$', examples: ['1900', 'C1425', 'B1856ABC'], description: 'Código postal argentino: 4 dígitos, letra + 4 dígitos o CPA de 8 caracteres (V47)' }
                 items:
                   type: array
                   minItems: 1
@@ -922,7 +924,13 @@ paths:
                   opciones:
                     type: array
                     items: { $ref: '#/components/schemas/OpcionEnvio' }
-        '422': { $ref: '#/components/responses/Problem422' }
+        '422':
+          description: >
+            A1: código postal inválido (`Ingresá un código postal argentino válido (ej.: 1856 o C1425).`).
+            A3: algún juego no existe o fue desactivado (`Actualizá el carrito antes de calcular el envío`).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '503': { $ref: '#/components/responses/Problem503' }
 
   /checkout:
@@ -7367,13 +7375,14 @@ components:
 
     OpcionEnvio:
       type: object
-      required: [modalidad, nombre_servicio, costo, plazo_estimado_dias, tracking_disponible]
+      required: [modalidad, nombre_servicio, costo, plazo_estimado_dias, tracking_disponible, bultos]
       properties:
         modalidad: { $ref: '#/components/schemas/ModalidadEnvio' }
         nombre_servicio: { type: string }
-        costo: { type: number }
+        costo: { type: number, description: Costo total del envío (suma de todos los bultos) }
         plazo_estimado_dias: { type: integer }
         tracking_disponible: { type: boolean, description: Solo con MiCorreo }
+        bultos: { type: integer, minimum: 1, description: 'Paquetes en que se fracciona el envío (A6); 1 = un solo bulto' }
 
     OrdenHistorial:
       type: object
