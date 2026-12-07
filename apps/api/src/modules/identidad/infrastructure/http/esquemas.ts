@@ -8,6 +8,9 @@ export const registroSchema = z.object({
   contrasena: z.unknown(),
   confirmar_contrasena: z.unknown(),
   acepta_terminos: z.unknown(),
+  // V90 · trampa anti-bot (debe llegar vacía) y milisegundos que el formulario estuvo en pantalla.
+  sitio_web: z.unknown().optional(),
+  ms_formulario: z.unknown().optional(),
 });
 export type RegistroInput = z.infer<typeof registroSchema>;
 

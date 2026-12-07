@@ -1876,6 +1876,9 @@ export const api = {
     contrasena: string;
     confirmar_contrasena: string;
     acepta_terminos: boolean;
+    /** V90 · trampa anti-bot (siempre vacía) y milisegundos que el formulario estuvo en pantalla. */
+    sitio_web?: string;
+    ms_formulario?: number;
   }) => {
     const r = await pedir<{ token: string; mensaje: string }>('POST', '/auth/registro', d);
     guardarTokenSesion(r.token); // no-op en web; guarda el Bearer en la APK

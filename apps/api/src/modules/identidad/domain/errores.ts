@@ -9,7 +9,7 @@ import {
   MENSAJE_ENLACE_CAMBIO_VENCIDO,
 } from './cambio-correo';
 import { MENSAJE_ENLACE_VENCIDO, type ErrorCampoRestablecimiento } from './recuperacion';
-import { MENSAJE_CORREO_REGISTRADO, type ErrorCampoRegistro } from './registro';
+import { MENSAJE_CORREO_REGISTRADO, MENSAJE_REGISTRO_BLOQUEADO, type ErrorCampoRegistro } from './registro';
 
 /** La contraseña figura en listas de contraseñas comprometidas (PA-01 / ASVS 2.1.7). → 422 */
 export class ContrasenaFiltrada extends ErrorDeDominio {
@@ -88,6 +88,14 @@ export class DatosRegistroInvalidos extends ErrorDeDominio {
   readonly clase = 'VALIDATION' as const;
   constructor(readonly errores: ErrorCampoRegistro[]) {
     super('Revisá los datos del formulario');
+  }
+}
+
+/** V90: el alta tiene señales de automatización (campo trampa o envío instantáneo). → 422 genérico, sin cuenta. */
+export class RegistroBloqueado extends ErrorDeDominio {
+  readonly clase = 'VALIDATION' as const;
+  constructor() {
+    super(MENSAJE_REGISTRO_BLOQUEADO);
   }
 }
 

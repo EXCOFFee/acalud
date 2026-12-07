@@ -7,6 +7,24 @@ import { normalizarNombreCompleto } from './nombre';
  */
 /** Versión de los Términos y la Política de Privacidad que se aceptan al registrarse (V89). Debe coincidir con `apps/web/lib/legal.ts`. */
 export const VERSION_TERMINOS = '1.0';
+/** V90: tiempo mínimo creíble entre abrir el formulario de alta y enviarlo (una persona tarda más). */
+export const MS_FORMULARIO_MINIMO = 3000;
+export const MENSAJE_REGISTRO_BLOQUEADO = 'No pudimos procesar el registro. Intentá nuevamente.';
+export type MotivoBot = 'campo_trampa' | 'demasiado_rapido';
+
+/**
+ * V90 · Trampa invisible contra altas automáticas. `sitio_web` es un campo que una persona no ve y por
+ * lo tanto llega vacío; `ms_formulario` es el tiempo que el formulario estuvo en pantalla. Si el cliente
+ * no informa el tiempo (APK, integraciones) solo se evalúa la trampa: el tope por IP contiene el resto.
+ */
+export function detectarBot(d: { sitio_web?: unknown; ms_formulario?: unknown }): MotivoBot | null {
+  if (typeof d.sitio_web === 'string' ? d.sitio_web.trim() !== '' : d.sitio_web !== undefined && d.sitio_web !== null) return 'campo_trampa';
+  if (d.ms_formulario !== undefined && d.ms_formulario !== null) {
+    if (typeof d.ms_formulario !== 'number' || !Number.isFinite(d.ms_formulario) || d.ms_formulario < MS_FORMULARIO_MINIMO) return 'demasiado_rapido';
+  }
+  return null;
+}
+
 export const NOMBRE_MIN = 3;
 export const NOMBRE_MAX = 150;
 const EMAIL_MAX = 254;

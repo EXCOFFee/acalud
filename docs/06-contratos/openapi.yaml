@@ -7529,6 +7529,8 @@ components:
         contrasena: { type: string, minLength: 8, maxLength: 128, description: 'CU-01: con al menos una mayúscula, una minúscula y un número' }
         confirmar_contrasena: { type: string, description: 'Debe coincidir con la contraseña' }
         acepta_terminos: { type: boolean, description: 'Debe ser true (Términos y Política de Privacidad, Ley 25.326)' }
+        sitio_web: { type: string, description: 'V90 · campo trampa anti-bot: debe omitirse o enviarse vacío. Con texto, el alta se rechaza (422) sin crear la cuenta.' }
+        ms_formulario: { type: integer, minimum: 0, description: 'V90 · milisegundos que el formulario estuvo en pantalla. Si se informa y es menor a 3000, el alta se rechaza (422).' }
 
     ContextoCuenta:
       type: object

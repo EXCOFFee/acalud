@@ -404,6 +404,14 @@ a {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+/* V90 · campo trampa del alta: fuera de pantalla (no display:none, que los bots descartan). */
+.trampa {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
 .visually-hidden {
   position: absolute;
   width: 1px;

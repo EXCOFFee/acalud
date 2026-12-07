@@ -153,6 +153,34 @@ describe('CU-01 v2 · Registrar Usuario', () => {
     expect(m.rows).toHaveLength(0);
   });
 
+  it('V90 · campo trampa con texto: 422 genérico, no crea la cuenta y deja auditoría sin el correo', async () => {
+    const email = emailNuevo();
+    const res = await alta(cuerpoAlta(email, { sitio_web: 'http://spam.example', ms_formulario: 9000 }));
+    expect(res.status).toBe(422);
+    expect(res.body.type).toBe('urn:acalud:problema:registro-bloqueado');
+    expect(res.body.detail).toBe('No pudimos procesar el registro. Intentá nuevamente.');
+    expect((await ctx.pg.query(`SELECT 1 FROM users WHERE email = $1`, [email])).rows).toHaveLength(0);
+    const a = await ctx.pg.query<{ module: string; new_values: Record<string, unknown> }>(
+      `SELECT module, new_values FROM audit_log WHERE action = 'registration_blocked_bot' AND new_values->>'motivo' = 'campo_trampa' ORDER BY created_at DESC LIMIT 1`,
+    );
+    expect(a.rows[0]?.module).toBe('auth');
+    expect(JSON.stringify(a.rows[0]?.new_values)).not.toContain(email);
+  });
+
+  it('V90 · envío instantáneo (menos de 3 s en pantalla): 422 genérico y sin cuenta', async () => {
+    const email = emailNuevo();
+    const res = await alta(cuerpoAlta(email, { sitio_web: '', ms_formulario: 800 }));
+    expect(res.status).toBe(422);
+    expect(res.body.type).toBe('urn:acalud:problema:registro-bloqueado');
+    expect((await ctx.pg.query(`SELECT 1 FROM users WHERE email = $1`, [email])).rows).toHaveLength(0);
+    const a = await ctx.pg.query(`SELECT 1 FROM audit_log WHERE action = 'registration_blocked_bot' AND new_values->>'motivo' = 'demasiado_rapido'`);
+    expect(a.rows.length).toBeGreaterThan(0);
+  });
+
+  it('V90 · alta normal con trampa vacía y tiempo humano: 201', async () => {
+    expect((await alta(cuerpoAlta(emailNuevo(), { sitio_web: '', ms_formulario: 12000 }))).status).toBe(201);
+  });
+
   it('RNF-02 · límite de altas por IP: pasado el tope responde 429 y no crea la cuenta', async () => {
     const previo = process.env['ACALUD_LIMITE_REGISTRO_POR_HORA'];
     process.env['ACALUD_LIMITE_REGISTRO_POR_HORA'] = '1';

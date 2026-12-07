@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import type { PerfilCuenta } from '../domain/cuenta';
 import { normalizarEmail } from '../domain/email';
-import { ContrasenaFiltrada, CorreoYaRegistrado, DatosRegistroInvalidos } from '../domain/errores';
+import { ContrasenaFiltrada, CorreoYaRegistrado, DatosRegistroInvalidos, RegistroBloqueado } from '../domain/errores';
 import type {
   GeneradorTokenOpaco,
   HasherContrasena,
@@ -8,7 +9,7 @@ import type {
   VerificadorContrasenaFiltrada,
 } from '../domain/ports/servicios';
 import type { UnidadDeTrabajo } from '../domain/ports/unidad-de-trabajo';
-import { validarRegistro, VERSION_TERMINOS } from '../domain/registro';
+import { detectarBot, validarRegistro, VERSION_TERMINOS } from '../domain/registro';
 
 export interface RegistrarUsuarioInput {
   nombre_completo?: unknown;
@@ -16,6 +17,9 @@ export interface RegistrarUsuarioInput {
   contrasena?: unknown;
   confirmar_contrasena?: unknown;
   acepta_terminos?: unknown;
+  /** V90: trampa anti-bot y tiempo en pantalla (ms). */
+  sitio_web?: unknown;
+  ms_formulario?: unknown;
   ip: string | null;
   userAgent: string | null;
 }
@@ -53,6 +57,22 @@ export class RegistrarUsuario {
   ) {}
 
   async ejecutar(input: RegistrarUsuarioInput): Promise<UsuarioRegistrado> {
+    const motivo = detectarBot(input);
+    if (motivo !== null) {
+      // V90: se deja constancia (sin el correo en claro) y se responde igual que ante cualquier rechazo.
+      await this.uow.transaccion(async (repos) => {
+        await repos.auditoria.registrar({
+          tipo: 'registration_blocked_bot',
+          sujetoTipo: 'registration_attempt',
+          sujetoId: randomUUID(),
+          modulo: 'auth',
+          datos: { motivo, ms_formulario: typeof input.ms_formulario === 'number' ? input.ms_formulario : null },
+          ip: input.ip,
+        });
+      });
+      throw new RegistroBloqueado();
+    }
+
     const validado = validarRegistro(input);
     if (!validado.ok) throw new DatosRegistroInvalidos(validado.errores);
     const { nombreCompleto, contrasena } = validado.datos;

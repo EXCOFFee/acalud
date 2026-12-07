@@ -12,6 +12,7 @@ import {
   CuentaBloqueada,
   CuentaDesactivada,
   DatosRegistroInvalidos,
+  RegistroBloqueado,
   DatosRestablecimientoInvalidos,
   TokenInvalido,
   EnlaceCambioCorreoInvalido,
@@ -56,13 +57,14 @@ const VIGENCIA_SESION_MS = 7 * 24 * 60 * 60 * 1000; // PA-05
 
 export const PROBLEMA_CORREO_REGISTRADO = 'urn:acalud:problema:correo-registrado';
 export const PROBLEMA_REGISTRO_INVALIDO = 'urn:acalud:problema:registro-invalido';
+export const PROBLEMA_REGISTRO_BLOQUEADO = 'urn:acalud:problema:registro-bloqueado';
 export const PROBLEMA_CREDENCIALES = 'urn:acalud:problema:credenciales-invalidas';
 export const PROBLEMA_CUENTA_BLOQUEADA = 'urn:acalud:problema:cuenta-bloqueada';
 export const PROBLEMA_CUENTA_DESACTIVADA = 'urn:acalud:problema:cuenta-desactivada';
 export const PROBLEMA_RECUPERACION_INVALIDA = 'urn:acalud:problema:recuperacion-invalida';
 
 /** RNF-02: tope de altas por IP y hora (ajustable con ACALUD_LIMITE_REGISTRO_POR_HORA). */
-const limiteRegistro = limiteDeTasa({ nombre: 'registro', variableMax: 'ACALUD_LIMITE_REGISTRO_POR_HORA', maxPorDefecto: 10, ventanaMs: 60 * 60 * 1000 });
+const limiteRegistro = limiteDeTasa({ nombre: 'registro', variableMax: 'ACALUD_LIMITE_REGISTRO_POR_HORA', maxPorDefecto: 30, ventanaMs: 60 * 60 * 1000 });
 /** CU-04 A5: más de 3 solicitudes de recuperación en 15 minutos desde una IP o hacia un correo. */
 const VENTANA_RECUPERACION_MS = 15 * 60 * 1000;
 const limiteRecuperacionIp = limiteDeTasa({
@@ -105,6 +107,9 @@ function mapearError(error: unknown): never {
   }
   if (error instanceof DatosRegistroInvalidos) {
     throw new HttpException({ type: PROBLEMA_REGISTRO_INVALIDO, title: 'Revisá los datos', detail: error.message, errores: error.errores }, 422);
+  }
+  if (error instanceof RegistroBloqueado) {
+    throw new HttpException({ type: PROBLEMA_REGISTRO_BLOQUEADO, title: 'No se pudo procesar el registro', detail: error.message }, 422);
   }
   if (error instanceof CorreoYaRegistrado) {
     throw new HttpException({ type: PROBLEMA_CORREO_REGISTRADO, title: 'Correo ya registrado', detail: error.message }, 409);

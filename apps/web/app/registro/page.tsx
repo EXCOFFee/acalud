@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AuthShell } from '@/components/auth-shell';
@@ -28,6 +28,9 @@ function textoAjuste(a: AjusteCarrito): string {
 export default function RegistroPage() {
   const router = useRouter();
   const [datos, setDatos] = useState<DatosRegistro>(VACIO);
+  // V90 · trampa anti-bot: `sitio_web` está fuera de pantalla y una persona nunca lo completa; el tiempo en pantalla lo mide el servidor contra un mínimo.
+  const [trampa, setTrampa] = useState('');
+  const abiertoEn = useRef(0);
   // Modern Web Guidance (validate-input-after-interaction): el error de un campo aparece recién
   // cuando la persona lo terminó de completar (blur) o intentó enviar.
   const [tocados, setTocados] = useState<Partial<Record<CampoRegistro, boolean>>>({});
@@ -44,6 +47,7 @@ export default function RegistroPage() {
   const login = volver ? `/login?volver=${encodeURIComponent(volver)}` : '/login';
 
   useEffect(() => {
+    abiertoEn.current = performance.now();
     const v = new URLSearchParams(window.location.search).get('volver');
     const destino = v && v.startsWith('/') && !v.startsWith('//') ? v : null;
     setVolver(destino);
@@ -80,7 +84,7 @@ export default function RegistroPage() {
     }
     setCargando(true);
     try {
-      const r = await api.registro(datos);
+      const r = await api.registro({ ...datos, sitio_web: trampa, ms_formulario: Math.round(performance.now() - abiertoEn.current) });
       setHecho(r);
     } catch (err) {
       setCargando(false);
@@ -278,6 +282,11 @@ export default function RegistroPage() {
               {errTerminos}
             </span>
           ) : null}
+        </div>
+        {/* V90 · campo trampa: fuera de pantalla (no display:none, para que los bots lo vean), sin foco ni autocompletado, ignorado por lectores de pantalla. */}
+        <div className="trampa" aria-hidden="true">
+          <label htmlFor="sitio_web">No completar este campo</label>
+          <input id="sitio_web" name="sitio_web" type="text" tabIndex={-1} autoComplete="off" value={trampa} onChange={(e) => setTrampa(e.target.value)} />
         </div>
         <button className="boton boton--primario boton--bloque" type="submit" disabled={cargando}>
           {cargando ? 'Creando…' : 'Crear cuenta'}
