@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
+import { PieLegal } from '@/components/pie-legal';
 import { ToastProvider } from '@/components/ui/toast';
 import './globals.css';
 
@@ -44,7 +45,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         />
       </head>
       <body>
-        <ToastProvider>{children}</ToastProvider>
+        <ToastProvider>
+          {children}
+          <PieLegal />
+        </ToastProvider>
       </body>
     </html>
   );

@@ -5,6 +5,8 @@ import { normalizarNombreCompleto } from './nombre';
  * CU-01 (v2) · Registrar Usuario. Validaciones del formulario (pasos 2–5 y A3). Se hacen en el
  * dominio, no en Zod, para devolver un error por campo con el texto del CU y no solo el primero.
  */
+/** Versión de los Términos y la Política de Privacidad que se aceptan al registrarse (V89). Debe coincidir con `apps/web/lib/legal.ts`. */
+export const VERSION_TERMINOS = '1.0';
 export const NOMBRE_MIN = 3;
 export const NOMBRE_MAX = 150;
 const EMAIL_MAX = 254;

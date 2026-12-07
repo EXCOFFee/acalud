@@ -261,7 +261,17 @@ export default function RegistroPage() {
               onChange={(e) => cambiar('acepta_terminos', e.target.checked)}
               onBlur={alSalir('acepta_terminos')}
             />
-            <span>Acepto los Términos y la Política de Privacidad.</span>
+            <span>
+              Acepto los{' '}
+              <a href="/terminos" target="_blank" rel="noopener">
+                Términos y Condiciones
+              </a>{' '}
+              y la{' '}
+              <a href="/privacidad" target="_blank" rel="noopener">
+                Política de Privacidad
+              </a>
+              <span className="visually-hidden"> (se abren en una pestaña nueva)</span>.
+            </span>
           </label>
           {errTerminos ? (
             <span className="campo__error" id="terminos-error">

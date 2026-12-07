@@ -75,13 +75,14 @@ describe('CU-01 v2 · Registrar Usuario', () => {
     );
     expect(tok.rows).toHaveLength(1);
     expect(tok.rows[0]).toMatchObject({ purpose: 'email_verification', vigencia_h: 24 });
-    const evento = await ctx.pg.query<{ module: string; entity_type: string; new_values: { terminos_aceptados: boolean } }>(
+    const evento = await ctx.pg.query<{ module: string; entity_type: string; new_values: { terminos_aceptados: boolean; terminos_version: string } }>(
       `SELECT module, entity_type, new_values FROM audit_log WHERE action = 'user_registered' AND entity_id = (SELECT id FROM users WHERE email = $1)`,
       [email],
     );
     expect(evento.rows).toHaveLength(1);
     expect(evento.rows[0]).toMatchObject({ module: 'auth', entity_type: 'users' });
     expect(evento.rows[0]?.new_values.terminos_aceptados).toBe(true);
+    expect(evento.rows[0]?.new_values.terminos_version).toBe('1.0'); // V89
 
     const outbox = await ctx.pg.query<{ template: string; body: string }>(`SELECT template, body FROM outbox_emails WHERE recipient = $1`, [email]);
     expect(outbox.rows.map((r) => r.template)).toEqual(['verificacion_email']);

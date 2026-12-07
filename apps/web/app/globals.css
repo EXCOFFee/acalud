@@ -3168,3 +3168,66 @@ main:focus {
   white-space: nowrap;
   vertical-align: bottom;
 }
+
+/* Textos legales (V89): ancho de lectura acotado y anclas que no quedan tapadas por la barra. */
+.legal {
+  max-width: 46rem;
+}
+.legal__titulo {
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
+  margin: 0.2rem 0 0.4rem;
+}
+.legal__meta {
+  color: var(--tinta-suave);
+  margin: 0 0 1rem;
+}
+.legal__aviso {
+  border-inline-start: 4px solid var(--marca);
+  background: var(--superficie-2, rgba(138, 0, 194, 0.06));
+  padding: 0.7rem 1rem;
+  border-radius: var(--r-sm);
+}
+.legal__indice {
+  border: 1px solid var(--borde);
+  border-radius: var(--r-sm);
+  padding: 0.8rem 1.2rem;
+  margin-block: 1.2rem;
+}
+.legal__indice-titulo {
+  font-size: 1rem;
+  margin: 0 0 0.4rem;
+}
+.legal__indice ol {
+  margin: 0;
+  padding-inline-start: 1.2rem;
+  columns: 2 14rem;
+}
+.legal__seccion {
+  scroll-margin-top: 5rem;
+  margin-block: 1.6rem;
+}
+.legal__seccion h2 {
+  font-size: 1.25rem;
+}
+.legal__seccion p,
+.legal__seccion li {
+  line-height: 1.65;
+}
+.pie-legal {
+  border-top: 1px solid var(--borde);
+  padding: 1.2rem 1rem 1.6rem;
+  text-align: center;
+  color: var(--tinta-suave);
+  font-size: 0.85rem;
+}
+.pie-legal nav {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
+  margin-bottom: 0.4rem;
+}
+.pie-legal a {
+  display: inline-block;
+  padding: 0.5rem 0.2rem;
+}

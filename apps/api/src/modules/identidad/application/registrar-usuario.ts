@@ -8,7 +8,7 @@ import type {
   VerificadorContrasenaFiltrada,
 } from '../domain/ports/servicios';
 import type { UnidadDeTrabajo } from '../domain/ports/unidad-de-trabajo';
-import { validarRegistro } from '../domain/registro';
+import { validarRegistro, VERSION_TERMINOS } from '../domain/registro';
 
 export interface RegistrarUsuarioInput {
   nombre_completo?: unknown;
@@ -98,7 +98,7 @@ export class RegistrarUsuario {
           sujetoId: cuenta.id,
           actorId: cuenta.id,
           modulo: 'auth',
-          datos: { terminos_aceptados: true, aceptados_en: ahora.toISOString() },
+          datos: { terminos_aceptados: true, terminos_version: VERSION_TERMINOS, aceptados_en: ahora.toISOString() },
           ip: input.ip,
         });
 
