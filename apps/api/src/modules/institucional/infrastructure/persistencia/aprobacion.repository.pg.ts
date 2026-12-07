@@ -21,6 +21,15 @@ export class AprobacionRepositoryPg implements AprobacionRepository {
     return r.rowCount ?? 0;
   }
 
+  async vencerTodos(): Promise<{ id: string; institucionId: string; numero: number }[]> {
+    const r = await this.client.query<{ id: string; institution_id: string; quote_number: string }>(
+      `UPDATE b2b_quotes SET status = 'expired'
+        WHERE status = 'sent' AND valid_until < ${HOY_AR}
+        RETURNING id, institution_id, quote_number`,
+    );
+    return r.rows.map((f) => ({ id: f.id, institucionId: f.institution_id, numero: Number(f.quote_number) }));
+  }
+
   async porAprobar(institucionId: string): Promise<PresupuestoPorAprobar[]> {
     const r = await this.client.query<{
       id: string;

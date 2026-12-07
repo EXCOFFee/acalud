@@ -5,6 +5,7 @@ import type {
   EventoOrden,
   FiltroOrdenes,
   OrdenBloqueada,
+  OrdenCandidataAVencer,
   OrdenDetalle,
   OrdenFila,
 } from '../../domain/ports/admin-ordenes.repository';
@@ -160,15 +161,34 @@ export class AdminOrdenesRepositoryPg implements AdminOrdenesRepository {
   }
 
   async bloquear(ordenId: string): Promise<OrdenBloqueada | null> {
-    const r = await this.db.query<{ id: string; order_number: string; status: EstadoPedido; payment_method: MedioPago; email: string; tracking_code: string | null }>(
-      `SELECT o.id, o.order_number, o.status, o.payment_method, u.email, o.tracking_code
+    const r = await this.db.query<{ id: string; order_number: string; status: EstadoPedido; payment_method: MedioPago; email: string; tracking_code: string | null; created_at: Date; tiene_comprobante: boolean }>(
+      `SELECT o.id, o.order_number, o.status, o.payment_method, u.email, o.tracking_code, o.created_at,
+              (o.transfer_receipt_url IS NOT NULL) AS tiene_comprobante
          FROM orders o JOIN users u ON u.id = o.user_id
         WHERE o.id = $1 AND ${B2C}
           FOR UPDATE OF o`,
       [ordenId],
     );
     const o = r.rows[0];
-    return o ? { id: o.id, numero: o.order_number, estado: o.status, medio: o.payment_method, email: o.email, tracking: o.tracking_code } : null;
+    return o
+      ? { id: o.id, numero: o.order_number, estado: o.status, medio: o.payment_method, email: o.email, tracking: o.tracking_code, creada: o.created_at, tieneComprobante: o.tiene_comprobante }
+      : null;
+  }
+
+  async candidatasAVencer(ahora: Date, limite: number): Promise<OrdenCandidataAVencer[]> {
+    // Cota inferior barata: Mercado Pago vence a las 24 h; la transferencia, a las 48 h hábiles, que
+    // nunca son menos de 48 h corridas. El plazo exacto lo calcula el dominio sobre cada candidata.
+    const r = await this.db.query<{ id: string; payment_method: MedioPago; created_at: Date; tiene_comprobante: boolean }>(
+      `SELECT o.id, o.payment_method, o.created_at, (o.transfer_receipt_url IS NOT NULL) AS tiene_comprobante
+         FROM orders o
+        WHERE o.status = 'pending' AND ${B2C}
+          AND ((o.payment_method = 'mercado_pago' AND o.created_at <= $1::timestamptz - interval '24 hours')
+            OR (o.payment_method = 'bank_transfer' AND o.transfer_receipt_url IS NULL AND o.created_at <= $1::timestamptz - interval '48 hours'))
+        ORDER BY o.created_at
+        LIMIT $2`,
+      [ahora, limite],
+    );
+    return r.rows.map((x) => ({ id: x.id, medio: x.payment_method, creada: x.created_at, tieneComprobante: x.tiene_comprobante }));
   }
 
   async transicionar(ordenId: string, desde: EstadoPedido, hacia: EstadoPedido, tracking?: string): Promise<boolean> {

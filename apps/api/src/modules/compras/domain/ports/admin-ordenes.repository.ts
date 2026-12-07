@@ -72,9 +72,21 @@ export interface OrdenBloqueada {
   medio: MedioPago;
   email: string;
   tracking: string | null;
+  creada: Date;
+  tieneComprobante: boolean;
+}
+
+/** V1: orden `pending` que puede haber vencido (el plazo exacto lo decide el dominio). */
+export interface OrdenCandidataAVencer {
+  id: string;
+  medio: MedioPago;
+  creada: Date;
+  tieneComprobante: boolean;
 }
 
 export interface AdminOrdenesRepository {
+  /** V1: órdenes B2C `pending` que ya superaron el plazo mínimo de su medio de pago, las más viejas primero. */
+  candidatasAVencer(ahora: Date, limite: number): Promise<OrdenCandidataAVencer[]>;
   contadores(): Promise<ContadoresOrdenes>;
   listar(f: FiltroOrdenes): Promise<{ datos: OrdenFila[]; total: number }>;
   detalle(ordenId: string): Promise<OrdenDetalle | null>;

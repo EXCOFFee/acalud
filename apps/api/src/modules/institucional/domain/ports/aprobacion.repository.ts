@@ -68,6 +68,8 @@ export interface AprobacionRepository {
   rechazar(cotizacionId: string): Promise<void>;
   /** A2: las 'sent' de la institución con vigencia anterior a hoy (Argentina) pasan a 'expired'. Devuelve cuántas. */
   vencerPresupuestos(institucionId: string): Promise<number>;
+  /** V1: TODAS las 'sent' con vigencia anterior a hoy (Argentina) pasan a 'expired'. Devuelve las que cambiaron. */
+  vencerTodos(): Promise<{ id: string; institucionId: string; numero: number }[]>;
   /** Paso 1: presupuestos enviados y vigentes, esperando la aprobación del Encargado. */
   porAprobar(institucionId: string): Promise<PresupuestoPorAprobar[]>;
 }

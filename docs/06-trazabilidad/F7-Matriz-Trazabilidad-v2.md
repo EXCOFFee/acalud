@@ -191,7 +191,7 @@ Decisión: primero se **ocultan** y al final se **borran**, dejando una etiqueta
 
 | Decisión | Resumen | CU |
 |---|---|---|
-| V1 | Vencimiento automático de órdenes (transferencia a 48 h hábiles, Mercado Pago a 24 h) y de cotizaciones; el paso a `past_due` sigue siendo manual | 12, 18, 32, 33, 34 |
+| V1 | Vencimiento automático de órdenes (transferencia a 48 h hábiles, Mercado Pago a 24 h) y de cotizaciones; el paso a `past_due` sigue siendo manual. **Hecho** (rama `v2/vencimientos`): V86–V88 | 12, 18, 32, 33, 34 |
 | V2 | Nuevo CU-37 | 37 (y 13, 17, 18, 34 lo referencian) |
 | V3 | Estado `cancelled` en suscripciones | 20, 34, 36 |
 | V4 | Valores `lost` y `transferred_to_retail` | 31, 34, 36 |
@@ -276,6 +276,9 @@ Decisión: primero se **ocultan** y al final se **borran**, dejando una etiqueta
 | V83 | CU-06 A2: el CU dice «bloqueo temporal tras reiterados fallos» sin cifra (decisión del usuario): 5 contraseñas erróneas en 15 minutos bloquean el pedido con 429 aunque la siguiente sea correcta; se cuentan en `audit_log` (`email_change_invalid_password`), así sobreviven a un reinicio. Además, tope de 5 solicitudes o reenvíos por cuenta y hora (A7, `ACALUD_LIMITE_CAMBIO_CORREO_POR_HORA`) | 6 |
 | V84 | CU-06 A4: el correo de otra cuenta se rechaza con el texto explícito del CU, en vez del mensaje genérico de v1 (decisión del usuario). Es seguro porque el pedido exige sesión y contraseña y está limitado por tasa. Si otra cuenta lo toma antes de confirmar, 409 y el enlace queda invalidado | 6 |
 | V85 | CU-06 paso 12: al confirmar se revocan TODAS las sesiones y la pantalla lleva a ingresar con el correo nuevo (decisión del usuario; v1 no cerraba la sesión). El pedido pide además «confirmar nuevo correo» y manda un aviso de seguridad al correo vigente (RN-06.4). El reenvío no pide la contraseña de nuevo: la solicitud ya la verificó y el destino no cambia | 6 |
+| V86 | V1 · «48 horas hábiles» de la transferencia (decisión del usuario): se cuentan solo de lunes a viernes en hora de Argentina (UTC-3); sábado y domingo el reloj se detiene y sigue el lunes a las 00:00. No hay calendario de feriados. Mercado Pago vence a las 24 h corridas. Función pura `sumarHorasHabiles` (`domain/vencimiento.ts`) | 12, 32 |
+| V87 | V1 (decisión del usuario): una orden por transferencia que ya tiene comprobante (`transfer_receipt_url`) NO vence: espera la revisión del Backoffice (CU-32, que confirma o cancela). Una orden de Mercado Pago vence a las 24 h aunque tenga un pago pendiente guardado (CU-12 A6); si ese pago se acredita después, el webhook existente no la reabre y deja el aviso `order_payment_after_close` en la auditoría para gestionar el reembolso | 12, 32 |
+| V88 | V1 · el job corre en el propio proceso de la API (como el outbox): órdenes cada 15 minutos, cotizaciones cada hora, con un bloqueo asesor de PostgreSQL para que dos instancias no lo repitan. Cada orden se cancela en su transacción (revalida con la fila bloqueada), devuelve al stock lo que el kardex registró como vendido (V24), audita `order_expired_cancelled` (sin actor, módulo b2c) y avisa al comprador. Las cotizaciones `sent` con vigencia anterior a hoy pasan a `expired` y auditan `quote_expired` (módulo b2b). `past_due` sigue manual | 12, 18, 32, 34 |
 
 ---
 

@@ -4,6 +4,8 @@ import { PG_POOL } from '../../../platform/db/pg.module';
 import { CalcularEnvio } from '../application/calcular-envio';
 import { IniciarCheckout } from '../application/iniciar-checkout';
 import { ProcesarPago } from '../application/procesar-pago';
+import { VencerOrdenes } from '../application/vencer-ordenes';
+import { VencimientoOrdenesWorker } from './vencimiento-ordenes.worker';
 import { CotizarCarrito, FusionarCarrito, OperarCarrito, QuitarLinea, VerCarrito } from '../application/carrito';
 import {
   CARRITO_REPOSITORY,
@@ -120,6 +122,15 @@ export const TRACKING_REPOSITORY = Symbol('TrackingRepository');
         new AdjuntarComprobantePedido(uow, storage),
       inject: [UNIDAD_DE_TRABAJO_COMPRAS, STORAGE_PROVIDER],
     },
+    {
+      provide: VencerOrdenes,
+      useFactory: (uow: UnidadDeTrabajoCompras): VencerOrdenes =>
+        new VencerOrdenes(uow, () => new Date(), (id, error) =>
+          new Logger('VencerOrdenes').error(`Orden ${id}: ${error instanceof Error ? error.message : String(error)}`),
+        ),
+      inject: [UNIDAD_DE_TRABAJO_COMPRAS],
+    },
+    VencimientoOrdenesWorker,
     {
       provide: ProcesarPago,
       useFactory: (uow: UnidadDeTrabajoCompras, pagos: PaymentProvider): ProcesarPago =>

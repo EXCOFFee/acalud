@@ -36,6 +36,8 @@ import {
   VerPresupuestoEncargado,
   VerPresupuestosPorAprobar,
 } from '../application/aprobacion';
+import { VencerPresupuestos } from '../application/vencer-presupuestos';
+import { VencimientoPresupuestosWorker } from './vencimiento-presupuestos.worker';
 import type { DatosTransferenciaAcalud } from '../domain/ports/aprobacion.repository';
 import { IniciarPagoMercadoPagoB2B, ProcesarPagoMercadoPagoB2B } from '../application/pago-mp-b2b';
 import { PAYMENT_PROVIDER, type PaymentProvider } from '../../../platform/pagos/payment-provider.port';
@@ -130,6 +132,12 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
         new UnidadDeTrabajoInstitucionalPg(pool),
       inject: [PG_POOL],
     },
+    {
+      provide: VencerPresupuestos,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): VencerPresupuestos => new VencerPresupuestos(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    VencimientoPresupuestosWorker,
     // CU-17 (v2) · Solicitar cotización B2B.
     {
       provide: VerOpcionesCotizacion,
