@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import {
   Alerta,
   IconoAjustes,
-  IconoDado,
   IconoEscuela,
   IconoFavorito,
   IconoNotas,
@@ -63,7 +62,7 @@ export default function CuentaPage() {
             <h1 style={{ fontSize: '2.2rem', margin: '0.2rem 0 1.4rem' }}>Hola, {nombreSaludo}</h1>
             {perfil.capacidades_limitadas ? (
               <Alerta tipo="aviso">
-                Verificá tu email para habilitar compras y recursos licenciados.
+                Verificá tu email para habilitar compras.
               </Alerta>
             ) : null}
             <p style={{ margin: '0 0 1.2rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -75,9 +74,6 @@ export default function CuentaPage() {
               </Link>
               <Link className="boton boton--fantasma" href="/institucion">
                 <IconoEscuela size={18} /> Mi institución
-              </Link>
-              <Link className="boton boton--fantasma" href="/mis-juegos">
-                <IconoDado size={18} /> Mis juegos asignados
               </Link>
               <Link className="boton boton--fantasma" href="/mis-sesiones">
                 <IconoNotas size={18} /> Mis sesiones

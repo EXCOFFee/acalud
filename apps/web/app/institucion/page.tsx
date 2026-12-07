@@ -81,7 +81,7 @@ export default function InstitucionPage() {
             }
           >
             Si sos encargado de una institución educativa, registrala para empezar a comprar en
-            lote y asignar licencias a tus docentes.
+            lote y prestar ejemplares a tus docentes.
           </EstadoVacio>
         ) : null}
 
@@ -92,7 +92,6 @@ export default function InstitucionPage() {
                 ? 'Sos el encargado principal de tu institución.'
                 : 'Formás parte de tu institución.'}
             </p>
-            {/* CU-22 (v2): el catálogo de la ludoteca reemplaza al inventario de licencias de v1 (CU-025). */}
             <Link className="boton boton--fantasma" href="/institucion/ludoteca">
               <IconoPaquete size={18} /> Catálogo de Ludoteca
             </Link>
@@ -114,11 +113,6 @@ export default function InstitucionPage() {
             {mia?.es_encargado ? (
               <Link className="boton boton--fantasma" href="/institucion/plantel" style={{ marginLeft: '0.6rem' }}>
                 <IconoUsuarios size={18} /> Plantel docente
-              </Link>
-            ) : null}
-            {mia?.es_encargado ? (
-              <Link className="boton boton--fantasma" href="/institucion/docentes" style={{ marginLeft: '0.6rem' }}>
-                <IconoUsuarios size={18} /> Ver docentes asignados
               </Link>
             ) : null}
             {mia?.es_encargado ? (

@@ -172,7 +172,9 @@ Se conservan porque se decidió migrar de a poco. Cada una está respaldada por 
 
 ## 4. Funciones de v1 que pasan a Fase 2
 
-Decisión: primero se **ocultan** y al final se **borran**, dejando una etiqueta en git, por ejemplo `v1-final`, para poder recuperarlas.
+**Estado: retiradas el 2026-12-07 (V93).** El código anterior queda en la etiqueta git `v1-final` (sobre el commit `f241bbf`, con los 37 CU de v2 ya en producción). Las rutas, pantallas y tablas de la lista siguiente ya no existen; la migración `0055` borró las tablas.
+
+Decisión original: primero se **ocultan** y al final se **borran**, dejando una etiqueta en git, por ejemplo `v1-final`, para poder recuperarlas.
 
 | Función v1 | Rutas | Pantallas | Evidencia en v2 |
 |---|---|---|---|
@@ -283,6 +285,7 @@ Decisión: primero se **ocultan** y al final se **borran**, dejando una etiqueta
 | V90 | CU-01 y transversal: anti-bot con trampa invisible propia, sin servicios externos. El alta acepta `sitio_web` (campo oculto fuera de pantalla que debe llegar vacío) y `ms_formulario` (tiempo en pantalla); con texto en la trampa o con menos de 3000 ms se responde un 422 genérico («No pudimos procesar el registro. Intentá nuevamente.», `registro-bloqueado`), no se crea la cuenta y se audita `registration_blocked_bot` (módulo `auth`, motivo, IP, sin el correo). Si el cliente no informa el tiempo (APK, integraciones) solo se evalúa la trampa. El tope de altas por IP sube de 10 a 30 por hora (actualiza V65) | 1 |
 | V91 | Backoffice, A1 transversal (CU-30 a CU-36): `AdminGuard` registra en `audit_log` cada intento de una cuenta sin rol admin (`admin_access_denied`, módulo `backoffice`, actor, `{metodo, ruta}` sin query string, IP) antes de responder 403. Sin sesión sigue siendo 401 y no se audita; si el insert falla, igual responde 403 (la auditoría no abre la puerta). Cierra la nota de A1 de los CU del Backoffice | 3 |
 | V92 | CU-31 y CU-36: la migración 0054 cambia el valor por defecto de `supplier_purchases.purchase_date` de `CURRENT_DATE` (zona de la sesión, UTC en Render) a la fecha de Buenos Aires. El INSERT del CU-31 ya la calculaba así; el default cubre cualquier otra vía y evita que, entre las 21:00 y las 24:00 de Argentina, la compra quedara con la fecha de mañana. Las compras ya cargadas no se tocan | 4 |
+| V93 | Retiro de Fase 2 (tag `v1-final`, migración 0055): se borran encuestas, propuestas, demos, recursos y descargas, categorías, licencias institucionales (asignaciones e inventario de licencias, `/mis-juegos`, `/institucion/docentes`, `/institucion/inventario`), el carrito y el checkout institucional (`contexto`, `carts.institution_context_id`; queda un carrito por cuenta) y el enlace externo (`products.external_url`, `editorial_partners.external_website_url`, `favorites.resource_id`). Se agregó `institutional_inventories` a la lista porque solo alimentaba las licencias. Producción tenía 1 propuesta, 1 asignación y 1 inventario de licencias de prueba, y el resto en 0. Las órdenes B2B de v1 (historial) y los renombres cosméticos (`levels`, `products.*`, `audit_log`) NO se tocan: quedan como deuda documentada | 5 |
 
 ---
 
@@ -336,7 +339,7 @@ Rama: `v2/fase2-esquema`. Todavía no está en `main`, así que no se aplicó en
 | `game_sessions`: referencias NOT NULL; límites de v2 (1–200 alumnos, 1–480 minutos) | CU-26 |
 | Valor `under_review` de `order_status` | CU-12 |
 | `audit_log` → `audit_logs` | Al adaptar el código de auditoría |
-| Tablas de Fase 2 (encuestas, propuestas, demos, recursos, categorías, licencias) | Al final, con la etiqueta `v1-final` |
+| ~~Tablas de Fase 2 (encuestas, propuestas, demos, recursos, categorías, licencias)~~ — hecho en 0055 (V93), con la etiqueta `v1-final` | — |
 
 ---
 

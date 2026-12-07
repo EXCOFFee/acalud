@@ -46,8 +46,7 @@ export default function AdminPage() {
 
         {estado === 'ok' && esAdmin ? (
           <div className="tarjeta" style={{ padding: '1.2rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-            {/* CU-30 (v2) · Gestión de catálogo. Categorías, recursos, encuestas y propuestas pasan a Fase 2:
-                se ocultan del panel (decisión del 2026-12-02); su código se retira al final de v2. */}
+            {/* CU-30 (v2) · Gestión de catálogo. */}
             <Link className="boton boton--fantasma" href="/admin/productos">
               <IconoDado size={18} /> Juegos físicos
             </Link>

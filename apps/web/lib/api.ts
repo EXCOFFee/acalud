@@ -366,14 +366,6 @@ export function queryCatalogo(f: FiltroCatalogo): string {
   return qs.toString();
 }
 
-export interface ContenidoDemo {
-  juegoId: string;
-  demoId: string;
-  tipo: 'publica' | 'completa';
-  formato: 'html5' | 'pdf' | 'video';
-  urlEmbebido: string;
-}
-
 export interface LineaCarrito {
   juego_id: string;
   nombre: string;
@@ -403,7 +395,6 @@ export interface CarritoView {
   ahorro_total: number;
   /** Unidades totales, para el contador del ícono del carrito. */
   cantidad_items: number;
-  contexto: null;
 }
 
 export interface OperacionCarrito {
@@ -531,7 +522,7 @@ export interface EditorialResumen {
 
 export type EditorialDetalle = EditorialResumen;
 
-// CU-09 (v2): favoritos de juegos y editoriales; los recursos descargables pasaron a Fase 2.
+// CU-09 (v2): favoritos de juegos y editoriales.
 export type TipoFavorito = 'product' | 'editorial_partner';
 
 export interface FavoritoResumen {
@@ -1262,129 +1253,6 @@ export interface RegistrarInstitucionInput {
   entidad_facturacion?: string | null;
 }
 
-export interface ItemInventarioInstitucional {
-  producto_id: string;
-  nombre_producto: string;
-  descripcion_producto: string | null;
-  cantidad_adquirida: number;
-  cantidad_asignada: number;
-  cantidad_disponible: number;
-  ultima_compra_en: string | null;
-  total_gastado: number | null;
-}
-
-export interface InventarioInstitucional {
-  institucion_id: string;
-  resumen: {
-    total_adquiridas: number;
-    docentes_asignados: number;
-    total_en_uso: number;
-    total_disponibles: number;
-  };
-  items: ItemInventarioInstitucional[];
-}
-
-export interface DetalleProductoInventario {
-  producto_id: string;
-  nombre_producto: string;
-  descripcion_producto: string | null;
-  precio: number;
-  cantidad_adquirida: number;
-  cantidad_asignada: number;
-  cantidad_disponible: number;
-  compras: { orden_id: string; numero: string; fecha: string; cantidad: number; monto: number }[];
-  docentes: {
-    docente_id: string;
-    nombre: string;
-    cantidad: number;
-    asignada_en: string;
-    estado: 'active' | 'revoked';
-  }[];
-}
-
-export type OrdenInventario = 'cantidad_adquirida' | 'cantidad_asignada' | 'cantidad_disponible' | 'ultima_compra' | 'nombre';
-
-export interface FiltroInventario {
-  orden?: OrdenInventario;
-  direccion?: 'asc' | 'desc';
-}
-
-export interface DocenteInstitucion {
-  docente_id: string;
-  nombre: string;
-  email: string;
-  total_licencias: number;
-}
-
-export interface ListadoDocentesInstitucion {
-  institucion_id: string;
-  docentes: DocenteInstitucion[];
-}
-
-export interface LicenciasAsignadas {
-  producto_id: string;
-  asignaciones: { asignacion_id: string; docente_id: string; cantidad: number }[];
-  cantidad_disponible: number;
-}
-
-export interface LicenciaRevocada {
-  producto_id: string;
-  docente_id: string;
-  cantidad_revocada: number;
-  cantidad_restante: number;
-}
-
-// CU-28: listado completo de docentes con sus asignaciones (a diferencia de `DocenteInstitucion`,
-// que solo trae lo mínimo para el picker de CU-26).
-export interface AsignacionDocente {
-  producto_id: string;
-  nombre_producto: string;
-  cantidad: number;
-  asignada_en: string;
-  asignada_por: string | null;
-  estado: 'active' | 'revoked';
-}
-
-export interface DocenteAsignado {
-  docente_id: string;
-  nombre: string;
-  email: string;
-  total_licencias: number;
-  ultima_asignacion_en: string | null;
-  asignaciones: AsignacionDocente[];
-}
-
-export interface ResumenDocentesAsignados {
-  total_docentes_con_asignaciones: number;
-  total_licencias_asignadas: number;
-  productos_mas_asignados: { producto_id: string; nombre_producto: string; total: number }[];
-}
-
-export interface ListadoDocentesAsignados {
-  institucion_id: string;
-  resumen: ResumenDocentesAsignados;
-  docentes: DocenteAsignado[];
-}
-
-export interface FiltroDocentesAsignados {
-  producto_id?: string | undefined;
-  buscar?: string | undefined;
-  orden?: 'total_licencias' | 'nombre' | undefined;
-  direccion?: 'asc' | 'desc' | undefined;
-}
-
-export interface DetalleDocenteAsignaciones {
-  docente_id: string;
-  nombre: string;
-  email: string;
-  vinculado_en: string | null;
-  asignaciones: (AsignacionDocente & {
-    revocada_en: string | null;
-    revocada_por: string | null;
-    razon_revocacion: string | null;
-  })[];
-}
-
 export interface FiltroPedidos {
   estado?: EstadoPedido | undefined;
   /** YYYY-MM-DD, día argentino inclusivo. */
@@ -1396,16 +1264,6 @@ export interface FiltroPedidos {
   orden_dir?: 'asc' | 'desc' | undefined;
   pagina?: number | undefined;
   limite?: number | undefined;
-}
-
-// CU-29/CU-30: juegos asignados al docente autenticado + sesiones de uso que cargó.
-export interface MiJuegoAsignado {
-  producto_id: string;
-  nombre_producto: string;
-  cantidad: number;
-  asignada_en: string;
-  total_sesiones: number;
-  ultima_sesion_en: string | null;
 }
 
 /** CU-19 (v2) · Soporte y Servicios de Ludoteca. */
@@ -1530,7 +1388,7 @@ export interface DetalleMiSesion {
 }
 
 // Bloque E: catálogo público de niveles/materias — resuelve `nivel_educativo_id`/`materia_id` a
-// un nombre legible para los selectores de /encuestas, /propuestas y /admin/encuestas.
+// un nombre legible para los filtros y formularios.
 export interface NivelEducativo {
   id: string;
   nombre: string;
@@ -1541,71 +1399,8 @@ export interface Materia {
   nombre: string;
 }
 
-// CU-14/CU-16: encuestas comunitarias — listado público, resultados (con o sin sesión) y voto
-// (requiere sesión).
-export type EstadoEncuesta = 'active' | 'closed';
-
-export interface EncuestaResumen {
-  id: string;
-  pregunta: string;
-  estado: EstadoEncuesta;
-  nivel_educativo_id: string | null;
-  total_votos: number;
-  creada_en: string;
-  /** CU-16: fecha de cierre; null salvo estado 'closed'. */
-  finalizada_en: string | null;
-}
-
-export interface OpcionResultado {
-  id: string;
-  texto: string;
-  votos: number;
-  porcentaje: number;
-}
-
-export interface ResultadosEncuesta {
-  poll_id: string;
-  pregunta: string;
-  estado: EstadoEncuesta;
-  finalizada_en: string | null;
-  total_votos: number;
-  opciones: OpcionResultado[];
-  ya_voto: boolean;
-  opcion_votada_id: string | null;
-}
-
-// CU-15: propuestas de juego — envío (requiere sesión) y "mis propuestas". `materia_id`/
-// `nivel_educativo_id` son opcionales.
-export type EstadoPropuesta = 'pending' | 'reviewed' | 'approved' | 'rejected';
-
-export interface MiPropuesta {
-  id: string;
-  titulo: string;
-  estado: EstadoPropuesta;
-  creada_en: string;
-  actualizada_en: string;
-}
-
-export interface PropuestaCreada {
-  id: string;
-  titulo: string;
-  descripcion: string;
-  materia_id: string | null;
-  nivel_educativo_id: string | null;
-  estado: EstadoPropuesta;
-  creada_en: string;
-}
-
-// CU-19 A7 (Bloque F, admin): ABM de categorías del catálogo. Requiere `es_admin` global
-// (rol de plataforma, distinto del "encargado" institucional) — el backend responde 403 vía
-// AdminGuard si no lo es, a diferencia del resto del proyecto que usa 404 para "ajeno".
-export interface CategoriaAdmin {
-  id: string;
-  nombre: string;
-}
-
 // CU-30 (v2, admin): ABM de juegos físicos. Sin stock editable (RN-30.2), sin URL de compra
-// externa (RN-07), sin categoría ni demo (Fase 2).
+// externa (RN-07).
 export interface ProductoAdminResumen {
   id: string;
   sku: string | null;
@@ -1724,119 +1519,6 @@ export const PROBLEMA_EDITORIAL_CON_PRODUCTOS = 'urn:acalud:problema:editorial-c
 export interface PaginaProductosAdmin {
   datos: ProductoAdminResumen[];
   paginacion: { pagina: number; tamanio: number; total: number };
-}
-
-// CU-19 A8 (F3, admin): una demo por producto. `configuracion_json` es un blob libre en el
-// backend, pero solo tipo/formato/contenido_ref importan funcionalmente (ver lado de lectura
-// pública en CU-06/CU-07) — el form solo pide esos 3 + la URL opcional de Unity WebGL.
-export type TipoDemo = 'publica' | 'completa';
-export type FormatoDemo = 'html5' | 'pdf' | 'video';
-
-export interface DemoAdminDetalle {
-  asignada: boolean;
-  id: string | null;
-  producto_id: string;
-  configuracion_json: {
-    tipo?: TipoDemo;
-    formato?: FormatoDemo;
-    contenido_ref?: string;
-    unity_webgl_url?: string;
-  } | null;
-}
-
-export interface DemoAdminInput {
-  tipo: TipoDemo;
-  formato: FormatoDemo;
-  contenido_ref: string;
-  url_unity_webgl: string | null;
-}
-
-// CU-19 A9 (F4, admin): ABM de recursos. A diferencia de productos, el listado YA trae todos
-// los campos (no hace falta un GET de detalle aparte) y la baja es física, no lógica.
-export type TipoRecurso = 'pdf' | 'link';
-
-export interface RecursoAdmin {
-  id: string;
-  titulo: string;
-  tipo: TipoRecurso;
-  url: string;
-  licenciado: boolean;
-  producto_id: string | null;
-}
-
-export interface RecursoAdminInput {
-  titulo: string;
-  tipo: TipoRecurso;
-  url: string;
-  licenciado: boolean;
-  producto_id: string | null;
-}
-
-// CU-20 (F5, admin): ABM de encuestas.
-export type EstadoEncuestaAdmin = 'draft' | 'active' | 'closed';
-
-export interface EncuestaAdminResumen {
-  id: string;
-  pregunta: string;
-  estado: EstadoEncuestaAdmin;
-  nivel_educativo_id: string | null;
-  creada_en: string;
-  /** Fecha de cierre (D5); null salvo estado 'closed'. */
-  finalizada_en: string | null;
-  total_votos: number;
-}
-
-export interface OpcionEncuestaAdmin {
-  id: string;
-  texto: string;
-}
-
-export interface EncuestaAdminDetalle {
-  id: string;
-  pregunta: string;
-  estado: EstadoEncuestaAdmin;
-  nivel_educativo_id: string | null;
-  creada_en: string;
-  /** Fecha de cierre (D5); null salvo estado 'closed'. */
-  finalizada_en: string | null;
-  opciones: OpcionEncuestaAdmin[];
-}
-
-export interface EncuestaAdminInput {
-  pregunta: string;
-  nivel_educativo_id: string | null;
-  opciones: string[];
-}
-
-// CU-21 (F6, admin): revisar propuestas de juegos enviadas por docentes. Sin gap de backend acá
-// — GET /admin/proposals/:id ya existe (a diferencia de F2/F3/F5).
-export type EstadoPropuestaAdmin = 'pending' | 'reviewed' | 'approved' | 'rejected';
-
-export interface PropuestaAdminResumen {
-  id: string;
-  titulo: string;
-  autor: string;
-  estado: EstadoPropuestaAdmin;
-  creada_en: string;
-}
-
-export interface PropuestaAdminDetalle {
-  id: string;
-  titulo: string;
-  descripcion: string;
-  autor: { id: string; nombre: string; email: string };
-  materia_id: string | null;
-  nivel_educativo_id: string | null;
-  estado: EstadoPropuestaAdmin;
-  feedback_admin: string | null;
-  creada_en: string;
-  actualizada_en: string;
-}
-
-export interface FiltroPropuestasAdmin {
-  status?: EstadoPropuestaAdmin | undefined;
-  search?: string | undefined;
-  order?: 'asc' | 'desc' | undefined;
 }
 
 /**
@@ -1977,13 +1659,7 @@ export const api = {
     pedir<{ mensaje: string; aval_retirado: boolean }>('PUT', `/catalogo/juegos/${encodeURIComponent(juegoId)}/mi-resena`, d),
   reportarResena: (id: string, motivo: MotivoReporte, detalle?: string) =>
     pedir<{ mensaje: string }>('POST', `/resenas/${id}/reportes`, detalle ? { motivo, detalle } : { motivo }),
-  // CU-06: pública, sin sesión. CU-07: completa, requiere sesión (401 si no hay).
-  probarDemoPublica: (juegoId: string) => pedir<ContenidoDemo>('GET', `/catalogo/juegos/${juegoId}/demo/publica`),
-  probarDemoCompleta: (juegoId: string) => pedir<ContenidoDemo>('GET', `/catalogo/juegos/${juegoId}/demo/completa`),
-  // CU-08 (recurso libre, sin sesión) / CU-09 (licenciado, requiere haberlo comprado).
-  descargarRecurso: (recursoId: string) =>
-    pedir<{ url_firmada: string; expira_en?: string }>('POST', `/catalogo/recursos/${recursoId}/descarga`),
-  // CU-10 · carrito B2C de la cuenta (el institucional quedó oculto, V45).
+  // CU-10 · carrito B2C de la cuenta (el institucional se retiró, V93).
   verCarrito: () => pedir<CarritoView>('GET', '/carrito'),
   agregarAlCarrito: (producto_id: string, cantidad: number) =>
     pedir<CarritoView>('POST', '/carrito/lineas', { producto_id, cantidad }),
@@ -2093,49 +1769,6 @@ export const api = {
   aceptarInvitacion: (miembroId: string) =>
     pedir<{ institucion_id: string }>('POST', `/docentes/me/invitaciones/${miembroId}/aceptacion`),
   rechazarInvitacion: (miembroId: string) => pedir<void>('POST', `/docentes/me/invitaciones/${miembroId}/rechazo`),
-  // CU-25: RN-004, solo el encargado (is_admin) ve el inventario — el backend responde 404 (no
-  // 403) para cualquier otro caso, mismo criterio "ajeno = 404" del resto del proyecto.
-  verInventario: (institucionId: string, filtro?: FiltroInventario) => {
-    const qs = new URLSearchParams();
-    if (filtro?.orden) qs.set('orden', filtro.orden);
-    if (filtro?.direccion) qs.set('direccion', filtro.direccion);
-    const cola = qs.toString() ? `?${qs.toString()}` : '';
-    return pedir<InventarioInstitucional>('GET', `/instituciones/${institucionId}/inventario${cola}`);
-  },
-  verDetalleInventario: (institucionId: string, productoId: string) =>
-    pedir<DetalleProductoInventario>('GET', `/instituciones/${institucionId}/inventario/${productoId}`),
-  // CU-28: se usa acá solo para poblar el selector de docentes de CU-26 (D3) — el listado
-  // completo con asignaciones (D4) trae más campos que esta unidad no necesita.
-  listarDocentesInstitucion: (institucionId: string) =>
-    pedir<ListadoDocentesInstitucion>('GET', `/instituciones/${institucionId}/docentes/asignaciones`),
-  // CU-26: uno o más docentes por request; esta unidad manda de a un docente por vez (simplifica
-  // la UI, el backend igual acepta batch si en el futuro se arma un formulario multi-línea).
-  asignarLicencias: (
-    institucionId: string,
-    d: { producto_id: string; asignaciones: { docente_id: string; cantidad: number }[]; observaciones?: string | null },
-  ) => pedir<LicenciasAsignadas>('POST', `/instituciones/${institucionId}/asignaciones`, d),
-  // CU-27.
-  revocarLicencia: (
-    institucionId: string,
-    d: { docente_id: string; producto_id: string; cantidad_a_revocar: number; observaciones?: string | null },
-  ) => pedir<LicenciaRevocada>('POST', `/instituciones/${institucionId}/revocaciones`, d),
-  // CU-28: listado completo (A6 filtro por producto, A7 búsqueda por nombre, A8 orden). No
-  // soporta filtrar por estado de asignación — el backend no expone ese parámetro todavía.
-  verDocentesAsignados: (institucionId: string, filtro?: FiltroDocentesAsignados) => {
-    const qs = new URLSearchParams();
-    if (filtro?.producto_id) qs.set('producto_id', filtro.producto_id);
-    if (filtro?.buscar) qs.set('buscar', filtro.buscar);
-    if (filtro?.orden) qs.set('orden', filtro.orden);
-    if (filtro?.direccion) qs.set('direccion', filtro.direccion);
-    const cola = qs.toString() ? `?${qs.toString()}` : '';
-    return pedir<ListadoDocentesAsignados>('GET', `/instituciones/${institucionId}/docentes/asignaciones${cola}`);
-  },
-  // CU-28 A9: detalle de un docente, incluye asignaciones revocadas (RN-007/RN-008).
-  verDetalleDocenteAsignado: (institucionId: string, docenteId: string) =>
-    pedir<DetalleDocenteAsignaciones>('GET', `/instituciones/${institucionId}/docentes/asignaciones/${docenteId}`),
-  // CU-29 paso 2/CU-30: juegos que el propio docente tiene asignados (lista vacía si no está
-  // vinculado a ninguna institución — no es un error, RN de CU-29 A1).
-  misJuegosAsignados: () => pedir<{ juegos: MiJuegoAsignado[] }>('GET', '/docentes/me/asignaciones'),
   // CU-27 (v2): historial propio en la escuela, con filtros, y detalle con la versión exacta del cuestionario.
   misSesiones: (institucionId: string, filtro: FiltroMisSesiones = {}) => {
     const qs = new URLSearchParams();
@@ -2194,33 +1827,6 @@ export const api = {
   // Bloque E: catálogo público de niveles/materias (sin sesión).
   listarNiveles: () => pedir<NivelEducativo[]>('GET', '/levels'),
   listarMaterias: () => pedir<Materia[]>('GET', '/subjects'),
-  // CU-16: listado público de encuestas (sin sesión). Bloque E: filtro opcional por nivel.
-  listarEncuestas: (status?: EstadoEncuesta, levelId?: string) => {
-    const qs = new URLSearchParams();
-    if (status) qs.set('status', status);
-    if (levelId) qs.set('level_id', levelId);
-    const cola = qs.toString() ? `?${qs.toString()}` : '';
-    return pedir<EncuestaResumen[]>('GET', `/polls${cola}`);
-  },
-  // CU-16: resultados de una encuesta puntual — funciona logueado o anónimo (OpcionalAuthGuard).
-  verResultadosEncuesta: (pollId: string) => pedir<ResultadosEncuesta>('GET', `/polls/${pollId}/results`),
-  // CU-14: votar, requiere sesión. Devuelve los resultados actualizados (mismo shape que arriba).
-  votarEncuesta: (pollId: string, opcionId: string) =>
-    pedir<ResultadosEncuesta>('POST', `/polls/${pollId}/responses`, { opcion_id: opcionId }),
-  // CU-15: "mis propuestas" (requiere sesión, solo las propias).
-  misPropuestas: () => pedir<MiPropuesta[]>('GET', '/proposals'),
-  enviarPropuesta: (d: {
-    titulo: string;
-    descripcion: string;
-    materia_id?: string | null;
-    nivel_educativo_id?: string | null;
-  }) => pedir<PropuestaCreada>('POST', '/proposals', d),
-  // CU-19 A7 (admin): ABM de categorías.
-  listarCategoriasAdmin: () => pedir<CategoriaAdmin[]>('GET', '/admin/categories'),
-  crearCategoriaAdmin: (nombre: string) => pedir<CategoriaAdmin>('POST', '/admin/categories', { nombre }),
-  actualizarCategoriaAdmin: (id: string, nombre: string) =>
-    pedir<CategoriaAdmin>('PUT', `/admin/categories/${id}`, { nombre }),
-  eliminarCategoriaAdmin: (id: string) => pedir<void>('DELETE', `/admin/categories/${id}`),
   // CU-19/CU-22 (admin): ABM de productos.
   listarProductosAdmin: (params?: {
     q?: string | undefined;
@@ -2550,55 +2156,4 @@ export const api = {
     }
     return res.blob();
   },
-  // CU-19 A8 (admin): demo por producto — GET para precargar el form, PUT hace upsert.
-  verDemoAdmin: (productoId: string) => pedir<DemoAdminDetalle>('GET', `/admin/products/${productoId}/demo`),
-  asignarDemoAdmin: (productoId: string, d: DemoAdminInput) =>
-    pedir<{ id: string; producto_id: string; configuracion_json: Record<string, unknown> }>(
-      'PUT',
-      `/admin/products/${productoId}/demo`,
-      {
-        configuracion_json: { tipo: d.tipo, formato: d.formato, contenido_ref: d.contenido_ref },
-        url_unity_webgl: d.url_unity_webgl,
-      },
-    ),
-  // CU-19 A9 (admin): ABM de recursos.
-  listarRecursosAdmin: () => pedir<RecursoAdmin[]>('GET', '/admin/resources'),
-  // CU-19 A9: solo para recursos tipo pdf — sube al bucket privado, el path resultante se pone
-  // directo en el campo url (que ya se trataba como path interno, ver descargar-recurso.ts).
-  subirPdfRecurso: (archivo: File) => subirMultipart<{ url: string }>('/admin/resources/pdf', 'archivo', archivo),
-  crearRecursoAdmin: (d: RecursoAdminInput) => pedir<RecursoAdmin>('POST', '/admin/resources', d),
-  actualizarRecursoAdmin: (id: string, d: RecursoAdminInput) =>
-    pedir<RecursoAdmin>('PUT', `/admin/resources/${id}`, d),
-  eliminarRecursoAdmin: (id: string) => pedir<void>('DELETE', `/admin/resources/${id}`),
-  // CU-20 (admin): ABM de encuestas.
-  listarEncuestasAdmin: () => pedir<EncuestaAdminResumen[]>('GET', '/admin/polls'),
-  // CU-20 A2: detalle completo, para precargar el formulario de edición.
-  verEncuestaAdmin: (id: string) => pedir<EncuestaAdminDetalle>('GET', `/admin/polls/${id}`),
-  crearEncuestaAdmin: (d: EncuestaAdminInput) => pedir<EncuestaAdminDetalle>('POST', '/admin/polls', d),
-  actualizarEncuestaAdmin: (id: string, d: EncuestaAdminInput) =>
-    pedir<EncuestaAdminDetalle>('PUT', `/admin/polls/${id}`, d),
-  // CU-20 A1: alterna draft↔active. 409 si la activa ya tiene votos (D4) o si está finalizada (D3).
-  alternarEstadoEncuestaAdmin: (id: string) => pedir<EncuestaAdminDetalle>('PATCH', `/admin/polls/${id}/toggle`),
-  // CU-20 A3: baja física con cascada a opciones y respuestas (RN-006).
-  eliminarEncuestaAdmin: (id: string) => pedir<void>('DELETE', `/admin/polls/${id}`),
-  // D2/D3: active → closed, definitivo (CU-20 A11 propuesto).
-  finalizarEncuestaAdmin: (id: string) =>
-    pedir<EncuestaAdminDetalle>('POST', `/admin/polls/${id}/finalizar`),
-  // CU-21 (admin): revisar propuestas.
-  listarPropuestasAdmin: (filtro?: FiltroPropuestasAdmin) => {
-    const qs = new URLSearchParams();
-    if (filtro?.status) qs.set('status', filtro.status);
-    if (filtro?.search) qs.set('search', filtro.search);
-    if (filtro?.order) qs.set('order', filtro.order);
-    const cola = qs.toString() ? `?${qs.toString()}` : '';
-    return pedir<PropuestaAdminResumen[]>('GET', `/admin/proposals${cola}`);
-  },
-  verPropuestaAdmin: (id: string) => pedir<PropuestaAdminDetalle>('GET', `/admin/proposals/${id}`),
-  // CU-21 RN-008: no se puede volver a 'pending' desde 'approved'/'rejected' (409 si se intenta).
-  revisarPropuestaAdmin: (id: string, d: { estado: EstadoPropuestaAdmin; feedback: string | null }) =>
-    pedir<{ id: string; titulo: string; estado: EstadoPropuestaAdmin; feedback_admin: string | null; actualizada_en: string }>(
-      'PUT',
-      `/admin/proposals/${id}`,
-      d,
-    ),
 };
