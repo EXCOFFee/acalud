@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type CtxApp, levantarApp } from './helpers/app';
 
 // Bloque E · Catálogo público de niveles/materias — sin esto no hay de dónde armar los
-// selectores de /encuestas, /propuestas y /admin/encuestas.
+// selectores de niveles y materias.
 describe('Catálogo público de niveles/materias (Bloque E)', () => {
   let ctx: CtxApp;
 

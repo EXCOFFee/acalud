@@ -1,6 +1,6 @@
 import type { CatalogoItem, CatalogoPedagogicoRepository } from '../domain/ports/catalogo-pedagogico.repository';
 
-/** Bloque E: catálogo público de niveles/materias, para los selectores de encuestas/propuestas. */
+/** Bloque E: catálogo público de niveles/materias, para los selectores de niveles y materias. */
 export class VerCatalogoPedagogico {
   constructor(private readonly repo: CatalogoPedagogicoRepository) {}
 

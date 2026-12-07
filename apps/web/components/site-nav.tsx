@@ -31,8 +31,6 @@ function etiquetaCarrito(cantidad: number): string {
 const LINKS = [
   { href: '/catalogo', etiqueta: 'Catálogo' },
   { href: '/editoriales', etiqueta: 'Editoriales' },
-  { href: '/encuestas', etiqueta: 'Encuestas' },
-  { href: '/propuestas', etiqueta: 'Proponer un juego' },
   { href: '/carrito', etiqueta: 'Carrito' },
 ];
 

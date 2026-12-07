@@ -77,29 +77,6 @@ describe('Idempotencia y unicidad (2.3 §6)', () => {
     await expect(crearCuenta(email.toLowerCase())).rejects.toThrow(/duplicate key|unique/i);
   });
 
-  it('UNIQUE poll_responses(poll, user): un voto por docente y encuesta (CU-014 RN-001)', async () => {
-    const cuenta = await crearCuenta();
-    const enc = primeraFila(
-      await db.query<{ id: string }>(
-        `INSERT INTO polls (question) VALUES ('¿Qué área te interesa?') RETURNING id`,
-      ),
-    ).id;
-    const opcion = primeraFila(
-      await db.query<{ id: string }>(
-        `INSERT INTO poll_options (poll_id, text) VALUES ($1, 'Matemática') RETURNING id`,
-        [enc],
-      ),
-    ).id;
-    const responder = (): Promise<unknown> =>
-      db.query(`INSERT INTO poll_responses (poll_id, option_id, user_id) VALUES ($1, $2, $3)`, [
-        enc,
-        opcion,
-        cuenta,
-      ]);
-    await responder();
-    await expect(responder()).rejects.toThrow(/duplicate key|unique/i);
-  });
-
   it('UNIQUE institutional_inventories(institución, producto): alta por lote idempotente (CU-024)', async () => {
     const inst = await crearInstitucion();
     const juego = await crearJuego();
@@ -314,24 +291,5 @@ describe('Append-only por trigger (NFR-S6)', () => {
     await expect(db.query(`DELETE FROM outbox_emails WHERE id = $1`, [id])).rejects.toThrow(
       /DELETE no permitido/i,
     );
-  });
-});
-
-describe('polls · ck_polls_closed_at_coherente (migración 0021, decisión D5)', () => {
-  it('una encuesta finalizada sin fecha de cierre es rechazada por la base', async () => {
-    await expect(
-      db.query(`INSERT INTO polls (question, status) VALUES ('X', 'closed')`),
-    ).rejects.toThrow(/ck_polls_closed_at_coherente/);
-  });
-
-  it('una encuesta activa con fecha de cierre es rechazada por la base', async () => {
-    await expect(
-      db.query(`INSERT INTO polls (question, status, closed_at) VALUES ('X', 'active', now())`),
-    ).rejects.toThrow(/ck_polls_closed_at_coherente/);
-  });
-
-  it('finalizada CON fecha y borrador SIN fecha se aceptan', async () => {
-    await db.query(`INSERT INTO polls (question, status, closed_at) VALUES ('X', 'closed', now())`);
-    await db.query(`INSERT INTO polls (question, status) VALUES ('Y', 'draft')`);
   });
 });

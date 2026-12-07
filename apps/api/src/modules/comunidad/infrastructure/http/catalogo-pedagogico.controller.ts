@@ -8,7 +8,7 @@ function aRespuesta(items: CatalogoItem[]) {
 
 /**
  * Bloque E: catálogo público de niveles/materias (sin sesión) — para armar los selectores de
- * `/encuestas`, `/propuestas` y `/admin/encuestas`.
+  * niveles y materias de los filtros y formularios.
  */
 @Controller()
 export class CatalogoPedagogicoController {
