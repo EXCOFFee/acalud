@@ -63,14 +63,6 @@ export interface CarritoCheckout {
   vaciarDeCuenta(cuentaId: string): Promise<void>;
 }
 
-/**
- * CU-24/D-32: al confirmarse el pago de una orden B2B heredada de v1, acumula lo comprado en el
- * inventario institucional (SQL directo dentro de la misma transacción de `ProcesarPago`).
- */
-export interface InventarioInstitucionalCheckout {
-  sumarComprado(institutionId: string, productId: string, cantidad: number): Promise<void>;
-}
-
 export interface OutboxCheckout {
   encolar(email: {
     tipo: string;
@@ -100,7 +92,6 @@ export interface ReposCheckout {
   stock: StockRepositorio;
   pagos: PagoRepositorio;
   carrito: CarritoCheckout;
-  inventarioInstitucional: InventarioInstitucionalCheckout;
   outbox: OutboxCheckout;
   auditoria: AuditoriaCheckout;
   /** CU-32: Backoffice de órdenes B2C (también restituye stock por kardex, A4). */

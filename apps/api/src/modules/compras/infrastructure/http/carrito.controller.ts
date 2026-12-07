@@ -73,8 +73,7 @@ async function intentar(fn: () => Promise<CarritoView>): Promise<CarritoView> {
 }
 
 /**
- * BC Compras · Carrito B2C (CU-10). Un carrito por cuenta; el institucional (`contexto`) quedó
- * oculto como Fase 2 (V45). `POST /carrito/cotizar` es la única ruta pública: cotiza el carrito
+ * BC Compras · Carrito B2C (CU-10). Un carrito por cuenta (el institucional se retiró en V93). `POST /carrito/cotizar` es la única ruta pública: cotiza el carrito
  * del visitante anónimo sin guardarlo (A1, V44).
  */
 @Controller('carrito')

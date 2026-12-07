@@ -1,7 +1,4 @@
-import type { CategoriasAdminRepository } from './categorias-admin.repository';
-import type { DemosAdminRepository } from './demos-admin.repository';
 import type { ProductosAdminRepository } from './productos-admin.repository';
-import type { RecursosAdminRepository } from './recursos-admin.repository';
 import type { EditorialesAdminRepository } from './editoriales-admin.repository';
 import type { TaxonomiaAdminRepository } from './taxonomia-admin.repository';
 import type { PaquetesAdminRepository } from './paquetes-admin.repository';
@@ -41,7 +38,7 @@ export interface AuditoriaCatalogo {
      * `reactivate` es F2 (inverso de la baja lógica, gap del CU no cubierto en la especificación).
      */
     tipo: 'create' | 'update' | 'delete' | 'reactivate' | AccionAuditoriaV2;
-    sujetoTipo: 'product' | 'category' | 'demo' | 'resource' | EntidadAuditoriaV2;
+    sujetoTipo: 'product' | EntidadAuditoriaV2;
     /** v2 (audit_logs.module): el Backoffice registra 'backoffice' (CU-30). */
     modulo?: 'backoffice';
     sujetoId: string;
@@ -52,9 +49,6 @@ export interface AuditoriaCatalogo {
 
 export interface ReposCatalogoAdmin {
   productos: ProductosAdminRepository;
-  categorias: CategoriasAdminRepository;
-  demos: DemosAdminRepository;
-  recursos: RecursosAdminRepository;
   editoriales: EditorialesAdminRepository;
   taxonomia: TaxonomiaAdminRepository;
   paquetes: PaquetesAdminRepository;

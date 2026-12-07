@@ -64,7 +64,6 @@ export interface CarritoView {
   ahorro_total: number;
   /** Unidades totales, para el contador del ícono del carrito (paso 9). */
   cantidad_items: number;
-  contexto: string | null;
 }
 
 /** Operación sobre una línea: A1 (agregar sumando) o A4 (fijar la cantidad; 0 = quitar). */

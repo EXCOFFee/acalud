@@ -61,7 +61,7 @@ function lineaView(l: LineaConJuego): LineaCarritoView {
 }
 
 /** Arma la vista del carrito con precios, descuentos y totales calculados server-side (paso 8). */
-export function calcularCarrito(lineas: LineaConJuego[], contexto: string | null): CarritoView {
+export function calcularCarrito(lineas: LineaConJuego[]): CarritoView {
   const vistas = lineas.map(lineaView);
   const subtotal = redondear2(vistas.reduce((s, v) => s + v.subtotal_bruto, 0));
   const total = redondear2(vistas.reduce((s, v) => s + v.subtotal, 0));
@@ -73,6 +73,5 @@ export function calcularCarrito(lineas: LineaConJuego[], contexto: string | null
     total,
     ahorro_total: descuento_total,
     cantidad_items: vistas.reduce((s, v) => s + v.cantidad, 0),
-    contexto,
   };
 }

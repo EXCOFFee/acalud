@@ -4,12 +4,8 @@ import type { CarritoRepository, CarritoTransaccional } from '../../domain/ports
 
 type Ejecutor = Pool | PoolClient;
 
-/**
- * El carrito B2C es el personal: `institution_context_id IS NULL`. La columna y el índice
- * compuesto del carrito institucional quedan hasta el retiro de Fase 2 (V45); el árbitro del
- * upsert es el índice parcial del carrito personal (uno por cuenta).
- */
-const CONFLICTO_PERSONAL = 'ON CONFLICT (user_id) WHERE institution_context_id IS NULL';
+/** Un carrito por cuenta: el árbitro del upsert es el índice único de `user_id` (migración 0055). */
+const CONFLICTO_PERSONAL = 'ON CONFLICT (user_id)';
 
 /**
  * Datos del juego que se leen en vivo (RN-10.5). `stock` es el stock comercial (V43); un juego
@@ -36,7 +32,7 @@ export class CarritoRepositoryPg implements CarritoRepository {
          JOIN cart_items ci ON ci.cart_id = c.id
          JOIN products p ON p.id = ci.product_id
          LEFT JOIN editorial_partners e ON e.id = p.editorial_partner_id
-        WHERE c.user_id = $1 AND c.institution_context_id IS NULL
+        WHERE c.user_id = $1
         ORDER BY ci.created_at, ci.id`,
       [cuentaId],
     );

@@ -176,11 +176,6 @@ export class ProductosAdminRepositoryPg implements ProductosAdminRepository {
     };
   }
 
-  async existeProducto(id: string): Promise<boolean> {
-    const r = await this.client.query('SELECT 1 FROM products WHERE id = $1', [id]);
-    return (r.rowCount ?? 0) > 0;
-  }
-
   async buscarPorId(id: string): Promise<ProductoAdmin | null> {
     const r = await this.client.query<FilaProducto>(`${SELECT_DETALLE} WHERE p.id = $1`, [id]);
     return r.rows[0] ? aProducto(r.rows[0]) : null;
@@ -203,16 +198,16 @@ export class ProductosAdminRepositoryPg implements ProductosAdminRepository {
 
   async crear(d: DatosProducto, marcaPropia: boolean): Promise<string> {
     try {
-      // RN-30.2: nace con stock 0 (lo carga CU-31). RN-07: sin URL externa de compra.
+      // RN-30.2: nace con stock 0 (lo carga CU-31).
       const r = await this.client.query<{ id: string }>(
         `INSERT INTO products
            (editorial_partner_id, sku, name, description, image_url, pedagogical_summary,
             continuity_plan_notes, tutorial_url, min_age, max_age, min_players, max_players,
             duration_minutes, weight_grams, length_cm, width_cm, height_cm, price,
             wholesale_threshold, wholesale_discount_percent, is_active, is_own_brand,
-            stock, external_url)
+            stock)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
-                 $19, $20, $21, $22, 0, NULL)
+                 $19, $20, $21, $22, 0)
          RETURNING id`,
         valores(d, marcaPropia),
       );
@@ -232,7 +227,7 @@ export class ProductosAdminRepositoryPg implements ProductosAdminRepository {
            max_age = $11, min_players = $12, max_players = $13, duration_minutes = $14,
            weight_grams = $15, length_cm = $16, width_cm = $17, height_cm = $18, price = $19,
            wholesale_threshold = $20, wholesale_discount_percent = $21, is_active = $22,
-           is_own_brand = $23, external_url = NULL
+           is_own_brand = $23
          WHERE id = $1`,
         [id, ...valores(d, marcaPropia)],
       );

@@ -1,8 +1,7 @@
 import type { DatosJuego, LineaConJuego } from '../carrito';
 
 /**
- * Puerto de persistencia del carrito B2C (CU-10). Un carrito por cuenta: el carrito
- * institucional (`contexto`) quedó oculto como Fase 2 (decisión V45) y se retira con `v1-final`.
+ * Puerto de persistencia del carrito B2C (CU-10). Un carrito por cuenta (el institucional se retiró en V93).
  */
 export interface CarritoRepository {
   /** Líneas del carrito de la cuenta con los datos de juego para el cálculo (no crea el carrito). */

@@ -1,16 +1,11 @@
-import { Controller, Get, Post, HttpException, Param, Query, Req, UseGuards } from '@nestjs/common';
-import { AuthGuard } from '../../../../platform/auth/auth.guard';
+import { Controller, Get, HttpException, Param, Query, Req, UseGuards } from '@nestjs/common';
 import { OpcionalAuthGuard } from '../../../../platform/auth/opcional-auth.guard';
 import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
 import { ListarJuegos, type ListadoJuegos } from '../../application/listar-juegos';
 import { VerFiltrosCatalogo, VerJuegosSimilares } from '../../application/ver-juego';
-import { ProbarDemoPublica } from '../../application/probar-demo-publica';
-import { ProbarDemoRegistrada } from '../../application/probar-demo-registrada';
 import { VerJuego } from '../../application/ver-juego';
-import { DescargarRecurso } from '../../application/descargar-recurso';
-import { DemoNoEncontrada, FiltroCatalogoInvalido, JuegoNoEncontrado, RecursoNoEncontrado, RecursoNoAutorizado } from '../../domain/errores';
-import type { ContenidoDemo } from '../../domain/ports/demos.repository';
+import { FiltroCatalogoInvalido, JuegoNoEncontrado } from '../../domain/errores';
 import type { FiltrosDisponibles, JuegoDetalle, JuegoResumen } from '../../domain/juego';
 import { type ListadoQuery, listadoQuerySchema } from './esquemas';
 
@@ -28,9 +23,6 @@ export class CatalogoController {
   constructor(
     private readonly listar: ListarJuegos,
     private readonly ver: VerJuego,
-    private readonly demoPublica: ProbarDemoPublica,
-    private readonly demoRegistrada: ProbarDemoRegistrada,
-    private readonly descargarRecurso: DescargarRecurso,
     private readonly verSimilares: VerJuegosSimilares,
     private readonly verFiltros: VerFiltrosCatalogo,
   ) {}
@@ -91,56 +83,6 @@ export class CatalogoController {
     } catch (error) {
       if (error instanceof JuegoNoEncontrado) {
         throw new HttpException({ title: 'No encontrado', detail: 'Este juego ya no se encuentra disponible en el catálogo' }, 404);
-      }
-      throw error;
-    }
-  }
-
-  @Get('juegos/:juego_id/demo/publica')
-  async probarDemoPublica(@Param('juego_id') juegoId: string): Promise<ContenidoDemo> {
-    try {
-      if (!UUID_RE.test(juegoId)) throw new JuegoNoEncontrado();
-      return await this.demoPublica.ejecutar(juegoId);
-    } catch (error) {
-      if (error instanceof JuegoNoEncontrado || error instanceof DemoNoEncontrada) {
-        throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
-      }
-      throw error;
-    }
-  }
-
-  @UseGuards(AuthGuard)
-  @Get('juegos/:juego_id/demo/completa')
-  async probarDemoRegistrada(
-    @Param('juego_id') juegoId: string,
-    @Req() req: RequestAutenticada,
-  ): Promise<ContenidoDemo> {
-    try {
-      if (!UUID_RE.test(juegoId)) throw new JuegoNoEncontrado();
-      return await this.demoRegistrada.ejecutar(req.autenticado!.id, juegoId);
-    } catch (error) {
-      if (error instanceof JuegoNoEncontrado || error instanceof DemoNoEncontrada) {
-        throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
-      }
-      throw error;
-    }
-  }
-
-  @Post('recursos/:recurso_id/descarga')
-  @UseGuards(OpcionalAuthGuard)
-  async solicitarDescarga(
-    @Param('recurso_id') recursoId: string,
-    @Req() req: RequestAutenticada,
-  ): Promise<{ url_firmada: string; expira_en?: string }> {
-    try {
-      if (!UUID_RE.test(recursoId)) throw new RecursoNoEncontrado();
-      return await this.descargarRecurso.ejecutar(recursoId, req.autenticado?.id || null);
-    } catch (error) {
-      if (error instanceof RecursoNoEncontrado) {
-        throw new HttpException({ title: 'No encontrado', detail: error.message }, 404);
-      }
-      if (error instanceof RecursoNoAutorizado) {
-        throw new HttpException({ title: 'Prohibido', detail: error.message }, 403);
       }
       throw error;
     }

@@ -62,15 +62,15 @@ describe('CU-10 · aviso y totales por volumen (paso 8, A5)', () => {
   });
 
   it('sin regla de volumen no hay aviso; con la regla alcanzada tampoco', () => {
-    const sinRegla = calcularCarrito([{ ...juego(), cantidad: 1 }], null).lineas[0];
+    const sinRegla = calcularCarrito([{ ...juego(), cantidad: 1 }]).lineas[0];
     expect(sinRegla).toMatchObject({ umbral_volumen: null, unidades_para_descuento: null, aviso_volumen: null });
     const tramos = [{ cantidad_minima: 2, descuento_pct: 20 }];
-    const alcanzada = calcularCarrito([{ ...juego({ tramos }), cantidad: 2 }], null);
+    const alcanzada = calcularCarrito([{ ...juego({ tramos }), cantidad: 2 }]);
     expect(alcanzada.lineas[0]).toMatchObject({ descuento_pct: 20, aviso_volumen: null, ahorro: 400 });
     expect(alcanzada).toMatchObject({ subtotal: 2000, descuento_total: 400, total: 1600, cantidad_items: 2 });
   });
 
   it('una línea de un juego inactivo queda no disponible aunque haya stock', () => {
-    expect(calcularCarrito([{ ...juego({ activo: false }), cantidad: 1 }], null).lineas[0]?.disponible).toBe(false);
+    expect(calcularCarrito([{ ...juego({ activo: false }), cantidad: 1 }]).lineas[0]?.disponible).toBe(false);
   });
 });

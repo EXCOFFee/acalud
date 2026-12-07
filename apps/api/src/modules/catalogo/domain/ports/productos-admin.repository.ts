@@ -30,8 +30,6 @@ export interface PaginaProductosAdmin {
 
 export interface ProductosAdminRepository {
   listar(filtro: FiltroProductosAdmin): Promise<PaginaProductosAdmin>;
-  /** Lo usan demos y recursos (Fase 2, todavía activos). */
-  existeProducto(id: string): Promise<boolean>;
   buscarPorId(id: string): Promise<ProductoAdmin | null>;
   /** Editorial existente y activa; devuelve si es marca propia (null si no sirve). */
   editorialVigente(editorialId: string): Promise<{ marcaPropia: boolean } | null>;

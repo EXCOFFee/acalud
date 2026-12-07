@@ -47,7 +47,7 @@ describe('calcularCarrito · totales server-side', () => {
   }
 
   it('al llegar justo al mínimo aplica el descuento y calcula precio_unitario/subtotal/ahorro', () => {
-    const v = calcularCarrito([linea({ cantidad: 5 })], null);
+    const v = calcularCarrito([linea({ cantidad: 5 })]);
     const l = v.lineas[0];
     expect(l?.descuento_pct).toBe(10);
     expect(l?.precio_unitario).toBe(9000); // 10000 × 0,90
@@ -58,14 +58,14 @@ describe('calcularCarrito · totales server-side', () => {
   });
 
   it('sin alcanzar el tramo no descuenta', () => {
-    const v = calcularCarrito([linea({ cantidad: 4 })], null);
+    const v = calcularCarrito([linea({ cantidad: 4 })]);
     expect(v.lineas[0]?.descuento_pct).toBe(0);
     expect(v.total).toBe(40000);
     expect(v.ahorro_total).toBe(0);
   });
 
   it('marca no disponible cuando la cantidad supera el stock', () => {
-    const v = calcularCarrito([linea({ cantidad: 3, stock_actual: 2, tramos: [] })], null);
+    const v = calcularCarrito([linea({ cantidad: 3, stock_actual: 2, tramos: [] })]);
     expect(v.lineas[0]?.disponible).toBe(false);
   });
 });

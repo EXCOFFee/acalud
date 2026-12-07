@@ -11,7 +11,7 @@ export class VerCarrito {
   constructor(private readonly repo: CarritoRepository) {}
 
   async ejecutar(cuentaId: string): Promise<CarritoView> {
-    return calcularCarrito(await this.repo.verLineas(cuentaId), null);
+    return calcularCarrito(await this.repo.verLineas(cuentaId));
   }
 }
 
@@ -35,7 +35,7 @@ export class OperarCarrito {
         validarCantidadFinal(juego, final, enCarrito);
         await repo.fijarLinea(carritoId, op.producto_id, final);
       }
-      return calcularCarrito(await repo.verLineas(cuentaId), null);
+      return calcularCarrito(await repo.verLineas(cuentaId));
     });
   }
 }
@@ -47,7 +47,7 @@ export class QuitarLinea {
   async ejecutar(cuentaId: string, juegoId: string): Promise<CarritoView> {
     return this.uow.transaccion(async (repo) => {
       await repo.quitarLinea(await repo.asegurarCarrito(cuentaId), juegoId);
-      return calcularCarrito(await repo.verLineas(cuentaId), null);
+      return calcularCarrito(await repo.verLineas(cuentaId));
     });
   }
 }
@@ -77,7 +77,7 @@ export class CotizarCarrito {
         cantidades.set(operacion.producto_id, final);
       }
     }
-    return calcularCarrito(armarLineas(cantidades, juegos), null);
+    return calcularCarrito(armarLineas(cantidades, juegos));
   }
 }
 
@@ -115,7 +115,7 @@ export class FusionarCarrito {
         }
         await repo.fijarLinea(carritoId, id, final);
       }
-      return { ...calcularCarrito(await repo.verLineas(cuentaId), null), ajustes };
+      return { ...calcularCarrito(await repo.verLineas(cuentaId)), ajustes };
     });
   }
 }

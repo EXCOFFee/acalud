@@ -93,7 +93,7 @@ export class IniciarCheckout {
       if (sinStockAhora.length > 0) throw new StockAlConfirmar(sinStockAhora);
 
       // Recálculo autoritativo (RN-12.2) y A7: si cambió algún importe, no se crea la orden.
-      const vista = calcularCarrito(lineas, null);
+      const vista = calcularCarrito(lineas);
       const resumen: ResumenImportes = {
         subtotal: vista.subtotal,
         descuento_total: vista.descuento_total,

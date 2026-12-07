@@ -107,11 +107,8 @@ describe('CU-30 · alta de juego (pasos 4–10)', () => {
       stock: 0,
       activo: true,
     });
-    const fila = await ctx.pg.query<{ external_url: string | null; is_own_brand: boolean }>(
-      `SELECT external_url, is_own_brand FROM products WHERE id = $1`,
-      [res.body.id],
-    );
-    expect(fila.rows[0]).toEqual({ external_url: null, is_own_brand: false }); // RN-07; marca según editorial
+    const fila = await ctx.pg.query<{ is_own_brand: boolean }>(`SELECT is_own_brand FROM products WHERE id = $1`, [res.body.id]);
+    expect(fila.rows[0]).toEqual({ is_own_brand: false }); // RN-07; marca según editorial
     const evento = await ctx.pg.query<{ module: string }>(
       `SELECT module FROM audit_log WHERE action = 'product_created' AND entity_type = 'products' AND entity_id = $1`,
       [res.body.id],

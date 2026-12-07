@@ -130,12 +130,6 @@ export class ProcesarPago {
         await repos.stock.movimientoVenta(l.juego_id, l.cantidad, pedido.id);
       }
     }
-    // Orden B2B de v1 (CU-24/D-32): acumula lo comprado en el inventario institucional.
-    if (pedido.institution_id !== null) {
-      for (const l of pedido.lineas) {
-        await repos.inventarioInstitucional.sumarComprado(pedido.institution_id, l.juego_id, l.cantidad);
-      }
-    }
     // El carrito no se toca: en v2 se vació al crear la orden y, en una orden de v1, hoy puede tener
     // productos nuevos del comprador.
 

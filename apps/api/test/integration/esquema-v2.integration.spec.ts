@@ -941,7 +941,7 @@ describe('0036 · reglas v2 de productos (RN-07, RN-30.1)', () => {
     await enTransaccion(async () => {
       expect(
         await codigoDeError(
-          `INSERT INTO products (name, price, weight_grams, stock, is_active, is_own_brand, external_url) VALUES ('Aliado', 1, 1, 0, true, false, NULL)`,
+          `INSERT INTO products (name, price, weight_grams, stock, is_active, is_own_brand) VALUES ('Aliado', 1, 1, 0, true, false)`,
         ),
       ).toBeUndefined();
     });

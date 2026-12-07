@@ -3,14 +3,8 @@ import type {
   ReposInstitucional,
   UnidadDeTrabajoInstitucional,
 } from '../../domain/ports/institucion.repository';
-import {
-  AsignacionRepositoryPg,
-  NotificacionesInstitucionalPg,
-  OutboxInstitucionalPg,
-} from './asignacion.repository.pg';
-import { DocentesRepositoryPg } from './docentes.repository.pg';
+import { NotificacionesInstitucionalPg, OutboxInstitucionalPg } from './notificaciones.repository.pg';
 import { AuditoriaInstitucionalPg, InstitucionRepositoryPg } from './institucion.repository.pg';
-import { InventarioRepositoryPg } from './inventario.repository.pg';
 import { PlantelRepositoryPg } from './plantel.repository.pg';
 import { CotizacionesRepositoryPg } from './cotizaciones.repository.pg';
 import { PresupuestosRepositoryPg } from './presupuestos.repository.pg';
@@ -40,9 +34,6 @@ export class UnidadDeTrabajoInstitucionalPg implements UnidadDeTrabajoInstitucio
       await client.query('BEGIN');
       const resultado = await fn({
         instituciones: new InstitucionRepositoryPg(client),
-        inventario: new InventarioRepositoryPg(client),
-        asignaciones: new AsignacionRepositoryPg(client),
-        docentes: new DocentesRepositoryPg(client),
         notificaciones: new NotificacionesInstitucionalPg(client),
         outbox: new OutboxInstitucionalPg(client),
         auditoria: new AuditoriaInstitucionalPg(client),

@@ -9,7 +9,6 @@ import type {
   AuditoriaCheckout,
   CarritoCheckout,
   EventoAuditoriaOrden,
-  InventarioInstitucionalCheckout,
   OutboxCheckout,
   PagoRepositorio,
   PedidoRepositorio,
@@ -26,8 +25,8 @@ const VALOR_ORDER_TYPE_B2C = 'b2c';
 const VALOR_ORIGEN_COTIZACION_LOCAL = 'local_fallback';
 const VALOR_MOVIMIENTO_VENTA = 'sale';
 
-/** Carrito B2C = el personal (V45). */
-const CARRITO_PERSONAL = 'c.user_id = $1 AND c.institution_context_id IS NULL';
+/** Carrito B2C = el de la cuenta (un carrito por cuenta). */
+const CARRITO_PERSONAL = 'c.user_id = $1';
 
 function nuevoNumero(): string {
   return `ACA-${Date.now().toString(36).toUpperCase()}-${randomBytes(2).toString('hex').toUpperCase()}`;
@@ -256,21 +255,6 @@ class CarritoCheckoutPg implements CarritoCheckout {
   }
 }
 
-class InventarioInstitucionalCheckoutPg implements InventarioInstitucionalCheckout {
-  constructor(private readonly db: PoolClient) {}
-
-  async sumarComprado(institutionId: string, productId: string, cantidad: number): Promise<void> {
-    // Cierra D-32: confirmado el pago B2B, acumula lo adquirido (UNIQUE institution_id+product_id).
-    await this.db.query(
-      `INSERT INTO institutional_inventories (institution_id, product_id, quantity_purchased)
-       VALUES ($1, $2, $3)
-       ON CONFLICT (institution_id, product_id)
-       DO UPDATE SET quantity_purchased = institutional_inventories.quantity_purchased + EXCLUDED.quantity_purchased`,
-      [institutionId, productId, cantidad],
-    );
-  }
-}
-
 class OutboxCheckoutPg implements OutboxCheckout {
   constructor(private readonly db: PoolClient) {}
 
@@ -328,7 +312,6 @@ export class UnidadDeTrabajoComprasPg implements UnidadDeTrabajoCompras {
         stock: new StockRepositorioPg(client),
         pagos: new PagoRepositorioPg(client),
         carrito: new CarritoCheckoutPg(client),
-        inventarioInstitucional: new InventarioInstitucionalCheckoutPg(client),
         outbox: new OutboxCheckoutPg(client),
         auditoria: new AuditoriaCheckoutPg(client),
         adminOrdenes: new AdminOrdenesRepositoryPg(client),

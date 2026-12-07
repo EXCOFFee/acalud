@@ -10,7 +10,6 @@ let b2b: ReturnType<typeof escenariosB2B>;
 let ana: Cuenta;
 let beto: Cuenta;
 const ids = {} as Record<'juego' | 'otro' | 'baja' | 'huerfano' | 'edit' | 'editBaja', string>;
-let recursoId: string;
 
 const guardar = (token: string | null, body: Record<string, unknown>) => {
   const r = ctx.request.post('/api/v1/favorites').send(body);
@@ -33,7 +32,6 @@ beforeAll(async () => {
   ids.otro = await juego('Otro Juego');
   ids.baja = await juego('Juego de Baja', 'false');
   ids.huerfano = await juego('Juego de Editorial Inactiva', '', ids.editBaja);
-  recursoId = await insertar(`INSERT INTO resources (product_id, title, is_licensed, type, url) VALUES ($1, 'Recurso', false, 'pdf', 'r/x')`, [ids.juego]);
 });
 
 afterAll(async () => {
@@ -50,7 +48,7 @@ describe('CU-09 · guardar (pasos 1–7, A1, A3, A4)', () => {
   it('RN-09.2: exactamente un destino; los recursos ya no se aceptan', async () => {
     expect((await guardar(ana.token, {})).status).toBe(422);
     expect((await guardar(ana.token, { producto_id: ids.juego, editorial_id: ids.edit })).status).toBe(422);
-    expect((await guardar(ana.token, { recurso_id: recursoId })).status).toBe(422);
+    expect((await guardar(ana.token, { recurso_id: randomUUID() })).status).toBe(422);
     expect((await guardar(ana.token, { producto_id: 'no-es-uuid' })).status).toBe(422);
   });
 
@@ -61,8 +59,8 @@ describe('CU-09 · guardar (pasos 1–7, A1, A3, A4)', () => {
     const e = await guardar(ana.token, { editorial_id: ids.edit });
     expect(e.status).toBe(201);
     expect(e.body).toMatchObject({ producto_id: null, editorial_id: ids.edit });
-    const fila = (await ctx.pg.query(`SELECT user_id, product_id, editorial_partner_id, resource_id FROM favorites WHERE id = $1`, [j.body.id])).rows[0];
-    expect(fila).toEqual({ user_id: ana.id, product_id: ids.juego, editorial_partner_id: null, resource_id: null });
+    const fila = (await ctx.pg.query(`SELECT user_id, product_id, editorial_partner_id FROM favorites WHERE id = $1`, [j.body.id])).rows[0];
+    expect(fila).toEqual({ user_id: ana.id, product_id: ids.juego, editorial_partner_id: null });
   });
 
   it('A3: guardar lo ya guardado es idempotente (200, mismo id, una sola fila)', async () => {
@@ -169,10 +167,9 @@ describe('CU-09 · reglas de la base (migración 0047)', () => {
   const insertarFila = (columnas: string, valores: unknown[]) =>
     ctx.pg.query(`INSERT INTO favorites (user_id, ${columnas}) VALUES ($1, ${valores.map((_, i) => `$${i + 2}`).join(', ')})`, [ana.id, ...valores]);
 
-  it('RN-09.2: chk_favorites_xor_target rechaza dos destinos, ninguno o un recurso', async () => {
+  it('RN-09.2: chk_favorites_xor_target rechaza dos destinos o ninguno', async () => {
     await expect(insertarFila('product_id, editorial_partner_id', [ids.baja, ids.edit])).rejects.toMatchObject({ constraint: 'chk_favorites_xor_target' });
     await expect(ctx.pg.query(`INSERT INTO favorites (user_id) VALUES ($1)`, [ana.id])).rejects.toMatchObject({ constraint: 'chk_favorites_xor_target' });
-    await expect(insertarFila('resource_id', [recursoId])).rejects.toMatchObject({ constraint: 'chk_favorites_xor_target' });
   });
 
   it('RN-09.3: los índices únicos por usuario existen con los nombres del CU', async () => {

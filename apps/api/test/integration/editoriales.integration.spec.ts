@@ -16,8 +16,8 @@ describe('CU-08 · Explorar Editoriales Aliadas', () => {
   async function editorial(clave: keyof typeof e, nombre: string, extra: { propia?: boolean; activa?: boolean } = {}) {
     const slug = `${marca.toLowerCase()}-${clave}`;
     const r = await ctx.pg.query<{ id: string }>(
-      `INSERT INTO editorial_partners (name, slug, description, logo_url, is_own_brand, is_active, contact_email, wholesale_margin_pct, external_website_url)
-       VALUES ($1, $2, $3, 'https://logo.test/x.png', $4, $5, 'compras@interno.test', 35, 'https://tienda-externa.test') RETURNING id`,
+      `INSERT INTO editorial_partners (name, slug, description, logo_url, is_own_brand, is_active, contact_email, wholesale_margin_pct)
+       VALUES ($1, $2, $3, 'https://logo.test/x.png', $4, $5, 'compras@interno.test', 35) RETURNING id`,
       [`${nombre} ${marca}`, slug, `Descripción de ${nombre}`, extra.propia ?? false, extra.activa ?? true],
     );
     e[clave] = { id: r.rows[0]!.id, slug };

@@ -1,10 +1,4 @@
-import type {
-  AsignacionRepository,
-  NotificacionesInstitucional,
-  OutboxInstitucional,
-} from './asignacion.repository';
-import type { DocentesRepository } from './docentes.repository';
-import type { InventarioRepository } from './inventario.repository';
+import type { NotificacionesInstitucional, OutboxInstitucional } from './notificaciones.repository';
 
 /** Domicilio de la institución, estructurado como lo guarda `institutions` (CU-23 p13). */
 export interface DomicilioInstitucion {
@@ -105,9 +99,6 @@ import type { CancelacionRepository } from './cancelacion.repository';
 
 export interface ReposInstitucional {
   instituciones: InstitucionRepository;
-  inventario: InventarioRepository;
-  asignaciones: AsignacionRepository;
-  docentes: DocentesRepository;
   notificaciones: NotificacionesInstitucional;
   outbox: OutboxInstitucional;
   auditoria: AuditoriaInstitucional;

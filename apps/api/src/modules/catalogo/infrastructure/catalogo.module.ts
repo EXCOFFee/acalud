@@ -23,21 +23,8 @@ import { PG_POOL } from '../../../platform/db/pg.module';
 import { ListarJuegos } from '../application/listar-juegos';
 import { VerFiltrosCatalogo, VerJuego, VerJuegosSimilares } from '../application/ver-juego';
 import { CATALOGO_REPOSITORY, type CatalogoRepository } from '../domain/ports/catalogo.repository';
-import { DEMOS_REPOSITORY, type DemosRepository } from '../domain/ports/demos.repository';
-import { ProbarDemoPublica } from '../application/probar-demo-publica';
-import { ProbarDemoRegistrada } from '../application/probar-demo-registrada';
 import { CatalogoController } from './http/catalogo.controller';
 import { CatalogoRepositoryPg } from './persistencia/catalogo.repository.pg';
-import { DemosRepositoryPg } from './persistencia/demos.repository.pg';
-import { RECURSOS_REPOSITORY } from '../domain/ports/recursos.repository';
-import { DESCARGAS_REPOSITORY } from '../domain/ports/descargas.repository';
-import {
-  RECURSOS_AUTORIZACION_PORT,
-} from '../domain/ports/recursos-autorizacion.port';
-import { RecursosRepositoryPg } from './persistencia/recursos.repository.pg';
-import { DescargasRepositoryPg } from './persistencia/descargas.repository.pg';
-import { RecursosAutorizacionPg } from './persistencia/recursos-autorizacion.pg';
-import { DescargarRecurso } from '../application/descargar-recurso';
 import { STORAGE_PROVIDER, type StorageProvider } from '../../../platform/storage/storage-provider.port';
 import { ActualizarProducto } from '../application/actualizar-producto';
 import { CrearProducto } from '../application/crear-producto';
@@ -50,21 +37,7 @@ import {
 } from '../domain/ports/catalogo-admin.uow';
 import { UnidadDeTrabajoCatalogoAdminPg } from './persistencia/unidad-de-trabajo-admin.pg';
 import { AdminCatalogoController } from './http/admin-catalogo.controller';
-import { ActualizarCategoria } from '../application/actualizar-categoria';
-import { CrearCategoria } from '../application/crear-categoria';
-import { EliminarCategoria } from '../application/eliminar-categoria';
-import { ListarCategoriasAdmin } from '../application/listar-categorias-admin';
-import { AdminCategoriasController } from './http/admin-categorias.controller';
-import { AsignarDemo } from '../application/asignar-demo';
-import { VerDemoAdmin } from '../application/ver-demo-admin';
-import { AdminDemosController } from './http/admin-demos.controller';
-import { ActualizarRecurso } from '../application/actualizar-recurso';
-import { CrearRecurso } from '../application/crear-recurso';
-import { EliminarRecurso } from '../application/eliminar-recurso';
-import { ListarRecursosAdmin } from '../application/listar-recursos-admin';
 import { SubirImagenProducto } from '../application/subir-imagen-producto';
-import { SubirPdfRecurso } from '../application/subir-pdf-recurso';
-import { AdminRecursosController } from './http/admin-recursos.controller';
 import { ListarEditoriales } from '../application/listar-editoriales';
 import { VerEditorial } from '../application/ver-editorial';
 import { EDITORIALES_REPOSITORY, type EditorialesRepository } from '../domain/ports/editoriales.repository';
@@ -85,13 +58,10 @@ import { FavoritosController } from './http/favoritos.controller';
   controllers: [
     CatalogoController,
     AdminCatalogoController,
-    AdminCategoriasController,
     AdminEditorialesController,
     AdminTaxonomiaController,
     AdminPaquetesController,
     AdminInventarioController,
-    AdminDemosController,
-    AdminRecursosController,
     EditorialesController,
     FavoritosController,
   ],
@@ -109,51 +79,6 @@ import { FavoritosController } from './http/favoritos.controller';
     { provide: VerJuego, useFactory: (repo: CatalogoRepository): VerJuego => new VerJuego(repo), inject: [CATALOGO_REPOSITORY] },
     { provide: VerJuegosSimilares, useFactory: (repo: CatalogoRepository): VerJuegosSimilares => new VerJuegosSimilares(repo), inject: [CATALOGO_REPOSITORY] },
     { provide: VerFiltrosCatalogo, useFactory: (repo: CatalogoRepository): VerFiltrosCatalogo => new VerFiltrosCatalogo(repo), inject: [CATALOGO_REPOSITORY] },
-    {
-      provide: DEMOS_REPOSITORY,
-      useFactory: (pool: Pool): DemosRepository => new DemosRepositoryPg(pool),
-      inject: [PG_POOL],
-    },
-    {
-      provide: ProbarDemoPublica,
-      useFactory: (repo: DemosRepository): ProbarDemoPublica => new ProbarDemoPublica(repo),
-      inject: [DEMOS_REPOSITORY],
-    },
-    {
-      provide: ProbarDemoRegistrada,
-      useFactory: (repo: DemosRepository): ProbarDemoRegistrada => new ProbarDemoRegistrada(repo),
-      inject: [DEMOS_REPOSITORY],
-    },
-    {
-      provide: RECURSOS_REPOSITORY,
-      useFactory: (pool: Pool) => new RecursosRepositoryPg(pool),
-      inject: [PG_POOL],
-    },
-    {
-      provide: DESCARGAS_REPOSITORY,
-      useFactory: (pool: Pool) => new DescargasRepositoryPg(pool),
-      inject: [PG_POOL],
-    },
-    {
-      provide: RECURSOS_AUTORIZACION_PORT,
-      useFactory: (pool: Pool) => new RecursosAutorizacionPg(pool),
-      inject: [PG_POOL],
-    },
-    {
-      provide: DescargarRecurso,
-      useFactory: (
-        recursosRepo,
-        descargasRepo,
-        autorizacionPort,
-        storageProvider,
-      ) => new DescargarRecurso(recursosRepo, descargasRepo, autorizacionPort, storageProvider),
-      inject: [
-        RECURSOS_REPOSITORY,
-        DESCARGAS_REPOSITORY,
-        RECURSOS_AUTORIZACION_PORT,
-        STORAGE_PROVIDER,
-      ],
-    },
     {
       provide: UOW_CATALOGO_ADMIN,
       useFactory: (pool: Pool): UnidadDeTrabajoCatalogoAdmin => new UnidadDeTrabajoCatalogoAdminPg(pool),
@@ -274,64 +199,8 @@ import { FavoritosController } from './http/favoritos.controller';
       inject: [UOW_CATALOGO_ADMIN],
     },
     {
-      provide: ListarCategoriasAdmin,
-      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): ListarCategoriasAdmin => new ListarCategoriasAdmin(uow),
-      inject: [UOW_CATALOGO_ADMIN],
-    },
-    {
-      provide: CrearCategoria,
-      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): CrearCategoria => new CrearCategoria(uow),
-      inject: [UOW_CATALOGO_ADMIN],
-    },
-    {
-      provide: ActualizarCategoria,
-      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): ActualizarCategoria => new ActualizarCategoria(uow),
-      inject: [UOW_CATALOGO_ADMIN],
-    },
-    {
-      provide: EliminarCategoria,
-      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): EliminarCategoria => new EliminarCategoria(uow),
-      inject: [UOW_CATALOGO_ADMIN],
-    },
-    {
-      provide: AsignarDemo,
-      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): AsignarDemo => new AsignarDemo(uow),
-      inject: [UOW_CATALOGO_ADMIN],
-    },
-    {
-      provide: VerDemoAdmin,
-      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): VerDemoAdmin => new VerDemoAdmin(uow),
-      inject: [UOW_CATALOGO_ADMIN],
-    },
-    {
-      provide: ListarRecursosAdmin,
-      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): ListarRecursosAdmin => new ListarRecursosAdmin(uow),
-      inject: [UOW_CATALOGO_ADMIN],
-    },
-    {
-      provide: CrearRecurso,
-      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): CrearRecurso => new CrearRecurso(uow),
-      inject: [UOW_CATALOGO_ADMIN],
-    },
-    {
-      provide: ActualizarRecurso,
-      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin, storage: StorageProvider): ActualizarRecurso =>
-        new ActualizarRecurso(uow, storage),
-      inject: [UOW_CATALOGO_ADMIN, STORAGE_PROVIDER],
-    },
-    {
-      provide: EliminarRecurso,
-      useFactory: (uow: UnidadDeTrabajoCatalogoAdmin): EliminarRecurso => new EliminarRecurso(uow),
-      inject: [UOW_CATALOGO_ADMIN],
-    },
-    {
       provide: SubirImagenProducto,
       useFactory: (storage: StorageProvider): SubirImagenProducto => new SubirImagenProducto(storage),
-      inject: [STORAGE_PROVIDER],
-    },
-    {
-      provide: SubirPdfRecurso,
-      useFactory: (storage: StorageProvider): SubirPdfRecurso => new SubirPdfRecurso(storage),
       inject: [STORAGE_PROVIDER],
     },
     {

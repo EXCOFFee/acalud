@@ -220,14 +220,14 @@ describe('CU-10 · A4 (modificar y eliminar)', () => {
     expect(linea((await ver(t)).body, id)).toMatchObject({ cantidad: 4, stock_disponible: 3, disponible: false });
   });
 
-  it('V45: el parámetro contexto ya no abre un carrito institucional', async () => {
+  it('V45/V93: el parámetro contexto se ignora y no hay carrito institucional', async () => {
     const t = await sesion();
     const r = await ctx.request
       .put(`/api/v1/carrito/lineas/${JA}?contexto=${randomUUID()}`)
       .set(bearer(t))
       .send({ cantidad: 1 });
     expect(r.status).toBe(200);
-    expect(r.body.contexto).toBeNull();
+    expect(r.body.contexto).toBeUndefined();
   });
 });
 

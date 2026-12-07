@@ -86,11 +86,6 @@ describe('CU-30 A2 · ABM de editoriales', () => {
     // Un campo desconocido no se guarda: la URL externa no está en el contrato.
     const res = await crear(cuerpo({ external_website_url: 'https://tienda-externa.com' }));
     expect(res.status).toBe(201);
-    const fila = await ctx.pg.query<{ external_website_url: string | null }>(
-      `SELECT external_website_url FROM editorial_partners WHERE id = $1`,
-      [res.body.editorial.id],
-    );
-    expect(fila.rows[0]!.external_website_url).toBeNull();
 
     expect((await crear(cuerpo({ slug: 'Con Espacios' }))).status).toBe(422);
     expect((await crear(cuerpo({ margen_mayorista_pct: 120 }))).status).toBe(422);
@@ -115,8 +110,8 @@ describe('CU-30 A2 · ABM de editoriales', () => {
   it('A2 desactivación segura: con títulos publicados pide confirmación; confirmada, desactiva', async () => {
     const id = (await crear(cuerpo())).body.editorial.id as string;
     await ctx.pg.query(
-      `INSERT INTO products (name, price, weight_grams, stock, is_active, editorial_partner_id, is_own_brand, external_url)
-       VALUES ('Juego A', 1000, 500, 0, true, $1, false, 'https://x.com'), ('Juego B', 1000, 500, 0, true, $1, false, 'https://x.com')`,
+      `INSERT INTO products (name, price, weight_grams, stock, is_active, editorial_partner_id, is_own_brand)
+       VALUES ('Juego A', 1000, 500, 0, true, $1, false), ('Juego B', 1000, 500, 0, true, $1, false)`,
       [id],
     );
     const sinConfirmar = await editar(id, cuerpo({ activa: false }));

@@ -77,19 +77,6 @@ describe('Idempotencia y unicidad (2.3 §6)', () => {
     await expect(crearCuenta(email.toLowerCase())).rejects.toThrow(/duplicate key|unique/i);
   });
 
-  it('UNIQUE institutional_inventories(institución, producto): alta por lote idempotente (CU-024)', async () => {
-    const inst = await crearInstitucion();
-    const juego = await crearJuego();
-    const alta = (): Promise<unknown> =>
-      db.query(
-        `INSERT INTO institutional_inventories (institution_id, product_id, quantity_purchased)
-         VALUES ($1, $2, 5)`,
-        [inst, juego],
-      );
-    await alta();
-    await expect(alta()).rejects.toThrow(/duplicate key|unique/i);
-  });
-
   it('UNIQUE parcial de vínculos institucionales: no dos vigentes por (institución, email); re-invitar tras desvincular sí (CU-023 A12.7)', async () => {
     const inst = await crearInstitucion();
     const email = `${randomUUID()}@profe.com`;
