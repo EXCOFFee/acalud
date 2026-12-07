@@ -62,3 +62,7 @@ Thumbs.db
 
 # Postman: metadata local del workspace (ID de la cuenta). La colección en postman/ sí se versiona.
 .postman/
+
+# Pruebas E2E (Playwright): reportes y artefactos de cada corrida
+apps/web/playwright-report/
+apps/web/test-results/

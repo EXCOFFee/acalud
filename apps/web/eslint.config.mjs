@@ -8,7 +8,12 @@ import tseslint from 'typescript-eslint';
 // en el tsconfig del proyecto.
 export default tseslint.config(
   {
-    ignores: ['.next', 'out', 'node_modules', 'android', 'next-env.d.ts'],
+    ignores: ['.next', 'out', 'node_modules', 'android', 'next-env.d.ts', 'playwright-report', 'test-results'],
+  },
+  {
+    // Servidor de las pruebas E2E: script de Node puro (no corre en el navegador).
+    files: ['e2e/**/*.mjs'],
+    languageOptions: { globals: { process: 'readonly', URL: 'readonly' } },
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

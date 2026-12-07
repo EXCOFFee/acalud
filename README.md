@@ -124,7 +124,7 @@ pnpm contract:lint      # lint del contrato OpenAPI
 pnpm test               # unit + integración
 pnpm test:unit          # solo tests unitarios
 pnpm test:integration   # solo tests de integración (requiere Docker para Testcontainers)
-pnpm test:e2e           # Playwright end-to-end
+pnpm test:e2e           # Playwright + axe en navegador real (requiere Docker; ver apps/web/e2e/README.md)
 pnpm build              # build de web y api
 ```
 

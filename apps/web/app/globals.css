@@ -2858,6 +2858,10 @@ main:focus {
   padding-top: 2.2rem;
   padding-bottom: 3rem;
 }
+/* Carrito y checkout llevan lista + resumen de 22rem lado a lado: necesitan más ancho que el contenedor base. */
+.contenedor.contenedor--ancho {
+  max-width: 68rem;
+}
 .checkout--angosto {
   max-width: 40rem;
 }

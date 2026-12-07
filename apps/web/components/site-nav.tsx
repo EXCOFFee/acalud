@@ -198,7 +198,7 @@ export function SiteNav() {
 
   const accionSesion = logueado ? (
     <>
-      <Link className="boton boton--fantasma" href="/cuenta" aria-label={nombreVisible ? `Mi cuenta (${nombreVisible})` : undefined}>
+      <Link className="boton boton--fantasma" href="/cuenta" aria-label={nombreVisible ? `${nombreVisible} (Mi cuenta)` : undefined}>
         {nombreVisible ? <span className="nav__nombre">{nombreVisible}</span> : 'Mi cuenta'}
       </Link>
       <Boton variante="primario" onClick={pedirSalida} cargando={saliendo}>

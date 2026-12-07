@@ -277,7 +277,7 @@ export default function CheckoutPage() {
   return (
     <>
       <SiteNav />
-      <main id="contenido" tabIndex={-1} className="contenedor checkout">
+      <main id="contenido" tabIndex={-1} className="contenedor contenedor--ancho checkout">
         <p className="eyebrow">Finalizar compra</p>
         <ol className="checkout__pasos" aria-label="Pasos de la compra">
           {PASOS.map((p) => (

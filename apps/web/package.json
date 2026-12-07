@@ -11,7 +11,10 @@
     "test": "vitest run --passWithNoTests",
     "test:unit": "vitest run --passWithNoTests",
     "test:integration": "vitest run --passWithNoTests",
-    "cap:sync": "cap sync android"
+    "cap:sync": "cap sync android",
+    "e2e": "pnpm --filter @acalud/api build && pnpm build && bash ../../infra/scripts/e2e-up.sh && playwright test",
+    "test:e2e": "pnpm run e2e",
+    "e2e:down": "bash ../../infra/scripts/e2e-down.sh"
   },
   "dependencies": {
     "input-switch-polyfill": "^1.12.0",
@@ -20,10 +23,12 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@capacitor/android": "^7.0.0",
     "@capacitor/cli": "^7.0.0",
     "@capacitor/core": "^7.0.0",
     "@eslint/js": "^9.17.0",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

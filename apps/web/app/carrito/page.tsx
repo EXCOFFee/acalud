@@ -111,7 +111,7 @@ export default function CarritoPage() {
   return (
     <>
       <SiteNav />
-      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2.2rem' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor contenedor--ancho" style={{ paddingTop: '2.2rem' }}>
         <p className="eyebrow">Carrito</p>
         <h1 style={{ fontSize: 'clamp(1.8rem, 5vw, 2.6rem)', margin: '0.3rem 0 1rem' }}>Tu carrito</h1>
 

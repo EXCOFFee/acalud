@@ -1,0 +1,74 @@
+import { expect, test } from '@playwright/test';
+import { sinViolacionesGraves } from './ayudas/a11y';
+import { enlaceDelCorreo, sql, ultimoCorreo } from './ayudas/db';
+import { CONTRASENA, correoNuevo, enviarIngreso, ingresar, registrarse } from './ayudas/usuarios';
+
+test.describe('CU-05/06 · perfil pedagógico y cambio de correo', () => {
+  test('guarda el perfil pedagógico y lo conserva al volver a entrar', async ({ page }) => {
+    const email = correoNuevo();
+    await registrarse(page, email);
+
+    await page.goto('/cuenta');
+    await expect(page.getByRole('heading', { name: 'Mi perfil' })).toBeVisible();
+    await sinViolacionesGraves(page, '/cuenta');
+
+    await page.getByLabel('Nombre y apellido').fill('Ana María Pérez');
+    await page.getByRole('group', { name: /Niveles que enseño/ }).getByRole('checkbox').first().check();
+    await page.getByRole('group', { name: /Materias que enseño/ }).getByRole('checkbox').first().check();
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(page.getByRole('alert').or(page.getByRole('status')).filter({ hasText: /guard|actualiz/i }).first()).toBeVisible();
+
+    expect(sql(`SELECT full_name FROM users WHERE email = '${email}'`)).toBe('Ana María Pérez');
+
+    await page.reload();
+    await expect(page.getByLabel('Nombre y apellido')).toHaveValue('Ana María Pérez');
+    await expect(page.getByRole('group', { name: /Niveles que enseño/ }).getByRole('checkbox').first()).toBeChecked();
+  });
+
+  test('un nombre demasiado corto se rechaza con un mensaje junto al campo', async ({ page }) => {
+    await registrarse(page, correoNuevo());
+    await page.goto('/cuenta');
+    await page.getByLabel('Nombre y apellido').fill('Al');
+    await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    await expect(page.getByText('Ingresá tu nombre y apellido (entre 3 y 150 caracteres).')).toBeVisible();
+    await expect(page.getByLabel('Nombre y apellido')).toBeFocused();
+  });
+
+  test('cambio de correo: el enlace del correo nuevo lo confirma y cierra la sesión', async ({ page }) => {
+    const actual = correoNuevo('viejo');
+    const nuevo = correoNuevo('nuevo');
+    await registrarse(page, actual);
+
+    await page.goto('/cuenta/correo');
+    await expect(page.getByRole('heading', { name: 'Cambiar correo electrónico' })).toBeVisible();
+    await sinViolacionesGraves(page, '/cuenta/correo');
+
+    await page.getByLabel('Nuevo correo electrónico', { exact: true }).fill(nuevo);
+    await page.getByLabel('Confirmar nuevo correo electrónico').fill(nuevo);
+    await page.getByLabel('Contraseña actual').fill(CONTRASENA);
+    await page.getByRole('button', { name: 'Solicitar cambio de correo' }).click();
+    await expect(page.getByRole('button', { name: /Cancelar/ })).toBeVisible();
+
+    // Mientras no se abra el enlace, el correo vigente no cambia (RN-06.2).
+    expect(sql(`SELECT count(*) FROM users WHERE email = '${actual}'`)).toBe('1');
+
+    const enlace = enlaceDelCorreo(ultimoCorreo(nuevo, 'cambio_email_verificacion'), '/confirmar-correo');
+    await page.goto(enlace);
+    await expect(page.getByRole('heading', { name: '¡Correo actualizado!' })).toBeVisible();
+    await page.waitForURL(/\/login/);
+
+    expect(sql(`SELECT count(*) FROM users WHERE email = '${nuevo}'`)).toBe('1');
+    expect(sql(`SELECT count(*) FROM users WHERE email = '${actual}'`)).toBe('0');
+
+    // El correo viejo ya no entra; el nuevo sí.
+    await enviarIngreso(page, actual);
+    await expect(page.locator('.alerta--error')).toBeVisible();
+    await ingresar(page, nuevo);
+  });
+
+  test('un enlace de confirmación inventado se rechaza', async ({ page }) => {
+    await page.goto('/confirmar-correo?token=inventado');
+    await expect(page.locator('.alerta--error')).toBeVisible();
+    await sinViolacionesGraves(page, '/confirmar-correo');
+  });
+});
