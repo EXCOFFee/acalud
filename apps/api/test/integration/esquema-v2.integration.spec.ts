@@ -947,3 +947,34 @@ describe('0036 · reglas v2 de productos (RN-07, RN-30.1)', () => {
     });
   });
 });
+
+describe('0054 · fecha de compra mayorista en hora argentina (V92)', () => {
+  it('purchase_date nace con la fecha de Buenos Aires aunque la sesión esté en otra zona', async () => {
+    await db.query('BEGIN');
+    try {
+      const admin = primeraFila(
+        await db.query<{ id: string }>(
+          `INSERT INTO users (email, password_hash, full_name, role)
+           VALUES (gen_random_uuid() || '@acalud.test', 'h', 'Admin', 'admin') RETURNING id`,
+        ),
+      ).id;
+      const ed = primeraFila(
+        await db.query<{ id: string }>(`INSERT INTO editorial_partners (name, slug) VALUES (gen_random_uuid()::text, gen_random_uuid()::text) RETURNING id`),
+      ).id;
+      // Kiritimati (UTC+14) está más de 17 h adelantada: con CURRENT_DATE la fecha saldría distinta casi todo el día.
+      await db.query(`SET LOCAL TIME ZONE 'Pacific/Kiritimati'`);
+      const f = primeraFila(
+        await db.query<{ fecha: string; esperada: string }>(
+          `WITH c AS (
+             INSERT INTO supplier_purchases (editorial_partner_id, recorded_by_user_id, total_cost) VALUES ($1, $2, 0) RETURNING purchase_date)
+           SELECT to_char(purchase_date, 'YYYY-MM-DD') AS fecha,
+                  to_char((now() AT TIME ZONE 'America/Argentina/Buenos_Aires')::date, 'YYYY-MM-DD') AS esperada FROM c`,
+          [ed, admin],
+        ),
+      );
+      expect(f.fecha).toBe(f.esperada);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+});
