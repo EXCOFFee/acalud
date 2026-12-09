@@ -19,7 +19,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthGuard } from '../../../../platform/auth/auth.guard';
 import type { RequestAutenticada } from '../../../../platform/auth/autenticado';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
-import { firmaWebhookMpEsValida } from '../../../../platform/security/mp-webhook-signature';
+import { toleranciaWebhookMp, verificarWebhookMp } from '../../../../platform/security/mp-webhook-signature';
 import { AdjuntarComprobantePedido, VerMediosDePago } from '../../application/comprobante-pedido';
 import { type CheckoutIniciado, IniciarCheckout } from '../../application/iniciar-checkout';
 import { ProcesarPago } from '../../application/procesar-pago';
@@ -156,16 +156,19 @@ export class CheckoutController {
     @Headers('x-request-id') xRequestId: string | undefined,
   ): Promise<{ resultado: ResultadoPago }> {
     const dataId = query['data.id'];
-    const valida = firmaWebhookMpEsValida({
+    const v = verificarWebhookMp({
       xSignature,
       xRequestId,
       dataId,
       secret: process.env.MP_WEBHOOK_SECRET ?? '',
+      toleranciaS: toleranciaWebhookMp(),
     });
-    if (!valida) {
-      this.logger.warn(`Webhook MP con firma inválida descartado (x-request-id=${xRequestId ?? '?'})`);
+    if (!v.valida) {
+      this.logger.warn(`Webhook MP descartado por ${v.motivo} (x-request-id=${xRequestId ?? '?'}, antigüedad del ts: ${v.antiguedadS ?? '?'} s)`);
       throw new UnauthorizedException('Firma de webhook inválida');
     }
+    // B-8: se registra para medir cómo llegan los reintentos reales antes de fijar MP_WEBHOOK_TOLERANCIA_S.
+    this.logger.log(`Webhook MP válido (x-request-id=${xRequestId ?? '?'}, antigüedad del ts: ${v.antiguedadS ?? '?'} s)`);
     const resultado = await this.procesar.ejecutar(dataId);
     return { resultado };
   }

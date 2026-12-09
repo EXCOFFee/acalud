@@ -1456,7 +1456,7 @@ paths:
       summary: Notificación de pago de Mercado Pago (CU-12 v2 paso 9, A4, A5, A6)
       description: >
         Lo llama Mercado Pago, no el frontend. Autenticación por firma, no por sesión:
-        `x-signature: ts=<epoch>,v1=<hmac>` = HMAC-SHA256 con `MP_WEBHOOK_SECRET` sobre
+        `x-signature: ts=<epoch en segundos>,v1=<hmac>` = HMAC-SHA256 con `MP_WEBHOOK_SECRET` sobre
         `id:<data.id>;request-id:<x-request-id>;ts:<ts>;`. La firma NO cubre el body, por eso
         el servidor no lo lee: reconcilia consultando el pago a Mercado Pago. Idempotente por
         `payment_id` (UNIQUE) para los estados finales. approved con el monto de la orden → paid

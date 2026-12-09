@@ -1,7 +1,7 @@
 import { Controller, Headers, HttpCode, Logger, Post, Query, UnauthorizedException } from '@nestjs/common';
 import { z } from 'zod';
 import { ZodValidationPipe } from '../../../../platform/http/zod-validation.pipe';
-import { firmaWebhookMpEsValida } from '../../../../platform/security/mp-webhook-signature';
+import { toleranciaWebhookMp, verificarWebhookMp } from '../../../../platform/security/mp-webhook-signature';
 import { ProcesarPagoMercadoPagoB2B, type ResultadoPagoB2B } from '../../application/pago-mp-b2b';
 
 /** `data.id` = payment_id: es lo que firma MP (el body no participa de la firma). */
@@ -28,11 +28,13 @@ export class WebhookMercadoPagoB2BController {
     @Headers('x-request-id') xRequestId: string | undefined,
   ): Promise<{ resultado: ResultadoPagoB2B }> {
     const dataId = query['data.id'];
-    const valida = firmaWebhookMpEsValida({ xSignature, xRequestId, dataId, secret: process.env.MP_WEBHOOK_SECRET ?? '' });
-    if (!valida) {
-      this.logger.warn(`Webhook MP B2B con firma inválida descartado (x-request-id=${xRequestId ?? '?'})`);
+    const v = verificarWebhookMp({ xSignature, xRequestId, dataId, secret: process.env.MP_WEBHOOK_SECRET ?? '', toleranciaS: toleranciaWebhookMp() });
+    if (!v.valida) {
+      this.logger.warn(`Webhook MP B2B descartado por ${v.motivo} (x-request-id=${xRequestId ?? '?'}, antigüedad del ts: ${v.antiguedadS ?? '?'} s)`);
       throw new UnauthorizedException('Firma de webhook inválida');
     }
+    // B-8: se registra para medir cómo llegan los reintentos reales antes de fijar MP_WEBHOOK_TOLERANCIA_S.
+    this.logger.log(`Webhook MP B2B válido (x-request-id=${xRequestId ?? '?'}, antigüedad del ts: ${v.antiguedadS ?? '?'} s)`);
     return { resultado: await this.procesar.ejecutar(dataId) };
   }
 }

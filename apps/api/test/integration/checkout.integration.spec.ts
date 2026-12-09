@@ -446,6 +446,29 @@ describe('Webhook de Mercado Pago (HTTP, firma real — CU-12 A5, RNF-04)', () =
     expect((await orden(pedidoId)).status).toBe('pending');
   });
 
+  it('B-8 · con MP_WEBHOOK_TOLERANCIA_S, un ts más viejo que la ventana → 401 aunque la firma sea válida; sin ella se acepta', async () => {
+    const { pedidoId } = await pedidoPendiente();
+    const paymentId = MercadoPagoFakeAdapter.paymentIdDe(pedidoId);
+    // MP firma `ts` en segundos; uno de hace 20 minutos (un reintento a los 15 min ya estaría afuera de 300 s).
+    const ts = String(Math.floor(Date.now() / 1000) - 20 * 60);
+    const hash = createHmac('sha256', MP_WEBHOOK_SECRET_TEST).update(`id:${paymentId};request-id:req-viejo;ts:${ts};`).digest('hex');
+    const cabeceras = { 'x-signature': `ts=${ts},v1=${hash}`, 'x-request-id': 'req-viejo' };
+    const previo = process.env.MP_WEBHOOK_TOLERANCIA_S;
+    process.env.MP_WEBHOOK_TOLERANCIA_S = '300';
+    try {
+      const r = await ctx.request.post(`/api/v1/webhooks/mercadopago?data.id=${paymentId}`).set(cabeceras);
+      expect(r.status).toBe(401);
+      expect((await orden(pedidoId)).status).toBe('pending');
+    } finally {
+      if (previo === undefined) delete process.env.MP_WEBHOOK_TOLERANCIA_S;
+      else process.env.MP_WEBHOOK_TOLERANCIA_S = previo;
+    }
+    // Por defecto (sin tolerancia) el mismo aviso se procesa: la pasarela confirma el pago.
+    const r = await ctx.request.post(`/api/v1/webhooks/mercadopago?data.id=${paymentId}`).set(cabeceras);
+    expect(r.status).toBe(200);
+    expect((await orden(pedidoId)).status).toBe('paid');
+  });
+
   it('firma válida → 200 y paid; repetirla es idempotente', async () => {
     const { pedidoId, jx } = await pedidoPendiente();
     const paymentId = MercadoPagoFakeAdapter.paymentIdDe(pedidoId);
