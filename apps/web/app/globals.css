@@ -3286,25 +3286,164 @@ main:focus {
   padding: 0.5rem 0.2rem;
 }
 
-/* RFM-01 (V99) · inicio de la APK: accesos grandes, apilados, de al menos 48dp (RNFM-01). */
-.inicio-movil__escuelas,
+/* RFM-01 / RFM-10 (V101) · inicio de la APK. Objetivos de 48dp o más (RNFM-01), una columna a 360px. */
+.inicio-movil {
+  padding-top: 1.25rem;
+  max-width: 40rem;
+}
+.inicio-movil > * + * {
+  margin-top: 1rem;
+}
+.inicio-movil__escuela {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+.inicio-movil > .inicio-movil__rol {
+  margin-top: 0.25rem;
+  font-size: 0.9rem;
+  color: var(--tinta-suave);
+}
+.inicio-movil__principal {
+  min-height: 3.5rem;
+  gap: 0.6rem;
+  justify-content: center;
+  font-size: 1.1rem;
+}
 .inicio-movil__accesos {
   list-style: none;
-  margin: 1rem 0 0;
+  margin: 0;
   padding: 0;
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
   gap: 0.6rem;
 }
-.inicio-movil__escuelas .boton,
 .inicio-movil__accesos .boton {
   min-height: 3rem;
-  flex-wrap: wrap;
-  gap: 0.2rem 0.6rem;
+  height: 100%;
+  padding-inline: 0.75rem;
   justify-content: center;
   text-align: center;
 }
-.inicio-movil__rol {
-  font-size: 0.85rem;
-  font-weight: 500;
-  opacity: 0.9;
+.inicio-movil > .inicio-movil__bloque {
+  margin-top: 1.6rem;
+}
+.inicio-movil__bloque > h2 {
+  font-size: 1.2rem;
+  text-wrap: balance;
+}
+.inicio-movil__subtitulo {
+  margin: 1.2rem 0 0.5rem;
+  font-size: 1rem;
+}
+.inicio-movil .campo__select,
+.inicio-movil__bloque .boton {
+  min-height: 3rem;
+}
+/* Tres cifras por fila a 360px: la etiqueta arriba y el número abajo, para que no se corten. */
+.kpis-movil {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.kpis-movil .dato {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.2rem;
+  padding: 0.7rem 0.6rem;
+}
+.kpis-movil .dato__k {
+  font-size: 0.875rem;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.kpis-movil .dato__v {
+  font-size: 1.4rem;
+  line-height: 1.1;
+}
+.inicio-movil__prestamos {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.inicio-movil__prestamos li {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.75rem 1rem;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--r);
+}
+.inicio-movil__juego {
+  font-weight: 700;
+}
+
+/* RFM-01 (V101) · barra inferior de la APK: destinos al alcance del pulgar, fuera de la barra del sistema. */
+.barra-inferior {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 50;
+  background: var(--superficie);
+  border-top: 1px solid var(--borde);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+.barra-inferior__lista {
+  list-style: none;
+  margin: 0 auto;
+  padding: 0;
+  max-width: 40rem;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.barra-inferior__enlace {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: 3.75rem;
+  padding: 0.35rem 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--tinta-suave);
+  text-decoration: none;
+}
+.barra-inferior__enlace svg {
+  width: 3.5rem;
+  height: 2rem;
+  padding: 0.25rem 0;
+  border-radius: 999px;
+}
+/* Página actual: forma (píldora) y peso de letra, no solo color (WCAG 1.4.1). */
+.barra-inferior__enlace[aria-current='page'] {
+  color: var(--marca-fuerte);
+  font-weight: 700;
+}
+.barra-inferior__enlace[aria-current='page'] svg {
+  background: color-mix(in srgb, var(--marca) 16%, transparent);
+}
+.barra-inferior__enlace:focus-visible {
+  outline: 2px solid var(--marca);
+  outline-offset: -4px;
+  border-radius: var(--r-sm);
+}
+@media (forced-colors: active) {
+  .barra-inferior__enlace[aria-current='page'] span {
+    text-decoration: underline;
+  }
+}
+/* El contenido y el foco nunca quedan tapados por la barra (WCAG 2.4.11). */
+html:has(.barra-inferior) {
+  scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+}
+body:has(.barra-inferior) {
+  padding-bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+}
+body:has(.barra-inferior) .toasts {
+  bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
 }
