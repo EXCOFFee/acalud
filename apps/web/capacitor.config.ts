@@ -9,6 +9,11 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: 'https',
   },
+  plugins: {
+    // Capacitor 8 (V95): con target 36, Android 15+ es edge-to-edge. 'native' deja que el WebView
+    // respete las barras del sistema (la web no usa viewport-fit=cover), sin tocar el CSS.
+    SystemBars: { insetsHandling: 'native' },
+  },
 };
 
 export default config;
