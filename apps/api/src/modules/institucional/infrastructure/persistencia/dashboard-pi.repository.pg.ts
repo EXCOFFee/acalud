@@ -61,26 +61,25 @@ export class DashboardPiRepositoryPg implements DashboardPiRepository {
     const juegosDeLaFlota = `SELECT pc.product_id FROM physical_copies pc WHERE pc.current_subscription_id = $1
                              UNION SELECT pc.product_id FROM physical_loans l JOIN physical_copies pc ON pc.id = l.physical_copy_id WHERE l.subscription_id = $1
                              UNION SELECT gs.product_id FROM game_sessions gs WHERE gs.subscription_id = $1`;
-    // Un PoolClient ejecuta en serie: Promise.all solo ordena el código, no paraleliza.
-    const [niveles, juegos, docentes, plantillas] = await Promise.all([
-      this.client.query<{ id: string; name: string }>(
-        `SELECT DISTINCT lv.id, lv.name FROM levels lv JOIN product_levels pl ON pl.level_id = lv.id WHERE pl.product_id IN (${juegosDeLaFlota}) ORDER BY lv.name`,
-        [suscripcionId],
-      ),
-      this.client.query<{ id: string; name: string }>(`SELECT id, name FROM products WHERE id IN (${juegosDeLaFlota}) ORDER BY lower(name)`, [suscripcionId]),
-      this.client.query<{ id: string; nombre: string }>(
-        `SELECT m.id, COALESCE(u.full_name, m.invited_email) AS nombre
-           FROM institution_members m LEFT JOIN users u ON u.id = m.user_id
-          WHERE m.institution_id = $1
-            AND (m.status = 'active' OR EXISTS (SELECT 1 FROM game_sessions gs WHERE gs.teacher_member_id = m.id))
-          ORDER BY lower(COALESCE(u.full_name, m.invited_email))`,
-        [institucionId],
-      ),
-      this.client.query<{ id: string; version_number: number; title: string }>(
-        `SELECT id, version_number, title FROM pi_form_templates WHERE institution_id = $1 ORDER BY version_number DESC`,
-        [institucionId],
-      ),
-    ]);
+    // V108: una consulta por vez. Este repositorio trabaja sobre UNA conexión (PoolClient, dentro de la
+    // transacción con RLS): ahí un Promise.all no paraleliza nada y pg@9 lo rechaza.
+    const niveles = await this.client.query<{ id: string; name: string }>(
+      `SELECT DISTINCT lv.id, lv.name FROM levels lv JOIN product_levels pl ON pl.level_id = lv.id WHERE pl.product_id IN (${juegosDeLaFlota}) ORDER BY lv.name`,
+      [suscripcionId],
+    );
+    const juegos = await this.client.query<{ id: string; name: string }>(`SELECT id, name FROM products WHERE id IN (${juegosDeLaFlota}) ORDER BY lower(name)`, [suscripcionId]);
+    const docentes = await this.client.query<{ id: string; nombre: string }>(
+      `SELECT m.id, COALESCE(u.full_name, m.invited_email) AS nombre
+         FROM institution_members m LEFT JOIN users u ON u.id = m.user_id
+        WHERE m.institution_id = $1
+          AND (m.status = 'active' OR EXISTS (SELECT 1 FROM game_sessions gs WHERE gs.teacher_member_id = m.id))
+        ORDER BY lower(COALESCE(u.full_name, m.invited_email))`,
+      [institucionId],
+    );
+    const plantillas = await this.client.query<{ id: string; version_number: number; title: string }>(
+      `SELECT id, version_number, title FROM pi_form_templates WHERE institution_id = $1 ORDER BY version_number DESC`,
+      [institucionId],
+    );
     return {
       niveles: niveles.rows.map((x) => ({ id: x.id, nombre: x.name })),
       juegos: juegos.rows.map((x) => ({ id: x.id, titulo: x.name })),

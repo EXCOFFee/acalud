@@ -113,21 +113,21 @@ export class LudotecaRepositoryPg implements LudotecaRepository {
 
   async opcionesDeFiltro(suscripcionId: string): Promise<{ niveles: Opcion[]; materias: Opcion[]; habilidades: Opcion[] }> {
     const productos = `SELECT DISTINCT product_id FROM physical_copies WHERE current_subscription_id = $1`;
-    const [n, m, h] = await Promise.all([
-      this.client.query<{ id: string; name: string }>(
-        `SELECT DISTINCT l.id, l.name, l.display_order FROM product_levels x JOIN levels l ON l.id = x.level_id
-          WHERE x.product_id IN (${productos}) ORDER BY l.display_order`,
-        [suscripcionId],
-      ),
-      this.client.query<{ id: string; name: string }>(
-        `SELECT DISTINCT s.id, s.name FROM product_subjects x JOIN subjects s ON s.id = x.subject_id WHERE x.product_id IN (${productos}) ORDER BY s.name`,
-        [suscripcionId],
-      ),
-      this.client.query<{ id: string; name: string }>(
-        `SELECT DISTINCT k.id, k.name FROM product_soft_skills x JOIN soft_skills k ON k.id = x.soft_skill_id WHERE x.product_id IN (${productos}) ORDER BY k.name`,
-        [suscripcionId],
-      ),
-    ]);
+    // V108: una consulta por vez. Este repositorio trabaja sobre UNA conexión (PoolClient, dentro de la
+    // transacción con RLS): ahí un Promise.all no paraleliza nada y pg@9 lo rechaza.
+    const n = await this.client.query<{ id: string; name: string }>(
+      `SELECT DISTINCT l.id, l.name, l.display_order FROM product_levels x JOIN levels l ON l.id = x.level_id
+        WHERE x.product_id IN (${productos}) ORDER BY l.display_order`,
+      [suscripcionId],
+    );
+    const m = await this.client.query<{ id: string; name: string }>(
+      `SELECT DISTINCT s.id, s.name FROM product_subjects x JOIN subjects s ON s.id = x.subject_id WHERE x.product_id IN (${productos}) ORDER BY s.name`,
+      [suscripcionId],
+    );
+    const h = await this.client.query<{ id: string; name: string }>(
+      `SELECT DISTINCT k.id, k.name FROM product_soft_skills x JOIN soft_skills k ON k.id = x.soft_skill_id WHERE x.product_id IN (${productos}) ORDER BY k.name`,
+      [suscripcionId],
+    );
     const a = (rows: { id: string; name: string }[]): Opcion[] => rows.map((x) => ({ id: x.id, nombre: x.name }));
     return { niveles: a(n.rows), materias: a(m.rows), habilidades: a(h.rows) };
   }

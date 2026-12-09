@@ -21,5 +21,6 @@ export default defineConfig({
     testTimeout: 60_000,
     hookTimeout: 180_000, // arranque del contenedor + aplicación de migraciones
     fileParallelism: false, // un contenedor de Postgres por vez
+    setupFiles: ['test/integration/helpers/avisos-pg.ts'], // V108: falla ante consultas superpuestas en un PoolClient
   },
 });

@@ -22,10 +22,10 @@ export class PerfilPedagogicoRepositoryPg implements PerfilPedagogicoRepository 
     );
     const fila = u.rows[0];
     if (fila === undefined) return null;
-    const [niveles, materias] = await Promise.all([
-      this.db.query<{ id: string }>(`SELECT level_id AS id FROM teacher_profile_levels WHERE teacher_user_id = $1`, [cuentaId]),
-      this.db.query<{ id: string }>(`SELECT subject_id AS id FROM teacher_profile_subjects WHERE teacher_user_id = $1`, [cuentaId]),
-    ]);
+    // V108: en serie. `db` puede ser una sola conexión (la unidad de trabajo le pasa su PoolClient) y ahí
+    // un Promise.all superpone consultas en la misma conexión: pg@9 lo rechaza.
+    const niveles = await this.db.query<{ id: string }>(`SELECT level_id AS id FROM teacher_profile_levels WHERE teacher_user_id = $1`, [cuentaId]);
+    const materias = await this.db.query<{ id: string }>(`SELECT subject_id AS id FROM teacher_profile_subjects WHERE teacher_user_id = $1`, [cuentaId]);
     return {
       nombreCompleto: fila.full_name,
       email: fila.email,
@@ -37,10 +37,8 @@ export class PerfilPedagogicoRepositoryPg implements PerfilPedagogicoRepository 
   }
 
   async catalogo(): Promise<{ niveles: OpcionCatalogo[]; materias: OpcionCatalogo[] }> {
-    const [niveles, materias] = await Promise.all([
-      this.db.query<OpcionCatalogo>(`SELECT id, name AS nombre FROM levels ORDER BY display_order NULLS LAST, name`),
-      this.db.query<OpcionCatalogo>(`SELECT id, name AS nombre FROM subjects ORDER BY name`),
-    ]);
+    const niveles = await this.db.query<OpcionCatalogo>(`SELECT id, name AS nombre FROM levels ORDER BY display_order NULLS LAST, name`);
+    const materias = await this.db.query<OpcionCatalogo>(`SELECT id, name AS nombre FROM subjects ORDER BY name`);
     return { niveles: niveles.rows, materias: materias.rows };
   }
 
