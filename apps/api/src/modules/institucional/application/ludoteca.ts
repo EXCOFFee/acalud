@@ -1,7 +1,8 @@
-import { MembresiaNoActiva, PlantelNoVisible } from '../domain/errores';
+import { EjemplarNoCorresponde, MembresiaNoActiva, PlantelNoVisible } from '../domain/errores';
 import type { Miembro } from '../domain/ports/plantel.repository';
 import type { ReposInstitucional, UnidadDeTrabajoInstitucional } from '../domain/ports/institucion.repository';
 import type {
+  EjemplarEscaneado,
   EjemplarLudoteca,
   FichaLudoteca,
   FiltroCatalogoLudoteca,
@@ -101,6 +102,71 @@ export class VerFichaLudoteca {
         ficha,
         ejemplares: esEncargado ? await repos.ludoteca.ejemplares(s.id, input.productoId) : null,
         tienePrestamoActivo: await repos.ludoteca.tienePrestamoActivo(s.id, m.id, input.productoId),
+      };
+    });
+  }
+}
+
+/** CU-22 A7: acciones que la APK ofrece tras escanear, según rol y estado (V97). */
+export type AccionEjemplar = 'ver_ficha' | 'cargar_sesion' | 'prestar' | 'devolver' | 'reportar';
+
+/**
+ * Las mismas precondiciones que validan los casos de uso destino, para no ofrecer un botón que
+ * después falla: prestar (CU-23: suscripción activa, en la escuela, ni dañado ni retirado),
+ * devolver (CU-24: préstamo abierto, en cualquier estado de la suscripción), reportar (CU-19:
+ * suscripción activa, en estantería y sin ticket abierto) y cargar sesión (CU-26: el préstamo
+ * abierto es de quien escanea). El servidor vuelve a validar todo al ejecutar cada acción.
+ */
+export function accionesEjemplar(
+  rol: 'encargado' | 'docente',
+  estadoSuscripcion: EstadoSuscripcion,
+  e: Pick<EjemplarEscaneado, 'ubicacion' | 'condicion' | 'prestamo' | 'ticketsAbiertos'>,
+  miembroId: string,
+): AccionEjemplar[] {
+  const acciones: AccionEjemplar[] = ['ver_ficha'];
+  if (e.prestamo !== null && e.prestamo.docenteMiembroId === miembroId) acciones.push('cargar_sesion');
+  if (rol !== 'encargado') return acciones;
+  const activa = PRESTAMOS_HABILITADOS.includes(estadoSuscripcion);
+  const enEstanteria = e.ubicacion === 'assigned_to_school';
+  if (activa && enEstanteria && !['damaged', 'retired'].includes(e.condicion)) acciones.push('prestar');
+  if (e.prestamo !== null) acciones.push('devolver');
+  if (activa && enEstanteria && e.ticketsAbiertos.length === 0) acciones.push('reportar');
+  return acciones;
+}
+
+export interface VistaEjemplarEscaneado {
+  rol: 'encargado' | 'docente';
+  producto: { id: string; titulo: string };
+  /** RN-22.2: el detalle físico (código, estados, docente, tickets) solo para el Encargado. */
+  ejemplar: Omit<EjemplarEscaneado, 'productoId' | 'titulo'> | null;
+  /** Préstamo abierto de quien escanea (para cargar la sesión, CU-26). */
+  miPrestamoId: string | null;
+  acciones: AccionEjemplar[];
+}
+
+/**
+ * CU-22 A7 (V97) · Consulta directa de un ejemplar por su asset_code (escaneo en la APK o ingreso
+ * manual). Solo lectura. El código tiene que ser de un ejemplar de la suscripción de ESA escuela:
+ * de otra escuela, del depósito o inexistente responden lo mismo (no revela inventario ajeno).
+ */
+export class ConsultarEjemplarPorCodigo {
+  constructor(private readonly uow: UnidadDeTrabajoInstitucional) {}
+
+  async ejecutar(input: { institucionId: string; usuarioId: string; codigo: string }): Promise<VistaEjemplarEscaneado> {
+    return this.uow.transaccion(async (repos) => {
+      const m = await autorizarMiembroActivo(repos, input.institucionId, input.usuarioId);
+      const s = await repos.ludoteca.suscripcion(input.institucionId);
+      if (s === null || !CON_LUDOTECA.includes(s.estado)) throw new EjemplarNoCorresponde();
+      const e = await repos.ludoteca.ejemplarPorCodigo(s.id, input.codigo);
+      if (e === null) throw new EjemplarNoCorresponde();
+      const { productoId, titulo, ...fisico } = e;
+      const miPrestamoId = e.prestamo !== null && e.prestamo.docenteMiembroId === m.id ? e.prestamo.id : null;
+      return {
+        rol: m.rol,
+        producto: { id: productoId, titulo },
+        ejemplar: m.rol === 'encargado' ? fisico : null,
+        miPrestamoId,
+        acciones: accionesEjemplar(m.rol, s.estado, e, m.id),
       };
     });
   }

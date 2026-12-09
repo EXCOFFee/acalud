@@ -49,6 +49,17 @@ export class PlantelNoVisible extends ErrorDeDominio {
   }
 }
 
+/**
+ * CU-22 A7 (V97): el código escaneado no es de un ejemplar de la ludoteca activa de esa escuela
+ * (no existe, es de otra escuela, está en el depósito o la escuela no tiene ludoteca). → 404
+ */
+export class EjemplarNoCorresponde extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super('Este ejemplar no corresponde a la ludoteca activa');
+  }
+}
+
 /** CU-21: el miembro no existe en esa institución. → 404. */
 export class MiembroNoEncontrado extends ErrorDeDominio {
   readonly clase = 'BUSINESS_RULE' as const;

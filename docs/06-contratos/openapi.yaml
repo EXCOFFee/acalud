@@ -2586,6 +2586,86 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '404': { $ref: '#/components/responses/Problem404' }
+  /instituciones/{institucion_id}/ludoteca/ejemplares/{codigo}:
+    get:
+      tags: [institucional]
+      summary: Consultar un ejemplar por su código patrimonial (CU-22 v2.5 A7, escaneo en la APK)
+      description: >
+        Escaneo QR / Code 128 del asset_code en la APK, o ingreso manual (RNFM-04). El código tiene
+        que ser de un ejemplar de la suscripción de esa escuela; si no existe, es de otra escuela o
+        está en el depósito, 404 ejemplar-no-corresponde (no revela inventario ajeno). Devuelve el
+        juego para abrir su ficha y las acciones permitidas según rol y estado (V97). RN-22.2: el
+        detalle físico solo para el Encargado. RN-01: sin datos comerciales.
+      operationId: consultarEjemplarPorCodigo
+      parameters:
+        - name: institucion_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: codigo
+          in: path
+          required: true
+          description: asset_code ACA-[SKU]-[NNNN] (sin distinguir mayúsculas).
+          schema: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9-]{2,59}$' }
+      responses:
+        '200':
+          description: Ejemplar de la ludoteca de la escuela
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rol, producto, ejemplar, mi_prestamo_id, acciones]
+                properties:
+                  rol: { type: string, enum: [encargado, docente] }
+                  producto:
+                    type: object
+                    required: [id, titulo]
+                    properties:
+                      id: { type: string, format: uuid }
+                      titulo: { type: string }
+                  ejemplar:
+                    description: Solo para el Encargado (RN-22.2); null para el docente.
+                    type: [object, 'null']
+                    required: [id, codigo, ubicacion, condicion, prestamo, tickets_abiertos]
+                    properties:
+                      id: { type: string, format: uuid }
+                      codigo: { type: string }
+                      ubicacion: { type: string }
+                      condicion: { type: string }
+                      prestamo:
+                        type: [object, 'null']
+                        required: [id, docente, curso, desde]
+                        properties:
+                          id: { type: string, format: uuid }
+                          docente: { type: [string, 'null'] }
+                          curso: { type: string }
+                          desde: { type: string, format: date-time }
+                      tickets_abiertos:
+                        type: array
+                        items:
+                          type: object
+                          required: [tipo, estado]
+                          properties:
+                            tipo: { type: string }
+                            estado: { type: string }
+                  mi_prestamo_id:
+                    description: Préstamo abierto de quien escanea (para cargar la sesión, CU-26).
+                    type: [string, 'null']
+                    format: uuid
+                  acciones:
+                    type: array
+                    items: { type: string, enum: [ver_ficha, cargar_sesion, prestar, devolver, reportar] }
+        '401': { $ref: '#/components/responses/Problem401' }
+        '403':
+          description: 'A1: invitación pendiente (type urn:acalud:problema:invitacion-pendiente) o miembro revocado (urn:acalud:problema:miembro-revocado)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404':
+          description: 'Institución ajena, o el código no es de la ludoteca activa (type urn:acalud:problema:ejemplar-no-corresponde)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /instituciones/{institucion_id}/ludoteca/prestamos/formulario:
     get:
       tags: [institucional]

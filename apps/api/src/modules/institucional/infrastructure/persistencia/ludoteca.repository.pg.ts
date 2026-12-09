@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 import type {
+  EjemplarEscaneado,
   EjemplarLudoteca,
   FichaLudoteca,
   FiltroCatalogoLudoteca,
@@ -187,6 +188,51 @@ export class LudotecaRepositoryPg implements LudotecaRepository {
       prestamo: x.loaned_at ? { docente: x.docente, curso: x.course_group ?? '', desde: x.loaned_at } : null,
       ticketsAbiertos: x.tickets ?? [],
     }));
+  }
+
+  async ejemplarPorCodigo(suscripcionId: string, codigo: string): Promise<EjemplarEscaneado | null> {
+    const r = await this.client.query<{
+      id: string;
+      asset_code: string;
+      product_id: string;
+      titulo: string;
+      location_status: string;
+      condition_status: string;
+      prestamo_id: string | null;
+      teacher_member_id: string | null;
+      docente: string | null;
+      course_group: string | null;
+      loaned_at: Date | null;
+      tickets: { tipo: string; estado: string }[] | null;
+    }>(
+      `SELECT pc.id, pc.asset_code, pc.product_id, p.name AS titulo, pc.location_status, pc.condition_status,
+              l.id AS prestamo_id, l.teacher_member_id, COALESCE(u.full_name, m.invited_email) AS docente,
+              l.course_group, l.loaned_at,
+              (SELECT json_agg(json_build_object('tipo', t.ticket_type, 'estado', t.status))
+                 FROM service_tickets t WHERE t.physical_copy_id = pc.id AND t.status <> 'closed') AS tickets
+         FROM physical_copies pc
+         JOIN products p ON p.id = pc.product_id
+         LEFT JOIN physical_loans l ON l.physical_copy_id = pc.id AND l.returned_at IS NULL
+         LEFT JOIN institution_members m ON m.id = l.teacher_member_id
+         LEFT JOIN users u ON u.id = m.user_id
+        WHERE pc.current_subscription_id = $1 AND upper(pc.asset_code) = upper($2)`,
+      [suscripcionId, codigo],
+    );
+    const x = r.rows[0];
+    if (x === undefined) return null;
+    return {
+      id: x.id,
+      codigo: x.asset_code,
+      productoId: x.product_id,
+      titulo: x.titulo,
+      ubicacion: x.location_status,
+      condicion: x.condition_status,
+      prestamo:
+        x.prestamo_id !== null && x.teacher_member_id !== null && x.loaned_at !== null
+          ? { id: x.prestamo_id, docenteMiembroId: x.teacher_member_id, docente: x.docente, curso: x.course_group ?? '', desde: x.loaned_at }
+          : null,
+      ticketsAbiertos: x.tickets ?? [],
+    };
   }
 
   async tienePrestamoActivo(suscripcionId: string, miembroId: string, productoId: string): Promise<boolean> {

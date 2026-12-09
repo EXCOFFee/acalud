@@ -145,6 +145,76 @@ describe('CU-22 · estados de la ludoteca (A2, A3)', () => {
   });
 });
 
+describe('CU-22 A7 · consulta por código escaneado en la APK (V97)', () => {
+  const NO_CORRESPONDE = 'Este ejemplar no corresponde a la ludoteca activa';
+  const escanear = (inst: string, codigo: string, token: string) =>
+    ctx.request.get(`/api/v1/instituciones/${inst}/ludoteca/ejemplares/${encodeURIComponent(codigo)}`).set(bearer(token));
+  const codigoDe = async (copiaId: string | undefined) =>
+    (await ctx.pg.query<{ asset_code: string }>(`SELECT asset_code FROM physical_copies WHERE id = $1`, [copiaId])).rows[0]!.asset_code;
+
+  it('encargado: juego, detalle físico y acciones según estado; sin distinguir mayúsculas y sin datos comerciales', async () => {
+    const e = await escuelaConLudoteca();
+    const prestamoId = (await ctx.pg.query<{ id: string }>(`SELECT id FROM physical_loans WHERE physical_copy_id = $1`, [e.f2])).rows[0]!.id;
+
+    const prestado = await escanear(e.institucionId, (await codigoDe(e.f2)).toLowerCase(), e.encargado.token);
+    expect(prestado.status).toBe(200);
+    expect(prestado.body).toMatchObject({
+      rol: 'encargado',
+      producto: { id: e.fr },
+      ejemplar: { id: e.f2, codigo: await codigoDe(e.f2), ubicacion: 'on_loan', condicion: 'intact', prestamo: { id: prestamoId, curso: '4.º B' } },
+      mi_prestamo_id: null,
+      acciones: ['ver_ficha', 'devolver'],
+    });
+
+    const libre = await escanear(e.institucionId, ` ${await codigoDe(e.f1)} `, e.encargado.token);
+    expect(libre.body.acciones).toEqual(['ver_ficha', 'prestar', 'reportar']);
+    expect(JSON.stringify(libre.body)).not.toMatch(/price|precio|stock|descuento/);
+  });
+
+  it('docente (RN-22.2): sin detalle físico; con su préstamo puede cargar la sesión', async () => {
+    const e = await escuelaConLudoteca();
+    const prestamoId = (await ctx.pg.query<{ id: string }>(`SELECT id FROM physical_loans WHERE physical_copy_id = $1`, [e.f2])).rows[0]!.id;
+    const suyo = await escanear(e.institucionId, await codigoDe(e.f2), e.docente.token);
+    expect(suyo.body).toEqual({
+      rol: 'docente',
+      producto: { id: e.fr, titulo: expect.any(String) },
+      ejemplar: null,
+      mi_prestamo_id: prestamoId,
+      acciones: ['ver_ficha', 'cargar_sesion'],
+    });
+    const otro = await escanear(e.institucionId, await codigoDe(e.f1), e.docente.token);
+    expect(otro.body).toMatchObject({ ejemplar: null, mi_prestamo_id: null, acciones: ['ver_ficha'] });
+  });
+
+  it('código de otra escuela, del depósito, inexistente o malformado → 404 con el texto del CU', async () => {
+    const e = await escuelaConLudoteca();
+    const otra = await escuelaConLudoteca();
+    const deposito = await b2b.juego('Solo en depósito', 1);
+    const codigoDeposito = (await ctx.pg.query<{ asset_code: string }>(`SELECT asset_code FROM physical_copies WHERE product_id = $1`, [deposito])).rows[0]!.asset_code;
+    for (const codigo of [await codigoDe(otra.f1), codigoDeposito, 'ACA-NOEXISTE-0001', 'x', "ACA-1' OR '1'='1"]) {
+      const res = await escanear(e.institucionId, codigo, e.encargado.token);
+      expect(res.status).toBe(404);
+      expect(res.body).toMatchObject({ type: 'urn:acalud:problema:ejemplar-no-corresponde', detail: NO_CORRESPONDE });
+    }
+  });
+
+  it('A3: en mora solo consulta y devolución', async () => {
+    const e = await escuelaConLudoteca();
+    await ctx.pg.query(`UPDATE subscriptions SET status = 'past_due' WHERE id = $1`, [e.suscripcionId]);
+    expect((await escanear(e.institucionId, await codigoDe(e.f1), e.encargado.token)).body.acciones).toEqual(['ver_ficha']);
+    expect((await escanear(e.institucionId, await codigoDe(e.f2), e.encargado.token)).body.acciones).toEqual(['ver_ficha', 'devolver']);
+  });
+
+  it('A1: invitación pendiente → 403; cuenta ajena a la escuela → 404; sin sesión → 401', async () => {
+    const e = await escuelaConLudoteca();
+    const codigo = await codigoDe(e.f1);
+    const invitado = await miembro(e.institucionId, 'invited');
+    expect((await escanear(e.institucionId, codigo, invitado.token)).body.type).toBe('urn:acalud:problema:invitacion-pendiente');
+    expect((await escanear(e.institucionId, codigo, (await b2b.cuenta()).token)).status).toBe(404);
+    expect((await ctx.request.get(`/api/v1/instituciones/${e.institucionId}/ludoteca/ejemplares/${codigo}`)).status).toBe(401);
+  });
+});
+
 describe('CU-22 · A1 y A5 membresías', () => {
   it('invitación pendiente → 403 con el type para ofrecer aceptarla; revocado → 403; ajeno → 404', async () => {
     const e = await escuelaConLudoteca();

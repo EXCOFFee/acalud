@@ -65,6 +65,19 @@ export interface EjemplarLudoteca {
   ticketsAbiertos: { tipo: string; estado: string }[];
 }
 
+/** CU-22 A7 (V97): un ejemplar leído por su asset_code (escaneo QR / Code 128 o ingreso manual). */
+export interface EjemplarEscaneado {
+  id: string;
+  codigo: string;
+  productoId: string;
+  titulo: string;
+  ubicacion: string;
+  condicion: string;
+  /** Préstamo abierto (physical_loans sin devolver), si lo hay. */
+  prestamo: { id: string; docenteMiembroId: string; docente: string | null; curso: string; desde: Date } | null;
+  ticketsAbiertos: { tipo: string; estado: string }[];
+}
+
 export interface LudotecaRepository {
   /** A5: escuelas donde el usuario tiene membresía activa (cualquier rol). */
   membresiasActivas(usuarioId: string): Promise<MembresiaEscuela[]>;
@@ -78,6 +91,8 @@ export interface LudotecaRepository {
   cantidadEjemplares(suscripcionId: string): Promise<number>;
   ficha(suscripcionId: string, productoId: string): Promise<FichaLudoteca | null>;
   ejemplares(suscripcionId: string, productoId: string): Promise<EjemplarLudoteca[]>;
+  /** A7: el ejemplar de ESTA suscripción con ese código (sin distinguir mayúsculas); null si no es de la escuela. */
+  ejemplarPorCodigo(suscripcionId: string, codigo: string): Promise<EjemplarEscaneado | null>;
   /** Paso 7 (docente): ¿tiene un préstamo abierto de ese juego? (acceso a CU-26). */
   tienePrestamoActivo(suscripcionId: string, miembroId: string, productoId: string): Promise<boolean>;
 }

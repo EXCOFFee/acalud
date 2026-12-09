@@ -52,7 +52,7 @@ import { ExportarReportePi } from '../application/exportar-reporte-pi';
 import { RegistrarSesionAulica, VerDetalleMiSesion, VerFormularioSesion, VerMisSesiones } from '../application/sesiones-aulicas';
 import { PublicarVersionPi, VerCuestionarioPi, VerVersionPi } from '../application/cuestionario-pi';
 import { RegistrarDevolucion, RegistrarPrestamo, VerFormularioPrestamo, VerPrestamos } from '../application/prestamos';
-import { VerCatalogoLudoteca, VerFichaLudoteca, VerMisEscuelas } from '../application/ludoteca';
+import { ConsultarEjemplarPorCodigo, VerCatalogoLudoteca, VerFichaLudoteca, VerMisEscuelas } from '../application/ludoteca';
 import { AdminSuscripcionesController } from './http/admin-suscripciones.controller';
 import { AdminTicketsController } from './http/admin-tickets.controller';
 import { AdminRecuperosController } from './http/admin-recuperos.controller';
@@ -395,6 +395,11 @@ function leerEmisorAcalud(): DatosEmisorAcalud {
     {
       provide: VerFichaLudoteca,
       useFactory: (uow: UnidadDeTrabajoInstitucional): VerFichaLudoteca => new VerFichaLudoteca(uow),
+      inject: [UOW_INSTITUCIONAL],
+    },
+    {
+      provide: ConsultarEjemplarPorCodigo,
+      useFactory: (uow: UnidadDeTrabajoInstitucional): ConsultarEjemplarPorCodigo => new ConsultarEjemplarPorCodigo(uow),
       inject: [UOW_INSTITUCIONAL],
     },
     {
