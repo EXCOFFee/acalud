@@ -1556,29 +1556,71 @@ a {
   }
 }
 
-/* CU-31 · listado de etiquetas (asset_code). */
-.etiquetas__lista {
-  columns: 3 12rem;
+/* CU-31 paso 10 + CU-22 A7 (V98) · hoja de etiquetas: QR + Code 128 + texto legible por caja. */
+.hoja-etiquetas__grilla {
+  list-style: none;
   margin: 0;
-  padding-left: 1.4rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 0.6rem;
+}
+.etiqueta-caja {
+  /* QR y texto arriba; el Code 128 abajo, a todo el ancho: con un código de ~16 caracteres
+     necesita ancho para que la barra mínima no baje de ~0,25 mm impresa. */
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  /* Margen blanco alrededor de los símbolos (zona silenciosa que piden los lectores). */
+  padding: 0.75rem 1.25rem;
+  border: 1px dashed var(--borde, #b9b3c9);
+  border-radius: 0.4rem;
+  /* Siempre clara, también en modo oscuro: el escáner necesita negro sobre blanco. */
+  color-scheme: light;
+  background: #fff;
+  color: #000;
+  /* Una etiqueta nunca queda partida entre dos hojas. */
+  break-inside: avoid;
+}
+.etiqueta-caja__qr {
+  width: 5.5rem;
+  height: 5.5rem;
+}
+.etiqueta-caja__codigo {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
 }
-/* Al imprimir, solo el listado de etiquetas (paso 10, RNF-01). */
+.etiqueta-caja__barras {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 3rem;
+}
+/* Al imprimir, solo la hoja de etiquetas (paso 10, RNF-01), en negro sobre blanco. */
 @media print {
-  body:has(.etiquetas) * {
+  body:has(.hoja-etiquetas) * {
     visibility: hidden;
   }
-  .etiquetas,
-  .etiquetas * {
+  .hoja-etiquetas,
+  .hoja-etiquetas * {
     visibility: visible;
   }
-  .etiquetas {
+  .hoja-etiquetas {
     position: absolute;
     inset: 0 auto auto 0;
     width: 100%;
   }
-  .etiquetas__acciones {
+  .hoja-etiquetas__grilla {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4mm;
+  }
+  .etiqueta-caja {
+    border-color: #000;
+  }
+  .hoja-etiquetas__acciones {
     display: none !important;
   }
 }
