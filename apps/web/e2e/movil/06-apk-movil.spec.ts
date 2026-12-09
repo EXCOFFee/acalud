@@ -54,6 +54,19 @@ function ludotecaConCaja(email: string): { codigo: string; titulo: string } {
   return { codigo, titulo };
 }
 
+/** RNFM-01: cada pantalla de la APK pasa axe con WCAG 2.2 AA (incluye el tamaño de los objetivos táctiles). */
+const accesible = (page: Page, donde: string): Promise<void> => sinViolacionesGraves(page, donde, { wcag22: true });
+
+/**
+ * Espera a que la pantalla termine de cargar: título visible y sin un «Cargando…» a la vista.
+ * Solo cuentan los visibles: un diálogo cerrado (por ejemplo, el detalle de Mis sesiones) puede
+ * tener el suyo adentro, oculto también para el lector de pantalla.
+ */
+async function pantallaLista(page: Page): Promise<void> {
+  await expect(page.locator('h1')).toBeVisible();
+  await expect(page.locator('.estado-carga:visible')).toHaveCount(0);
+}
+
 const sinScrollHorizontal = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
 test.describe('APK · build móvil (Módulo B)', () => {
@@ -64,7 +77,7 @@ test.describe('APK · build móvil (Módulo B)', () => {
     await expect(page.getByRole('link', { name: 'Creá una' })).toHaveCount(0);
     await expect(page.getByText('Pedile a tu escuela que te invite')).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Secciones de la app' })).toHaveCount(0); // sin sesión, sin barra
-    await sinViolacionesGraves(page, '/login (APK)');
+    await accesible(page, '/login (APK)');
     expect(await sinScrollHorizontal(page)).toBe(true);
 
     await enviarIngreso(page, email);
@@ -91,7 +104,7 @@ test.describe('APK · build móvil (Módulo B)', () => {
     // RFM-01: barra inferior con la sección actual marcada.
     const barra = page.getByRole('navigation', { name: 'Secciones de la app' });
     await expect(barra.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page');
-    await sinViolacionesGraves(page, '/app');
+    await accesible(page, '/app');
     expect(await sinScrollHorizontal(page)).toBe(true);
     await page.setViewportSize({ width: 360, height: 760 }); // el celular más angosto de los criterios móviles
     expect(await sinScrollHorizontal(page)).toBe(true);
@@ -173,7 +186,7 @@ test.describe('APK · build móvil (Módulo B)', () => {
     await expect(page.getByText('En estantería')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Prestar esta caja' })).toHaveAttribute('href', /ejemplar=/);
     await expect(page.getByRole('link', { name: 'Ver la ficha del juego' })).toBeVisible();
-    await sinViolacionesGraves(page, '/app/escanear');
+    await accesible(page, '/app/escanear');
     await page.setViewportSize({ width: 360, height: 760 });
     expect(await sinScrollHorizontal(page)).toBe(true);
   });
@@ -208,6 +221,7 @@ test.describe('APK · build móvil (Módulo B)', () => {
     await expect(page.locator('.alerta--error')).toHaveText('Se requiere conexión a internet para registrar préstamos físicos.');
     expect(prestamosDeLaCaja()).toBe('0');
     await expect(page.getByLabel('Curso / División *')).toHaveValue('4° B');
+    await accesible(page, 'préstamo sin conexión');
 
     await context.setOffline(false);
     await page.getByRole('button', { name: 'Confirmar Salida Física' }).click();
@@ -226,10 +240,48 @@ test.describe('APK · build móvil (Módulo B)', () => {
     await dialogo.getByRole('button', { name: 'Confirmar Devolución Física' }).click();
     await expect(dialogo.locator('.alerta--error')).toHaveText('Se requiere conexión a internet para registrar préstamos físicos.');
     expect(sql(`SELECT count(*) FROM physical_loans l JOIN physical_copies c ON c.id = l.physical_copy_id WHERE c.asset_code = '${caja.codigo}' AND l.returned_at IS NULL`)).toBe('1');
+    await accesible(page, 'diálogo de devolución sin conexión');
 
     await context.setOffline(false);
     await dialogo.getByRole('button', { name: 'Confirmar Devolución Física' }).click();
     await expect(page.getByText(`${caja.titulo} (${caja.codigo}) ya se encuentra disponible nuevamente`)).toBeVisible();
+  });
+
+  test('RNFM-01 · cada pantalla del Módulo B en la APK pasa axe (WCAG 2.2 AA) y entra en 360 px', async ({ page, request }) => {
+    const email = await cuentaNueva(request, 'a11y-apk');
+    const caja = ludotecaConCaja(email);
+    await page.setViewportSize({ width: 360, height: 760 });
+    await enviarIngreso(page, email);
+    await expect(page).toHaveURL(/\/app$/);
+
+    const revisar = async (donde: string): Promise<void> => {
+      await pantallaLista(page);
+      await accesible(page, donde);
+      expect(await sinScrollHorizontal(page), `scroll horizontal en ${donde}`).toBe(true);
+    };
+    const inicio = page.getByRole('navigation', { name: 'Secciones de la app' }).getByRole('link', { name: 'Inicio' });
+    const accesos = page.getByRole('navigation', { name: 'Accesos de la ludoteca' });
+
+    for (const acceso of ['Catálogo de juegos', 'Mis sesiones', 'Préstamos y devoluciones', 'Servicio técnico', 'Invitaciones']) {
+      await inicio.click();
+      await expect(page).toHaveURL(/\/app(\?|$)/);
+      await accesos.getByRole('link', { name: acceso }).click();
+      await revisar(acceso);
+    }
+
+    // La ficha del juego y el ticket precargado, que se abren desde el escaneo.
+    await page.getByRole('navigation', { name: 'Secciones de la app' }).getByRole('link', { name: 'Escanear' }).click();
+    await page.getByLabel('Código de la caja').fill(caja.codigo);
+    await page.getByRole('button', { name: 'Buscar la caja' }).click();
+    await expect(page.getByRole('heading', { name: caja.titulo })).toBeVisible();
+    await page.getByRole('link', { name: 'Ver la ficha del juego' }).click();
+    await revisar('ficha del juego');
+
+    await page.goBack();
+    await page.getByLabel('Código de la caja').fill(caja.codigo);
+    await page.getByRole('button', { name: 'Buscar la caja' }).click();
+    await page.getByRole('link', { name: 'Reportar un problema' }).click();
+    await revisar('nuevo ticket desde el escaneo');
   });
 
   test('CU-26 A8 · si se corta la señal al guardar la sesión, el reintento usa la misma clave y no la duplica', async ({ page, request }) => {
@@ -258,6 +310,7 @@ test.describe('APK · build móvil (Módulo B)', () => {
     await page.getByLabel('Duración (minutos) *').fill('40');
     await page.locator('.estrellas label', { hasText: '4 de 5' }).click(); // se toca la estrella, como en el teléfono
     await expect(page.getByRole('radio', { name: '4 de 5' })).toBeChecked();
+    await accesible(page, 'sesión precargada desde el escáner');
 
     // El primer envío llega al servidor, pero la respuesta se pierde (como un corte de señal).
     const claves: string[] = [];
@@ -273,6 +326,7 @@ test.describe('APK · build móvil (Módulo B)', () => {
     await page.getByRole('button', { name: 'Guardar Sesión' }).click();
     await expect(page.getByText('No pudimos conectar. Tus respuestas siguen acá: intentá nuevamente.')).toBeVisible();
     await expect(page.getByLabel('Alumnos (aprox.) *')).toHaveValue('24');
+    await accesible(page, 'sesión tras el corte de señal');
 
     await page.getByRole('button', { name: 'Guardar Sesión' }).click();
     await expect(page.getByText('¡Sesión registrada con éxito!')).toBeVisible();
