@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Ficha de la marca (.marca__ficha): cuadrado violeta inclinado -8° con sombra interior abajo a
+       la derecha. Colores del token de marca en claro (#8a00c2) y en oscuro (#e9b3ff), sombra al 12 %. -->
+  <style>
+    .base { fill: #7900ab; }
+    .cara { fill: #8a00c2; }
+    @media (prefers-color-scheme: dark) {
+      .base { fill: #cd9ee0; }
+      .cara { fill: #e9b3ff; }
+    }
+  </style>
+  <defs>
+    <clipPath id="ficha">
+      <rect x="3" y="3" width="26" height="26" rx="7.5" transform="rotate(-8 16 16)" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#ficha)">
+    <rect class="base" width="32" height="32" />
+    <rect class="cara" x="-1.5" y="-1.5" width="26" height="26" rx="7.5" transform="rotate(-8 16 16)" />
+  </g>
+</svg>

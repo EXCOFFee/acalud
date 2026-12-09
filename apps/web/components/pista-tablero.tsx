@@ -29,7 +29,7 @@ export function PistaTablero() {
         {PASOS.map((paso, i) => (
           <li key={paso.titulo} className="pista__paso">
             <span className="pista__numero">{i + 1}</span>
-            <h3 className="pista__titulo">{paso.titulo}</h3>
+            <h2 className="pista__titulo">{paso.titulo}</h2>
             <p className="pista__texto">{paso.texto}</p>
           </li>
         ))}

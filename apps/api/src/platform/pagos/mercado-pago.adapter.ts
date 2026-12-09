@@ -11,7 +11,7 @@ const BASE_URL = 'https://api.mercadopago.com';
 
 export interface ConfigMercadoPago {
   readonly accessToken: string;
-  /** Base pública del frontend, para armar `back_urls` (ej: https://acalud.vercel.app). */
+  /** Base pública del frontend, para armar `back_urls` (ej: https://acalud-web.vercel.app). */
   readonly webBaseUrl: string;
   /** URL pública y completa del webhook (ej: https://acalud-api.onrender.com/api/v1/webhooks/mercadopago). */
   readonly notificationUrl: string;
