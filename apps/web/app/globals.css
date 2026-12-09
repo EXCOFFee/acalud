@@ -103,6 +103,10 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* V110 (CLS): el lugar de la barra de desplazamiento queda siempre reservado. Sin esto, cuando la
+     página pasa a ser más alta que la ventana aparece la barra, el ancho útil baja ~15 px y todo el
+     contenido centrado se corre (0,24 de CLS en el catálogo de escritorio). */
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -2169,6 +2173,17 @@ main:focus {
   flex-direction: column;
   gap: 1rem;
   padding: 0 1rem 1rem;
+}
+/* V110 (CLS): mientras llegan niveles, materias y habilidades se reserva su lugar (hoy ~485 px con la
+   columna de 17rem); así los criterios numéricos no saltan medio panel hacia abajo. */
+.grupos-chips-reserva {
+  min-height: 30rem;
+}
+/* V110 (CLS): la zona de resultados no arranca vacía y corta: el pie no queda a la vista mientras
+   cargan los juegos y no salta cuando llegan. svh (no dvh) para que no cambie al mostrar u ocultar
+   la barra del navegador en el celular. */
+.catalogo-resultados {
+  min-height: 80svh;
 }
 .grupo-chips,
 .grupo-numeros,

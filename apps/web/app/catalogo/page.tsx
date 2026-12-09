@@ -30,7 +30,8 @@ const sinPagina = (f: FiltroCatalogo): FiltroCatalogo => ({ ...f, pagina: undefi
 /** CU-07 (v2) · Explorar y Filtrar Catálogo Curado. */
 export default function CatalogoPage() {
   const uid = useId();
-  const [maestros, setMaestros] = useState<FiltrosCatalogo | null>(null);
+  // undefined = todavía cargando (se reserva su lugar, V110); null = no se pudieron traer.
+  const [maestros, setMaestros] = useState<FiltrosCatalogo | null | undefined>(undefined);
   const [borrador, setBorrador] = useState<FiltroCatalogo>({});
   const [aplicado, setAplicado] = useState<FiltroCatalogo | null>(null);
   const [resultado, setResultado] = useState<ListadoJuegos | null>(null);
@@ -172,6 +173,7 @@ export default function CatalogoPage() {
             <details ref={panel} className="panel-filtros">
               <summary>Filtros{activos.length > 0 ? ` (${activos.length} activos)` : ''}</summary>
               <div className="panel-filtros__cuerpo">
+                {maestros === undefined ? <div className="grupos-chips-reserva" aria-hidden="true" /> : null}
                 {GRUPOS.map((g) => {
                   const opciones = maestros?.[g.origen] ?? [];
                   if (opciones.length === 0) return null;
