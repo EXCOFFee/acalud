@@ -12,7 +12,7 @@
 - Todo lo que se construya tiene que estar respaldado por un CU v2 o por una decisión escrita (V1–V13).
 - Todo lo que un CU v2 exige tiene que terminar existiendo.
 
-**Última actualización:** 2026-12-02. Matriz inicial: todavía no se implementó ningún CU v2.
+**Última actualización:** 2026-12-09. Los 37 CU web están en producción y se sumó la APK (sección 7, decisiones V95–V104).
 
 ---
 
@@ -354,7 +354,81 @@ Rama: `v2/fase2-esquema`. Todavía no está en `main`, así que no se aplicó en
 
 ---
 
-## 7. Cómo se mantiene esta matriz
+## 7. APK «Acalud Ludoteca»: CU v2.5, RFM y RNFM → implementación
+
+**Fuentes:**
+- Los 36 CU v2.5 de `docs_2.0/Acalud_Apk/CUv2/`, del 08/12/2026. Cambian 11: CU-02, 03, 19, 21, 22, 23, 24, 26, 27, 28 y 31.
+- Las definiciones de RFM-01 a RFM-10 y RNFM-01 a RNFM-08, en `docs_2.0/Definiciones de Arquitectura APK (actualizado 2026-12-07).docx`, secciones 3 y 4.
+- El «Diseño de Arquitectura Beta2», con ADR-001 a ADR-008.
+
+**En criollo:** la APK no repite la web. Es la misma aplicación del Módulo B, empaquetada con Capacitor 8 (ADR-001; el documento original decía 7, ver V95). Suma solo lo que un celular aporta:
+- escanear la etiqueta de cada caja;
+- guardar el token en el Keystore;
+- bloquear préstamos y devoluciones sin conexión.
+
+Las reglas siguen en el servidor (RNFM-07). Por eso la mayoría de los requisitos se cumplen con pantallas que ya existían y una sola ruta nueva de API (V97).
+
+**Pruebas que se citan abajo:**
+- `auth.it`: `apps/api/test/integration/auth.integration.spec.ts`.
+- `catalogo.it`: `apps/api/test/integration/ludoteca-catalogo.integration.spec.ts`.
+- `sesiones.it`: `apps/api/test/integration/sesiones-aulicas.integration.spec.ts`.
+- `e2e-apk`: `apps/web/e2e/movil/06-apk-movil.spec.ts`, el build móvil en un navegador con tamaño de celular contra la API local.
+- `podar`: `apps/web/scripts/podar-movil.test.mjs`.
+- Unitarias: `apps/web/lib/{token-sesion,inicio-movil,escaner,conexion}.test.ts`.
+
+### 7.1 Los 11 CU que cambian en v2.5
+
+| CU | Flujo nuevo | Decisiones | Avance |
+|---|---|---|---|
+| CU-02 | A8: el ingreso por la APK es solo para Docentes y Encargados (cuenta con membresía `active` o `invited`, y que no sea admin). Si no cumple: 403 con el texto literal | V96, V99 | Hecho · `auth.it`, `e2e-apk` |
+| CU-03 | A6: al cerrar sesión se borran el token del Keystore y el estado local, aunque falle la red, y también ante cualquier 401 | V100 | Hecho · `token-sesion.test.ts`, `e2e-apk` |
+| CU-19 | Abrir tickets desde la APK, precargados desde el escaneo o desde una devolución con daño | V99, V103 | Hecho · `e2e-apk` (pantalla web incluida en el paquete) |
+| CU-21 | A3: aceptar o rechazar invitaciones desde la APK | V99 | Hecho · `podar` (`/invitaciones` está en el paquete) |
+| CU-22 | A7: escanear el `asset_code` (QR o Code 128), con alternativa manual | V97, V102 | Hecho · `catalogo.it`, `escaner.test.ts`, `e2e-apk` |
+| CU-23 | A8: préstamo desde el escaneo, solo con conexión | V103 | Hecho · `e2e-apk` |
+| CU-24 | A8: devolución desde el escaneo, solo con conexión, y derivación a CU-19 | V103 | Hecho · `e2e-apk` |
+| CU-26 | A8: sesión precargada desde el escaneo; la `Idempotency-Key` se mantiene entre reintentos | 0041, V103 | Hecho · `sesiones.it`, `e2e-apk` (respuesta cortada después de que el servidor guardó: queda una sola sesión) |
+| CU-27 | Consulta de Mis sesiones desde la APK | V99 | Hecho · `podar` |
+| CU-28 | Vista operativa resumida en el celular (el tablero completo sigue en la web) | V101 | Hecho · `inicio-movil.test.ts`, `e2e-apk` |
+| CU-31 | Paso 10: etiquetas con QR y Code 128 | V98 | Hecho · `apps/web/e2e/04-backoffice.spec.ts` |
+
+### 7.2 Requisitos funcionales móviles (RFM)
+
+| RFM | Qué pide | Cómo se cumple | Decisiones | Estado |
+|---|---|---|---|---|
+| RFM-01 | Ingreso seguro, contexto con varias escuelas y cierre de sesión | `POST /auth/sesion` con `cliente:'apk'`, token opaco revocable (ADR-004) guardado en el Keystore, selector de escuela que se recuerda, y purga al salir | V96, V99, V100, V101 | Cumplido |
+| RFM-02 | Invitaciones pendientes | Pantalla `/invitaciones` de CU-21 dentro del paquete | V99 | Cumplido |
+| RFM-03 | Catálogo de la ludoteca y ficha pedagógica, sin precios | `/institucion/ludoteca` dentro del paquete; la API no devuelve datos comerciales (RN-01) | V99 | Cumplido en línea. La copia del catálogo para usar sin red pasa a Fase 2 (ADR-007) |
+| RFM-04 | Escaneo de `asset_code` con ingreso manual y acciones según rol | `GET /instituciones/{inst}/ludoteca/ejemplares/{codigo}`, etiquetas con QR, pantalla `/app/escanear` | V97, V98, V102 | Cumplido. Falta probarlo con una etiqueta impresa en un celular real |
+| RFM-05 | Préstamo móvil, solo con conexión | Pantalla de préstamos con `?ejemplar=`; el servidor bloquea el ejemplar (RN-04) | V103 | Cumplido |
+| RFM-06 | Devolución móvil, solo con conexión | Diálogo de devolución con `?devolver=`; derivación a CU-19 | V103 | Cumplido |
+| RFM-07 | Tickets de mantenimiento o reposición | `/institucion/ludoteca/servicios/nueva` precargado | V99, V103 | Cumplido |
+| RFM-08 | Carga de sesión con cola offline | `Idempotency-Key` estable entre reintentos y respuestas que quedan en pantalla | 0041, V103 | Cumplido en línea. La cola cifrada sin conexión pasa a Fase 2 (ADR-007) |
+| RFM-09 | Mis sesiones y estado de sincronización | `/mis-sesiones` dentro del paquete | V99 | Cumplido. El estado de la cola llega con la cola, en Fase 2 |
+| RFM-10 | Tablero operativo resumido del Encargado | Inicio `/app`: disponibles, prestados y dañados, préstamos más antiguos, tickets abiertos y KPI del período, armados con rutas existentes, sin ruta `summary` nueva | V101 | Cumplido |
+
+### 7.3 Requisitos no funcionales móviles (RNFM)
+
+| RNFM | Qué pide | Cómo se cumple | Decisiones | Estado |
+|---|---|---|---|---|
+| RNFM-01 | Una mano, 48 dp, contraste AA; préstamo por QR en menos de 20 s y sesión en menos de 90 s | Objetivos de 3 rem (48 px) o más, barra inferior, acciones abajo; auditoría Hallmark (solo informe) de las pantallas nuevas. `e2e-apk` todavía no corre axe | V101–V103 | Cumplido en diseño. Los tiempos se miden con un celular |
+| RNFM-02 | Token en el Keystore, HTTPS, purga al cerrar sesión o al revocarse | `@aparajita/capacitor-secure-storage`, purga ante 401, solo HTTPS, sin copia de seguridad ni traspaso entre teléfonos | V100, V104 | Cumplido. Desvío justificado: sesión opaca revocable de 7 días en vez de JWT de 15 minutos con refresh token (ADR-004) |
+| RNFM-03 | Funcionar sin red e idempotencia; préstamos solo con conexión | Préstamo y devolución bloqueados sin red, con el texto literal; idempotencia en sesiones | V103 | Cumplido en línea. La operación sin red pasa a Fase 2 (ADR-007) |
+| RNFM-04 | QR y Code 128 en menos de 1,5 s, linterna, ingreso manual | `@capacitor/barcode-scanner` 3.1.5 (ML Kit, linterna); los errores se distinguen por código | V102 | Cumplido. El tiempo de lectura se mide con un celular |
+| RNFM-05 | Android 10+, menos de 35 MB, arranque en frío de menos de 3 s | minSdk 29; release de 15,6 MB | V102, V104 | Cumplido en tamaño y versión. El arranque se mide con un celular |
+| RNFM-06 | Solo `INTERNET`, `ACCESS_NETWORK_STATE` y `CAMERA` bajo demanda; ningún dato de alumnos | Manifiesto final verificado en el APK; la cámara se pide al abrir el escáner; solo `course_group` (RN-02) | V102, V104 | Cumplido |
+| RNFM-07 | Cliente liviano del mismo backend | Roles, bloqueo de préstamos, versionado del PI y auditoría siguen en la API y en PostgreSQL | V97 | Cumplido |
+| RNFM-08 | APK firmada con R8, versión semántica y versión mínima soportada | Release firmado, R8, `versionName` 2.5.0 y `versionCode` 3 | V104 | Cumplido, salvo el endpoint de versión mínima, que el propio documento marca como opcional para el MVP (sección 8.4): pasa a Fase 2 |
+
+**Pendiente sin dispositivo:** todas las mediciones en un celular real.
+- Tiempos de RNFM-01.
+- Lectura en menos de 1,5 s (RNFM-04).
+- Arranque en frío (RNFM-05).
+- Permiso de cámara aceptado y denegado, y modo avión.
+
+La guía para instalarla está en `apps/web/APK.md`.
+
+## 8. Cómo se mantiene esta matriz
 
 1. Al cerrar cada unidad con el gate en verde, se cambia `Pendiente` por `Hecho · <ruta del test de integración>` en la fila del CU.
 2. Si un CU v2 cambia (el equipo edita el `.docx`), se actualiza su fila y se anota la fecha en el encabezado.

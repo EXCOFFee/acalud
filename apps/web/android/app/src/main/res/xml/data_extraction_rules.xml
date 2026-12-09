@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- RNFM-08 (V104): nada de la app viaja en la copia a la nube ni en el traspaso entre teléfonos. -->
+<!-- RNFM-02 (V104): nada de la app viaja en la copia a la nube ni en el traspaso entre teléfonos. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="root" />

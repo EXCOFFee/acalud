@@ -35,7 +35,7 @@ android {
     }
     buildTypes {
         release {
-            // RNFM-06 (V104): R8 achica y ofusca el código nativo y quita recursos sin uso. Las reglas
+            // RNFM-08 (V104): R8 achica y ofusca el código nativo y quita recursos sin uso. Las reglas
             // para conservar los plugins vienen dentro de cada librería (consumer rules de Capacitor).
             minifyEnabled = true
             shrinkResources = true
