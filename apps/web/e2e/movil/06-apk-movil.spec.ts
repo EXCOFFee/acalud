@@ -177,4 +177,111 @@ test.describe('APK · build móvil (Módulo B)', () => {
     await page.setViewportSize({ width: 360, height: 760 });
     expect(await sinScrollHorizontal(page)).toBe(true);
   });
+
+  test('RNFM-03 / CU-23 / CU-24 · desde el escáner se presta y se devuelve la caja, y sin conexión no se registra nada', async ({ page, request, context }) => {
+    const email = await cuentaNueva(request, 'flujo-apk');
+    const caja = ludotecaConCaja(email);
+    const prestamosDeLaCaja = (): string =>
+      sql(`SELECT count(*) FROM physical_loans l JOIN physical_copies c ON c.id = l.physical_copy_id WHERE c.asset_code = '${caja.codigo}'`);
+    const buscarCaja = async (): Promise<void> => {
+      await page.getByRole('navigation', { name: 'Secciones de la app' }).getByRole('link', { name: 'Escanear' }).click();
+      await page.getByLabel('Código de la caja').fill(caja.codigo);
+      await page.getByRole('button', { name: 'Buscar la caja' }).click();
+      await expect(page.getByRole('heading', { name: caja.titulo })).toBeVisible();
+    };
+
+    await enviarIngreso(page, email);
+    await expect(page).toHaveURL(/\/app$/);
+    await buscarCaja();
+
+    // CU-23: «Prestar esta caja» llega con el ejemplar ya elegido.
+    await page.getByRole('link', { name: 'Prestar esta caja' }).click();
+    const ejemplar = page.getByLabel('Ejemplar *');
+    await expect(ejemplar.locator('option:checked')).toContainText(caja.codigo);
+    await page.getByLabel('Docente que retira *').selectOption({ index: 1 });
+    await page.getByLabel('Curso / División *').fill('4° B');
+
+    // RNFM-03: sin red se avisa y no se intenta; lo elegido queda en pantalla.
+    await context.setOffline(true);
+    await expect(page.getByText('Se requiere conexión a internet para registrar préstamos físicos.')).toBeVisible();
+    await page.getByRole('button', { name: 'Confirmar Salida Física' }).click();
+    await expect(page.locator('.alerta--error')).toHaveText('Se requiere conexión a internet para registrar préstamos físicos.');
+    expect(prestamosDeLaCaja()).toBe('0');
+    await expect(page.getByLabel('Curso / División *')).toHaveValue('4° B');
+
+    await context.setOffline(false);
+    await page.getByRole('button', { name: 'Confirmar Salida Física' }).click();
+    await expect(page.getByText(`Préstamo registrado: ${caja.titulo} (${caja.codigo})`)).toBeVisible();
+    expect(prestamosDeLaCaja()).toBe('1');
+
+    // CU-24: la misma caja, escaneada de vuelta, ofrece la devolución y abre su control físico.
+    await buscarCaja();
+    await expect(page.getByText('Prestado', { exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Registrar la devolución' }).click();
+    const dialogo = page.getByRole('dialog', { name: 'Registrar Devolución' });
+    await expect(dialogo).toBeVisible();
+    await dialogo.getByRole('radio', { name: /^Íntegro/ }).check();
+
+    await context.setOffline(true);
+    await dialogo.getByRole('button', { name: 'Confirmar Devolución Física' }).click();
+    await expect(dialogo.locator('.alerta--error')).toHaveText('Se requiere conexión a internet para registrar préstamos físicos.');
+    expect(sql(`SELECT count(*) FROM physical_loans l JOIN physical_copies c ON c.id = l.physical_copy_id WHERE c.asset_code = '${caja.codigo}' AND l.returned_at IS NULL`)).toBe('1');
+
+    await context.setOffline(false);
+    await dialogo.getByRole('button', { name: 'Confirmar Devolución Física' }).click();
+    await expect(page.getByText(`${caja.titulo} (${caja.codigo}) ya se encuentra disponible nuevamente`)).toBeVisible();
+  });
+
+  test('CU-26 A8 · si se corta la señal al guardar la sesión, el reintento usa la misma clave y no la duplica', async ({ page, request }) => {
+    const email = await cuentaNueva(request, 'ses-apk');
+    const caja = ludotecaConCaja(email);
+    // La Encargada se prestó la caja a sí misma para usarla en su curso (CU-23 ya probado arriba).
+    sql(
+      `WITH c AS (SELECT id, current_subscription_id AS s FROM physical_copies WHERE asset_code = '${caja.codigo}'),
+            m AS (SELECT im.id FROM institution_members im JOIN users u ON u.id = im.user_id WHERE u.email = '${email}')
+       INSERT INTO physical_loans (subscription_id, physical_copy_id, teacher_member_id, handled_by_member_id, course_group)
+       SELECT c.s, c.id, m.id, m.id, '5° A' FROM c, m`,
+    );
+    sql(`UPDATE physical_copies SET location_status = 'on_loan' WHERE asset_code = '${caja.codigo}'`);
+
+    await enviarIngreso(page, email);
+    await expect(page).toHaveURL(/\/app$/);
+    await page.getByRole('link', { name: 'Escanear caja' }).click();
+    await page.getByLabel('Código de la caja').fill(caja.codigo);
+    await page.getByRole('button', { name: 'Buscar la caja' }).click();
+    await page.getByRole('link', { name: 'Cargar una sesión con este juego' }).click();
+
+    // El préstamo y su curso llegan precargados.
+    await expect(page.getByLabel('Préstamo / Juego utilizado *').locator('option:checked')).toContainText(caja.titulo);
+    await expect(page.getByLabel('Curso / División *')).toHaveValue('5° A');
+    await page.getByLabel('Alumnos (aprox.) *').fill('24');
+    await page.getByLabel('Duración (minutos) *').fill('40');
+    await page.locator('.estrellas label', { hasText: '4 de 5' }).click(); // se toca la estrella, como en el teléfono
+    await expect(page.getByRole('radio', { name: '4 de 5' })).toBeChecked();
+
+    // El primer envío llega al servidor, pero la respuesta se pierde (como un corte de señal).
+    const claves: string[] = [];
+    let cortar = true;
+    await page.route('**/ludoteca/sesiones', async (ruta) => {
+      if (ruta.request().method() !== 'POST') return ruta.continue();
+      claves.push(ruta.request().headers()['idempotency-key'] ?? '');
+      if (!cortar) return ruta.continue();
+      cortar = false;
+      await ruta.fetch();
+      await ruta.abort('internetdisconnected');
+    });
+    await page.getByRole('button', { name: 'Guardar Sesión' }).click();
+    await expect(page.getByText('No pudimos conectar. Tus respuestas siguen acá: intentá nuevamente.')).toBeVisible();
+    await expect(page.getByLabel('Alumnos (aprox.) *')).toHaveValue('24');
+
+    await page.getByRole('button', { name: 'Guardar Sesión' }).click();
+    await expect(page.getByText('¡Sesión registrada con éxito!')).toBeVisible();
+    expect(claves).toHaveLength(2);
+    expect(claves[0]).not.toBe('');
+    expect(claves[1]).toBe(claves[0]);
+    expect(
+      sql(`SELECT count(*) FROM game_sessions g JOIN physical_loans l ON l.id = g.physical_loan_id JOIN physical_copies c ON c.id = l.physical_copy_id WHERE c.asset_code = '${caja.codigo}'`),
+    ).toBe('1');
+  });
 });
+

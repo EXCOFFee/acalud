@@ -88,7 +88,7 @@ describe('CU-22 A7 · acciones de la caja', () => {
   it('arma cada destino con la escuela y lo que la pantalla necesita precargar', () => {
     expect(destinoDeAccion('ver_ficha', 'i1', base).href).toBe('/institucion/ludoteca?institucion=i1&producto=p1');
     expect(destinoDeAccion('prestar', 'i1', base).href).toBe('/institucion/ludoteca/prestamos?institucion=i1&ejemplar=e1');
-    expect(destinoDeAccion('devolver', 'i1', base).href).toBe('/institucion/ludoteca/prestamos?institucion=i1&prestamo=l1');
+    expect(destinoDeAccion('devolver', 'i1', base).href).toBe('/institucion/ludoteca/prestamos?institucion=i1&devolver=e1');
     expect(destinoDeAccion('reportar', 'i1', base).href).toBe('/institucion/ludoteca/servicios/nueva?institucion=i1&ejemplar=e1');
   });
 

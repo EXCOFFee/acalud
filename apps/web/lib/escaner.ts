@@ -73,14 +73,14 @@ export function destinoDeAccion(accion: AccionEjemplar, institucionId: string, r
     for (const [k, v] of Object.entries(extra)) if (v) p.set(k, v);
     return `${ruta}?${p.toString()}`;
   };
-  const prestamo = r.ejemplar?.prestamo?.id ?? r.mi_prestamo_id;
   switch (accion) {
     case 'ver_ficha':
       return { texto: 'Ver la ficha del juego', href: qs('/institucion/ludoteca', { producto: r.producto.id }) };
     case 'prestar':
       return { texto: 'Prestar esta caja', href: qs('/institucion/ludoteca/prestamos', { ejemplar: r.ejemplar?.id }) };
     case 'devolver':
-      return { texto: 'Registrar la devolución', href: qs('/institucion/ludoteca/prestamos', { prestamo }) };
+      // CU-24: la pantalla de préstamos abre la devolución del ejemplar con `?devolver=` (igual que la ficha).
+      return { texto: 'Registrar la devolución', href: qs('/institucion/ludoteca/prestamos', { devolver: r.ejemplar?.id }) };
     case 'cargar_sesion':
       return { texto: 'Cargar una sesión con este juego', href: qs('/institucion/ludoteca/sesiones/nueva', { prestamo: r.mi_prestamo_id }) };
     case 'reportar':

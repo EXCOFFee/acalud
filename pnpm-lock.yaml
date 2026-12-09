@@ -126,6 +126,9 @@ importers:
       '@capacitor/barcode-scanner':
         specifier: 3.1.5
         version: 3.1.5(@capacitor/core@8.6.3)
+      '@capacitor/network':
+        specifier: 8.0.1
+        version: 8.0.1(@capacitor/core@8.6.3)
       bwip-js:
         specifier: ^4.11.4
         version: 4.11.4
@@ -288,6 +291,11 @@ packages:
 
   '@capacitor/keyboard@8.0.6':
     resolution: {integrity: sha512-Bbe+9V0qaT6dzEFJEK7BUWR01l2+vZE8FM5ITF/WgKtx+G6eGZ6d5+YiSMRJBAK0VGjdO59v8yiQ10Doa5KyvQ==}
+    peerDependencies:
+      '@capacitor/core': '>=8.0.0'
+
+  '@capacitor/network@8.0.1':
+    resolution: {integrity: sha512-9xK/FHFmzKGanB6BdoSZOzXk8vF0OFVQSQ4PAsIrzAzLuXHryO317qy8dcHVpgxYeuZq2noI0My9z1DvVDi/9w==}
     peerDependencies:
       '@capacitor/core': '>=8.0.0'
 
@@ -4866,6 +4874,10 @@ snapshots:
       '@capacitor/core': 8.6.3
 
   '@capacitor/keyboard@8.0.6(@capacitor/core@8.6.3)':
+    dependencies:
+      '@capacitor/core': 8.6.3
+
+  '@capacitor/network@8.0.1(@capacitor/core@8.6.3)':
     dependencies:
       '@capacitor/core': 8.6.3
 

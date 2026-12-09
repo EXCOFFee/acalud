@@ -3,6 +3,7 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Alerta, Boton, Campo, Dialogo, GrupoOpciones, Insignia, Selector, Tabla, Tabs, type ColumnaTabla } from '@/components/ui';
 import { api, ApiError, type CondicionDevolucion, type PrestamoAbierto, PROBLEMA_PRESTAMO_YA_DEVUELTO } from '@/lib/api';
+import { hayConexion, SIN_CONEXION_PRESTAMOS, useConexion } from '@/lib/conexion';
 import { fechaHora } from '@/lib/cotizaciones';
 
 const CONDICIONES: { valor: CondicionDevolucion; etiqueta: string }[] = [
@@ -52,6 +53,7 @@ export function GestionPrestamos({ escuela, abiertos, cerrados, ejemplarADevolve
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const enLinea = useConexion(); // RNFM-03
   const refNotas = useRef<HTMLTextAreaElement>(null);
   const abrioDesdeFicha = useRef(false);
 
@@ -109,6 +111,11 @@ export function GestionPrestamos({ escuela, abiertos, cerrados, ejemplarADevolve
       return;
     }
     setErrorNotas(undefined);
+    // RNFM-03 (V103): sin red no se registra; el estado y las notas quedan cargados.
+    if (!(await hayConexion())) {
+      setErrorEnvio(SIN_CONEXION_PRESTAMOS);
+      return;
+    }
     setErrorEnvio(null);
     setEnviando(true);
     try {
@@ -271,11 +278,14 @@ export function GestionPrestamos({ escuela, abiertos, cerrados, ejemplarADevolve
       >
         {elegido ? (
           <form id="form-devolucion" noValidate onSubmit={(e) => void confirmar(e)}>
+            <p style={{ marginTop: 0, marginBottom: '0.25rem' }}>
+              <strong>{elegido.titulo}</strong> (<span translate="no">{elegido.codigo}</span>)
+            </p>
             <p style={{ marginTop: 0 }}>
-              <strong>{elegido.titulo}</strong> (<span translate="no">{elegido.codigo}</span>) · {elegido.docente ?? 'Docente'} · {elegido.curso} · desde{' '}
-              {fechaHora(elegido.desde)}
+              Prestado a {elegido.docente ?? 'un docente'} para {elegido.curso}, desde el {fechaHora(elegido.desde)}.
             </p>
             {errorEnvio ? <Alerta tipo="error">{errorEnvio}</Alerta> : null}
+            {!enLinea && errorEnvio !== SIN_CONEXION_PRESTAMOS ? <Alerta tipo="aviso">{SIN_CONEXION_PRESTAMOS}</Alerta> : null}
             <GrupoOpciones
               id="dev_condicion"
               leyenda="Estado de conservación al reingreso"

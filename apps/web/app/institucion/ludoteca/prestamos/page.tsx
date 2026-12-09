@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Alerta, Boton, Campo, Dialogo, EstadoCarga, EstadoError, Selector } from '@/components/ui';
 import { SiteNav } from '@/components/site-nav';
+import { hayConexion, SIN_CONEXION_PRESTAMOS, useConexion } from '@/lib/conexion';
 import { ES_MOVIL } from '@/lib/plataforma';
 import { api, ApiError, type FormularioPrestamo, type PrestamoAbierto, PROBLEMA_EJEMPLAR_INCOMPLETO, PROBLEMA_EJEMPLAR_NO_DISPONIBLE } from '@/lib/api';
 import { GestionPrestamos } from './devoluciones';
@@ -31,6 +32,7 @@ export default function PrestamosPage() {
   const [servicio, setServicio] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [confirmarIncompleto, setConfirmarIncompleto] = useState<string | null>(null);
+  const enLinea = useConexion(); // RNFM-03
 
   const alExpirar = useCallback(
     (err: unknown): boolean => {
@@ -94,6 +96,11 @@ export default function PrestamosPage() {
     if (!ejemplar) return setError('Elegí el ejemplar a entregar.');
     if (!docente) return setError('Elegí el docente que retira el juego.');
     if (curso.trim() === '') return setError('Ingresá el curso o la división.');
+    // RNFM-03 (V103): sin red no se intenta; lo elegido queda en pantalla para reintentar.
+    if (!(await hayConexion())) {
+      setConfirmarIncompleto(null);
+      return setError(SIN_CONEXION_PRESTAMOS);
+    }
     setError(null);
     setEnviando(true);
     try {
@@ -136,6 +143,7 @@ export default function PrestamosPage() {
         {estado === 'cargando' ? <EstadoCarga>Cargando…</EstadoCarga> : null}
         {estado === 'error' ? <EstadoError titulo="No pudimos cargar los préstamos" /> : null}
         {estado === 'sin-permiso' ? <Alerta tipo="aviso">{aviso}</Alerta> : null}
+        {estado === 'ok' && !enLinea && error !== SIN_CONEXION_PRESTAMOS ? <Alerta tipo="aviso">{SIN_CONEXION_PRESTAMOS}</Alerta> : null}
         {exito ? (
           <Alerta tipo="ok">
             {exito}
