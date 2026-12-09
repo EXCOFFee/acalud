@@ -8,7 +8,7 @@ android {
         minSdkVersion = rootProject.ext.minSdkVersion
         targetSdkVersion = rootProject.ext.targetSdkVersion
         // V104: versionCode sube en cada APK que se entrega; versionName sigue la versión de los CU (v2.5).
-        versionCode = 3
+        versionCode = 4
         versionName = "2.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

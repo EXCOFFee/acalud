@@ -5,7 +5,7 @@ La APK es la web de `apps/web` (export estático de Next) dentro de Capacitor 8.
 | Dato | Valor |
 |---|---|
 | Paquete | `ar.acalud.app` |
-| Versión | `versionName` 2.5.0, `versionCode` 3 (`android/app/build.gradle`) |
+| Versión | `versionName` 2.5.0, `versionCode` 4 (`android/app/build.gradle`) |
 | Android | 10 o superior (minSdk 29), target 36 |
 | Permisos | `INTERNET`, `ACCESS_NETWORK_STATE`, `CAMERA` |
 | Peso del release | ≈ 15,6 MB (límite RNFM: 35 MB) |
