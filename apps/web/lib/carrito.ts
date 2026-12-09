@@ -10,6 +10,7 @@ import {
   type OperacionCarrito,
 } from '@/lib/api';
 import { avisarCambioCarrito, cantidadLocal, guardarCarritoLocal, leerCarritoLocal } from '@/lib/carrito-local';
+import { haySesionProbable } from '@/lib/token-sesion';
 
 export interface ResultadoCarrito {
   carrito: CarritoView;
@@ -25,6 +26,8 @@ export const MENSAJE_CANTIDAD_INVALIDA = 'Ingresá una cantidad válida mayor o 
 
 const sinSesion = (err: unknown): boolean => err instanceof ApiError && err.status === 401;
 
+// V109: sin pista de sesión ni se le pregunta a la API: se va directo al carrito del navegador, sin el 401.
+
 function terminar(carrito: CarritoView, anonimo: boolean): ResultadoCarrito {
   if (anonimo) guardarCarritoLocal(carrito.lineas.map((l) => ({ producto_id: l.juego_id, cantidad: l.cantidad })));
   avisarCambioCarrito(carrito.cantidad_items);
@@ -36,6 +39,7 @@ async function cotizarLocal(operacion?: OperacionCarrito): Promise<ResultadoCarr
 }
 
 export async function verCarrito(): Promise<ResultadoCarrito> {
+  if (!haySesionProbable()) return cotizarLocal();
   try {
     return terminar(await api.verCarrito(), false);
   } catch (err) {
@@ -46,6 +50,7 @@ export async function verCarrito(): Promise<ResultadoCarrito> {
 
 /** Pasos 1–8: suma `cantidad` a lo que ya había del juego. */
 export async function agregarAlCarrito(productoId: string, cantidad: number): Promise<ResultadoCarrito> {
+  if (!haySesionProbable()) return cotizarLocal({ tipo: 'agregar', producto_id: productoId, cantidad });
   try {
     return terminar(await api.agregarAlCarrito(productoId, cantidad), false);
   } catch (err) {
@@ -56,6 +61,7 @@ export async function agregarAlCarrito(productoId: string, cantidad: number): Pr
 
 /** A4: fija la cantidad de la línea (0 la quita). */
 export async function fijarCantidad(productoId: string, cantidad: number): Promise<ResultadoCarrito> {
+  if (!haySesionProbable()) return cotizarLocal({ tipo: 'fijar', producto_id: productoId, cantidad });
   try {
     return terminar(await api.ponerLinea(productoId, cantidad), false);
   } catch (err) {
@@ -68,6 +74,7 @@ export const quitarDelCarrito = (productoId: string): Promise<ResultadoCarrito> 
 
 /** Cantidad de unidades para el ícono de la cabecera: la de la cuenta o la del navegador (sin pedir cotización). */
 export async function cantidadEnCarrito(): Promise<number> {
+  if (!haySesionProbable()) return cantidadLocal();
   try {
     return (await api.verCarrito()).cantidad_items;
   } catch (err) {

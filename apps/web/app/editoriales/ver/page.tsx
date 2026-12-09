@@ -49,7 +49,7 @@ export default function EditorialPerfilPage() {
   useEffect(() => {
     cargarEditorial();
     api.verFiltrosCatalogo().then(setMaestros).catch(() => setMaestros(null));
-    api.misFavoritos().then(setFavoritos).catch(() => setFavoritos([]));
+    api.favoritosSiHaySesion().then(setFavoritos).catch(() => setFavoritos([]));
   }, [cargarEditorial]);
 
   const editorialId = editorial?.id;

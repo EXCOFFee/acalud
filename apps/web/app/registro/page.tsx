@@ -14,6 +14,7 @@ import {
   requisitosContrasena,
   validarRegistro,
 } from '@/lib/registro';
+import { haySesionProbable } from '@/lib/token-sesion';
 
 const VACIO: DatosRegistro = { nombre_completo: '', email: '', contrasena: '', confirmar_contrasena: '', acepta_terminos: false };
 
@@ -52,6 +53,7 @@ export default function RegistroPage() {
     const destino = v && v.startsWith('/') && !v.startsWith('//') ? v : null;
     setVolver(destino);
     // A1 · con una sesión vigente no hay nada que registrar: se va al catálogo (o a donde venía).
+    if (!haySesionProbable()) return; // V109: sin pista de sesión no se pregunta (evita el 401)
     api
       .me()
       .then(() => router.replace(destino ?? '/catalogo'))

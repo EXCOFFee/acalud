@@ -47,7 +47,7 @@ export default function CatalogoPage() {
     setAplicado(inicial);
     if (panel.current && window.matchMedia('(min-width: 60rem)').matches) panel.current.open = true;
     api.verFiltrosCatalogo().then(setMaestros).catch(() => setMaestros(null));
-    api.misFavoritos().then(setFavoritos).catch(() => setFavoritos([]));
+    api.favoritosSiHaySesion().then(setFavoritos).catch(() => setFavoritos([]));
   }, []);
 
   const consultar = useCallback((f: FiltroCatalogo) => {

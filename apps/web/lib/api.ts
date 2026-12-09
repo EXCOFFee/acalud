@@ -1,5 +1,5 @@
 import { ES_MOVIL } from '@/lib/plataforma';
-import { conBearer, guardarTokenSesion, trasRespuesta } from '@/lib/token-sesion';
+import { conBearer, guardarTokenSesion, haySesionProbable, marcarSesion, trasRespuesta } from '@/lib/token-sesion';
 import { avisarCambioCarrito, leerCarritoLocal, vaciarCarritoLocal } from '@/lib/carrito-local';
 
 // Cliente HTTP de la API. En WEB las llamadas son relativas (`/api/v1/...`) y el rewrite de
@@ -91,7 +91,7 @@ async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, extra?: 
   if (cuerpo !== undefined) init.body = JSON.stringify(cuerpo);
 
   const res = await fetch(`${BASE}/api/v1${ruta}`, init);
-  await trasRespuesta(res.status, token);
+  await trasRespuesta(res.status, token, metodo);
   if (!res.ok) {
     let problema: ProblemDetails = {};
     try {
@@ -1577,7 +1577,11 @@ export const api = {
     return { capacidades_limitadas: r.capacidades_limitadas, contexto: r.contexto };
   },
   /** CU-02 A1 y selector de contexto. */
-  contexto: () => pedir<ContextoCuenta>('GET', '/me/contexto'),
+  contexto: async () => {
+    const c = await pedir<ContextoCuenta>('GET', '/me/contexto');
+    marcarSesion(); // V109: la API confirmó la sesión
+    return c;
+  },
   verificar: async (token: string) => {
     const r = await pedir<{ token: string; capacidades_limitadas: boolean }>('POST', '/auth/verificacion', { token });
     await guardarTokenSesion(r.token);
@@ -1610,7 +1614,18 @@ export const api = {
     avisarCambioCarrito(0);
     return resultado;
   },
-  me: () => pedir<PerfilPropio>('GET', '/me'),
+  me: async () => {
+    const p = await pedir<PerfilPropio>('GET', '/me');
+    marcarSesion(); // V109: la API confirmó la sesión (también recupera la pista de quien ya estaba adentro)
+    return p;
+  },
+  /** V109 · Para el menú: sin pista de sesión falla como un 401, pero sin hacer el pedido. */
+  meSiHaySesion: async (): Promise<PerfilPropio> => {
+    if (!haySesionProbable()) throw new ApiError(401, {});
+    const p = await pedir<PerfilPropio>('GET', '/me');
+    marcarSesion();
+    return p;
+  },
   /** CU-06 paso 2: correo vigente y solicitud de cambio pendiente. 401 sin sesión (A1). */
   verCambioCorreo: () => pedir<CambioCorreoPendiente>('GET', '/me/cambio-correo'),
   /** CU-06 pasos 4 a 8. 422 con `errores` por campo; 401 con `errores[contrasena]` si la contraseña no es; 429 si bloqueó. */
@@ -1726,6 +1741,8 @@ export const api = {
   verEditorial: (slug: string) => pedir<EditorialDetalle>('GET', `/editoriales/${encodeURIComponent(slug)}`),
   // CU-09: favoritos de juegos y editoriales; requiere sesión (A1).
   misFavoritos: () => pedir<FavoritoResumen[]>('GET', '/favorites'),
+  /** V109 · Para pantallas públicas: sin pista de sesión no se pregunta (lista vacía, sin el 401). */
+  favoritosSiHaySesion: (): Promise<FavoritoResumen[]> => (haySesionProbable() ? pedir<FavoritoResumen[]>('GET', '/favorites') : Promise.resolve([])),
   guardarFavorito: (campo: 'producto_id' | 'editorial_id', id: string) =>
     pedir<{ id: string }>('POST', '/favorites', { [campo]: id }),
   quitarFavorito: (favoritoId: string) => pedir<void>('DELETE', `/favorites/${favoritoId}`),

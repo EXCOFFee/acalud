@@ -83,7 +83,7 @@ export default function FichaJuegoPage() {
     const id = new URLSearchParams(window.location.search).get('id') ?? '';
     setJuegoId(id);
     cargar(id === '' ? 'sin-id' : id);
-    api.misFavoritos().then(setFavoritos).catch(() => setFavoritos([]));
+    api.favoritosSiHaySesion().then(setFavoritos).catch(() => setFavoritos([]));
   }, [cargar]);
 
   const favoritoDe = (id: string) => favoritos.find((f) => f.tipo === 'product' && f.item_id === id)?.id ?? null;

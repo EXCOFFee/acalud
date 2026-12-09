@@ -122,7 +122,59 @@ describe('web', () => {
     const t = await cargar();
     await t.guardarTokenSesion('tok-web');
     expect(await t.tokenActual()).toBeNull();
-    expect(local.size).toBe(0);
+    // V109: en localStorage solo queda la pista "hubo un ingreso", nunca el token.
+    expect([...local.keys()]).toEqual(['acalud_hay_sesion']);
+    expect([...local.values()]).not.toContain('tok-web');
     expect(keystore.size).toBe(0);
+  });
+});
+
+describe('V109 · pista de sesión en la web (evita los 401 de visitantes anónimos)', () => {
+  beforeEach(() => {
+    nativo.valor = false;
+  });
+
+  it('un visitante nuevo no tiene pista: las pantallas públicas no le preguntan a la API', async () => {
+    const t = await cargar();
+    expect(t.haySesionProbable()).toBe(false);
+  });
+
+  it('ingresar marca la pista y salir la borra', async () => {
+    const t = await cargar();
+    await t.guardarTokenSesion('tok');
+    expect(t.haySesionProbable()).toBe(true);
+    await t.guardarTokenSesion(null);
+    expect(t.haySesionProbable()).toBe(false);
+  });
+
+  it('quien ya tenía sesión la recupera cuando la API la confirma (/me)', async () => {
+    const t = await cargar();
+    t.marcarSesion();
+    expect(t.haySesionProbable()).toBe(true);
+  });
+
+  it('un 401 de una lectura borra la pista; el 401 de un POST (contraseña mal escrita) no', async () => {
+    const t = await cargar();
+    t.marcarSesion();
+    await t.trasRespuesta(401, null, 'POST');
+    expect(t.haySesionProbable()).toBe(true);
+    await t.trasRespuesta(401, null, 'GET');
+    expect(t.haySesionProbable()).toBe(false);
+  });
+
+  it('otros estados no tocan la pista', async () => {
+    const t = await cargar();
+    t.marcarSesion();
+    await t.trasRespuesta(403, null, 'GET');
+    await t.trasRespuesta(500, null, 'GET');
+    expect(t.haySesionProbable()).toBe(true);
+  });
+
+  it('en la APK siempre se pregunta y no se escribe la pista', async () => {
+    nativo.valor = true;
+    const t = await cargar();
+    expect(t.haySesionProbable()).toBe(true);
+    t.marcarSesion();
+    expect(local.has('acalud_hay_sesion')).toBe(false);
   });
 });

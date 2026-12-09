@@ -9,6 +9,7 @@ import { api, ApiError } from '@/lib/api';
 import { destinoTrasIngreso, volverDeLaUrl } from '@/lib/destino';
 import { ES_MOVIL } from '@/lib/plataforma';
 import { type AvisoSalida, tomarAvisoSalida } from '@/lib/sesion-local';
+import { haySesionProbable } from '@/lib/token-sesion';
 
 type ErroresLogin = { email?: string | undefined; contrasena?: string | undefined };
 type ErrorIngreso = { texto: string; recuperar?: boolean } | null;
@@ -35,6 +36,7 @@ export default function LoginPage() {
     const volver = volverDeLaUrl();
     if (volver) setRegistro(`/registro?volver=${encodeURIComponent(volver)}`);
     // A1 · con una sesión vigente no se piden credenciales: se va al destino de su rol.
+    if (!haySesionProbable()) return; // V109: sin pista de sesión no se pregunta (evita el 401)
     api
       .contexto()
       .then((c) => router.replace(destinoTrasIngreso(c, volver)))

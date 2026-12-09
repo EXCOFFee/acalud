@@ -69,7 +69,7 @@ export default function EditorialesPage() {
     setBorrador(inicial);
     setAplicado(inicial);
     api.verFiltrosCatalogo().then((f) => setNiveles(f.niveles)).catch(() => setNiveles([]));
-    api.misFavoritos().then(setFavoritos).catch(() => setFavoritos([]));
+    api.favoritosSiHaySesion().then(setFavoritos).catch(() => setFavoritos([]));
   }, []);
 
   const consultar = useCallback((f: Filtro) => {

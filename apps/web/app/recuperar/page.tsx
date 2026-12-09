@@ -6,6 +6,7 @@ import { AuthShell } from '@/components/auth-shell';
 import { Alerta, Campo } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { ES_MOVIL, INICIO_MOVIL } from '@/lib/plataforma';
+import { haySesionProbable } from '@/lib/token-sesion';
 
 const FORMATO_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MENSAJE_FORMATO = 'Ingresá un correo electrónico válido, con el formato vos@escuela.edu.ar.';
@@ -25,6 +26,7 @@ export default function RecuperarPage() {
 
   // A1: con una sesión vigente no se recupera nada; se manda a la cuenta o a cerrar sesión.
   useEffect(() => {
+    if (!haySesionProbable()) return; // V109: sin pista de sesión no se pregunta (evita el 401)
     api
       .me()
       .then(() => setConSesion(true))

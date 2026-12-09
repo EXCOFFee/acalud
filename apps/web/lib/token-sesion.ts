@@ -84,9 +84,51 @@ export async function tokenActual(): Promise<string | null> {
   return carga;
 }
 
-/** Guarda (o borra, con null) el token. No hace nada en la web. */
+// ── Pista de sesión en la web (V109) ─────────────────────────────────────────────────────────
+// La cookie de sesión es HttpOnly: el JavaScript no puede saber si existe. Sin esta pista, cada
+// visitante anónimo de una pantalla pública pedía /me, /carrito y /favorites y recibía tres 401
+// (errores en la consola y la API de Render despertada sin necesidad). La pista NO es la sesión
+// ni contiene nada secreto: solo dice "en este navegador hubo un ingreso". Se marca al ingresar y
+// cuando la API confirma la sesión; se borra al salir y con un 401 de lectura. Si queda vieja, el
+// costo es un solo 401, igual que antes.
+
+const PISTA = 'acalud_hay_sesion';
+
+/** ¿Vale la pena preguntarle a la API por la sesión? En la APK siempre (el token está en el Keystore). */
+export function haySesionProbable(): boolean {
+  if (usaBearer()) return true;
+  try {
+    return localStorage.getItem(PISTA) === '1';
+  } catch {
+    return true; // sin localStorage: se pregunta, como antes
+  }
+}
+
+/** La API confirmó que hay sesión (ingreso, verificación o /me respondido). */
+export function marcarSesion(): void {
+  if (usaBearer()) return;
+  try {
+    localStorage.setItem(PISTA, '1');
+  } catch {
+    /* sin localStorage */
+  }
+}
+
+function olvidarSesion(): void {
+  try {
+    localStorage.removeItem(PISTA);
+  } catch {
+    /* sin localStorage */
+  }
+}
+
+/** Guarda (o borra, con null) el token. En la web solo actualiza la pista de sesión. */
 export async function guardarTokenSesion(token: string | null): Promise<void> {
-  if (!usaBearer()) return;
+  if (!usaBearer()) {
+    if (token === null) olvidarSesion();
+    else marcarSesion();
+    return;
+  }
   enMemoria = token;
   carga = Promise.resolve(token);
   if (token === null) {
@@ -119,7 +161,10 @@ export async function conBearer(headers: Record<string, string>): Promise<string
  * CU-03 A6 (V100) · Un 401 con token significa que la sesión ya no existe en el servidor (vencida,
  * revocada o cerrada en otro lado): se purga del dispositivo para no seguir enviándola.
  */
-export async function trasRespuesta(status: number, tokenEnviado: string | null): Promise<void> {
+export async function trasRespuesta(status: number, tokenEnviado: string | null, metodo?: string): Promise<void> {
   // Solo si sigue siendo el mismo: un 401 tardío no borra una sesión abierta después.
   if (status === 401 && tokenEnviado !== null && (await tokenActual()) === tokenEnviado) await guardarTokenSesion(null);
+  // Web (V109): un 401 de una LECTURA significa "no hay sesión". Los 401 de un POST pueden ser una
+  // contraseña mal escrita con la sesión abierta (CU-06), así que esos no borran la pista.
+  if (status === 401 && !usaBearer() && metodo === 'GET') olvidarSesion();
 }

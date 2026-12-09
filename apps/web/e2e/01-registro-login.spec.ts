@@ -12,6 +12,24 @@ test.describe('CU-01/02/03 · registro, ingreso y salida', () => {
     }
   });
 
+  test('V109 · un visitante anónimo no genera 401; con sesión, el menú la reconoce en las pantallas públicas', async ({ page }) => {
+    const respuestas401: string[] = [];
+    page.on('response', (r) => {
+      if (r.status() === 401 && r.url().includes('/api/')) respuestas401.push(new URL(r.url()).pathname);
+    });
+    for (const ruta of ['/', '/catalogo', '/editoriales', '/login', '/registro', '/recuperar']) {
+      await page.goto(ruta);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await page.waitForLoadState('networkidle');
+    }
+    expect(respuestas401, 'pedidos con 401 de un visitante sin sesión').toEqual([]);
+
+    // Con sesión, la pista está y el menú de una pantalla pública muestra la cuenta.
+    await registrarse(page, correoNuevo());
+    await page.goto('/catalogo');
+    await expect(page.getByRole('button', { name: 'Cerrar sesión' }).first()).toBeVisible();
+  });
+
   test('alta con cuenta nueva, salida y nuevo ingreso', async ({ page }) => {
     const email = correoNuevo();
     await registrarse(page, email);

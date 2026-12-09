@@ -72,7 +72,7 @@ export function SiteNav() {
   useEffect(() => {
     let vivo = true;
     api
-      .me()
+      .meSiHaySesion()
       .then((p) => {
         if (!vivo) return;
         setLogueado(true);
@@ -157,7 +157,7 @@ export function SiteNav() {
     const alVolver = (e: PageTransitionEvent): void => {
       if (!e.persisted) return;
       api
-        .me()
+        .meSiHaySesion()
         .then(() => setLogueado(true))
         .catch(() => {
           setLogueado(false);
