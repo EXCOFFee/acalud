@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { ES_MOVIL } from '@/lib/plataforma';
 import { avisarCambioCarrito, leerCarritoLocal, vaciarCarritoLocal } from '@/lib/carrito-local';
 
 // Cliente HTTP de la API. En WEB las llamadas son relativas (`/api/v1/...`) y el rewrite de
@@ -15,12 +16,19 @@ function esNativo(): boolean {
   }
 }
 
+/**
+ * Transporte Bearer: en la APK nativa y en todo el build móvil (V99), porque con `cliente: 'apk'`
+ * el servidor no emite cookie (V96). La web nunca guarda el token (V72).
+ * Pendiente (unidad 6, V100): en la plataforma nativa pasa del localStorage al Keystore.
+ */
+const usaBearer = (): boolean => ES_MOVIL || esNativo();
+
 const CLAVE_TOKEN = 'acalud_token';
 let tokenSesion: string | null = null;
 
-/** Guarda o limpia el token de sesión — SOLO en la APK; la web nunca lo toca (usa cookie). */
+/** Guarda o limpia el token de sesión — SOLO con transporte Bearer; la web nunca lo toca (usa cookie). */
 export function guardarTokenSesion(token: string | null): void {
-  if (!esNativo()) return;
+  if (!usaBearer()) return;
   tokenSesion = token;
   try {
     if (token) localStorage.setItem(CLAVE_TOKEN, token);
@@ -31,7 +39,7 @@ export function guardarTokenSesion(token: string | null): void {
 }
 
 function tokenActual(): string | null {
-  if (!esNativo()) return null;
+  if (!usaBearer()) return null;
   if (tokenSesion !== null) return tokenSesion;
   try {
     tokenSesion = localStorage.getItem(CLAVE_TOKEN);
@@ -1574,9 +1582,13 @@ export const api = {
    * (lo guarda únicamente la APK). Un admin no absorbe el carrito del navegador (RN-02.4): se descarta.
    */
   login: async (d: { email: string; contrasena: string }) => {
-    const r = await pedir<{ token: string; capacidades_limitadas: boolean; contexto: ContextoCuenta }>('POST', '/auth/sesion', d);
+    // CU-02 A8 (V96/V99): la APK se identifica; el servidor exige membresía escolar y no emite cookie.
+    const cuerpo = ES_MOVIL ? { ...d, cliente: 'apk' as const } : d;
+    const r = await pedir<{ token: string; capacidades_limitadas: boolean; contexto: ContextoCuenta }>('POST', '/auth/sesion', cuerpo);
     guardarTokenSesion(r.token); // no-op en web; guarda el Bearer en la APK
-    if (r.contexto.es_admin) {
+    if (ES_MOVIL) {
+      // Sin sincronizar carritos B2C (CU-02 A8).
+    } else if (r.contexto.es_admin) {
       vaciarCarritoLocal();
       avisarCambioCarrito(0);
     } else {

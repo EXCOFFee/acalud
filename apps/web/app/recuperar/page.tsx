@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AuthShell } from '@/components/auth-shell';
 import { Alerta, Campo } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
+import { ES_MOVIL, INICIO_MOVIL } from '@/lib/plataforma';
 
 const FORMATO_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MENSAJE_FORMATO = 'Ingresá un correo electrónico válido, con el formato vos@escuela.edu.ar.';
@@ -61,11 +62,18 @@ export default function RecuperarPage() {
       <AuthShell
         titulo="Ya iniciaste sesión"
         bajada="No hace falta recuperar la contraseña de esta cuenta."
-        pie={<Link href="/catalogo">Ir al catálogo</Link>}
+        pie={ES_MOVIL ? <Link href={INICIO_MOVIL}>Ir al inicio</Link> : <Link href="/catalogo">Ir al catálogo</Link>}
       >
         <Alerta tipo="aviso">
-          Para cambiar tu contraseña entrá a <Link href="/cuenta">tu cuenta</Link>. Si necesitás recuperar otra cuenta, primero cerrá la sesión
-          actual desde el menú.
+          {ES_MOVIL ? (
+            // V99: la cuenta (perfil y contraseña) se gestiona en la web.
+            <>Para cambiar tu contraseña entrá a tu cuenta desde la web de Acalud.</>
+          ) : (
+            <>
+              Para cambiar tu contraseña entrá a <Link href="/cuenta">tu cuenta</Link>.
+            </>
+          )}{' '}
+          Si necesitás recuperar otra cuenta, primero cerrá la sesión actual desde el menú.
         </Alerta>
       </AuthShell>
     );

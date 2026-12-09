@@ -31,6 +31,13 @@ pnpm exec playwright test e2e/04-backoffice.spec.ts # una
 pnpm exec playwright show-report                   # reporte HTML de la última corrida
 ```
 
+Build móvil de la APK (V99): arma el paquete podado con `--api-local` y lo recorre con viewport de
+celular (Pixel 7). Pisa `out/`: después de correrlo, `pnpm test:e2e` vuelve a armar la web.
+
+```bash
+pnpm --filter @acalud/web e2e:movil
+```
+
 ## Cómo está armado
 
 | Pieza | Qué hace |
@@ -38,6 +45,7 @@ pnpm exec playwright show-report                   # reporte HTML de la última 
 | `infra/scripts/e2e-up.sh` | Postgres 16 en Docker (`acalud-e2e-pg`, puerto 54329), migraciones y semilla (`e2e-seed.sql`: una editorial propia, una aliada y tres juegos con stock) |
 | `playwright.config.ts` | Levanta la API (puerto 3100) y el servidor de la web (3101); desactiva los topes por IP; habilita transferencia con datos bancarios de mentira |
 | `e2e/servidor.mjs` | Sirve `out/` y reenvía `/api/*` a la API, como el rewrite de Vercel: un solo origen, así la cookie HttpOnly funciona igual que en producción |
+| `playwright.movil.config.ts` | Misma base que la anterior, pero con `e2e/movil/` y el export del build móvil |
 | `e2e/ayudas/` | `db.ts` (SQL contra la base descartable, correos de la outbox), `usuarios.ts`, `compra.ts`, `a11y.ts` |
 
 Cada prueba crea sus propios usuarios con correos únicos, así que se pueden repetir sin limpiar la base.

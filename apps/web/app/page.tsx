@@ -1,8 +1,12 @@
 import Link from 'next/link';
 import { PistaTablero } from '@/components/pista-tablero';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { IrA } from '@/components/guarda-movil';
+import { ES_MOVIL, INICIO_MOVIL } from '@/lib/plataforma';
 
 export default function Home() {
+  // ADR-006 (V99): la APK no tiene portada de la tienda; arranca en el inicio del Módulo B.
+  if (ES_MOVIL) return <IrA destino={INICIO_MOVIL} />;
   return (
     <>
       <header className="nav">

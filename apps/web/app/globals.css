@@ -3285,3 +3285,26 @@ main:focus {
   display: inline-block;
   padding: 0.5rem 0.2rem;
 }
+
+/* RFM-01 (V99) · inicio de la APK: accesos grandes, apilados, de al menos 48dp (RNFM-01). */
+.inicio-movil__escuelas,
+.inicio-movil__accesos {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.inicio-movil__escuelas .boton,
+.inicio-movil__accesos .boton {
+  min-height: 3rem;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+  justify-content: center;
+  text-align: center;
+}
+.inicio-movil__rol {
+  font-size: 0.85rem;
+  font-weight: 500;
+  opacity: 0.9;
+}

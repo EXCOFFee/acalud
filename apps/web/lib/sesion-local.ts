@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId } from 'react';
+import { ES_MOVIL } from '@/lib/plataforma';
 
 /**
  * CU-03 (v2) · Cierre de sesión en el navegador: a dónde se vuelve, qué aviso se muestra, cómo se
@@ -10,9 +11,9 @@ import { useEffect, useId } from 'react';
 // ── Rutas ──────────────────────────────────────────────────────────────────────────────────────
 
 /** Pantallas que exigen sesión; si la sesión ya no existe no deben quedar visibles (A3). */
-const PREFIJOS_PRIVADOS = ['/institucion', '/admin', '/cuenta', '/mis-sesiones', '/elegir-contexto'];
+const PREFIJOS_PRIVADOS = ['/app', '/institucion', '/admin', '/cuenta', '/mis-sesiones', '/elegir-contexto'];
 /** Módulos B (ludoteca institucional) y C (Backoffice): al salir se vuelve al acceso (RN-03.4). */
-const PREFIJOS_INSTITUCIONALES = ['/institucion', '/admin', '/mis-sesiones', '/elegir-contexto'];
+const PREFIJOS_INSTITUCIONALES = ['/app', '/institucion', '/admin', '/mis-sesiones', '/elegir-contexto'];
 
 function empiezaCon(ruta: string, prefijos: string[]): boolean {
   return prefijos.some((p) => ruta === p || ruta.startsWith(`${p}/`));
@@ -21,7 +22,9 @@ function empiezaCon(ruta: string, prefijos: string[]): boolean {
 export const esRutaPrivada = (ruta: string): boolean => empiezaCon(ruta, PREFIJOS_PRIVADOS);
 
 /** Paso 7 y RN-03.4: desde la tienda se vuelve al inicio público del catálogo; desde B o C, al acceso. */
-export const destinoTrasSalir = (ruta: string): string => (empiezaCon(ruta, PREFIJOS_INSTITUCIONALES) ? '/login' : '/catalogo');
+export const destinoTrasSalir = (ruta: string): string =>
+  // En la APK no hay tienda adonde volver (V99): siempre al acceso.
+  ES_MOVIL || empiezaCon(ruta, PREFIJOS_INSTITUCIONALES) ? '/login' : '/catalogo';
 
 // ── Aviso de salida ────────────────────────────────────────────────────────────────────────────
 

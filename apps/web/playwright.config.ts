@@ -1,4 +1,4 @@
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/test';
 
 const PUERTO_API = 3100;
 const PUERTO_WEB = 3101;
@@ -6,9 +6,11 @@ const PUERTO_WEB = 3101;
 // Pruebas E2E: navegador real contra la app completa (API compilada + export estático de la web)
 // y una base PostgreSQL descartable en Docker. Se preparan con `infra/scripts/e2e-up.sh`.
 // Uso: `pnpm --filter @acalud/web e2e`. No entran en el gate de CI (necesitan Docker y navegador).
-export default defineConfig({
+export const configBase = {
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
+  // El build móvil (APK, V99) tiene su propia config: playwright.movil.config.ts.
+  testIgnore: 'movil/**',
   fullyParallel: false,
   workers: 1,
   timeout: 60_000,
@@ -51,4 +53,6 @@ export default defineConfig({
       env: { E2E_WEB_PORT: String(PUERTO_WEB), E2E_API_PORT: String(PUERTO_API) },
     },
   ],
-});
+} satisfies PlaywrightTestConfig;
+
+export default defineConfig(configBase);

@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
+import { GuardaMovil } from '@/components/guarda-movil';
 import { PieLegal } from '@/components/pie-legal';
+import { ES_MOVIL } from '@/lib/plataforma';
 import { ToastProvider } from '@/components/ui/toast';
 import './globals.css';
 
@@ -46,6 +48,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <ToastProvider>
+          {ES_MOVIL ? <GuardaMovil /> : null}
           {children}
           <PieLegal />
         </ToastProvider>

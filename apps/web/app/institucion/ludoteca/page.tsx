@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Alerta, Boton, Campo, EstadoCarga, Interruptor, Selector } from '@/components/ui';
 import { SiteNav } from '@/components/site-nav';
 import { api, ApiError, type CatalogoLudoteca } from '@/lib/api';
+import { ES_MOVIL } from '@/lib/plataforma';
 import { FichaJuegoLudoteca } from './ficha';
 import { semaforo } from './semaforo';
 
@@ -126,14 +127,17 @@ export default function LudotecaPage() {
             <Link className="boton boton--fantasma" href={`/institucion/ludoteca/prestamos?institucion=${escuela}`}>
               Préstamos de Ludoteca
             </Link>
-            {/* CU-25 paso 1 */}
-            <Link className="boton boton--fantasma" href={`/institucion/ludoteca/cuestionario?institucion=${escuela}`}>
-              Configuración del PI — Cuestionario de Sesiones
-            </Link>
-            {/* CU-28 paso 1 */}
-            <Link className="boton boton--fantasma" href={`/institucion/dashboard?institucion=${escuela}`}>
-              Dashboard y Reportes del PI
-            </Link>
+            {/* CU-25 paso 1 y CU-28 paso 1: el cuestionario y el dashboard completo son de la web (V99). */}
+            {ES_MOVIL ? null : (
+              <>
+                <Link className="boton boton--fantasma" href={`/institucion/ludoteca/cuestionario?institucion=${escuela}`}>
+                  Configuración del PI — Cuestionario de Sesiones
+                </Link>
+                <Link className="boton boton--fantasma" href={`/institucion/dashboard?institucion=${escuela}`}>
+                  Dashboard y Reportes del PI
+                </Link>
+              </>
+            )}
             {/* CU-19 paso 1 */}
             <Link className="boton boton--fantasma" href={`/institucion/ludoteca/servicios?institucion=${escuela}`}>
               Soporte y Servicios
@@ -189,7 +193,11 @@ export default function LudotecaPage() {
                 // A2
                 <div className="tarjeta">
                   <p style={{ marginTop: 0 }}>La ludoteca escolar aún no se encuentra activa.</p>
-                  {vista.rol === 'encargado' ? (
+                  {vista.rol === 'encargado' && ES_MOVIL ? (
+                    <p className="campo__ayuda" style={{ margin: 0 }}>
+                      Las cotizaciones y la suscripción se gestionan desde la web de Acalud.
+                    </p>
+                  ) : vista.rol === 'encargado' ? (
                     <Link className="boton boton--primario" href="/institucion/suscripcion">
                       Ver cotizaciones y suscripción
                     </Link>

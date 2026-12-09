@@ -1,4 +1,5 @@
 import type { ContextoCuenta } from '@/lib/api';
+import { ES_MOVIL, INICIO_MOVIL, rutaPermitidaEnMovil } from '@/lib/plataforma';
 
 /**
  * CU-02 RN-02.3 · Solo se acepta una ruta de retorno interna: empieza con una sola barra, sin
@@ -29,6 +30,8 @@ export function volverDeLaUrl(): string | null {
  *  4. comprador B2C → catálogo.
  */
 export function destinoTrasIngreso(contexto: ContextoCuenta, volver: string | null): string {
+  // CU-02 A8 (V99): en la APK se va directo al Módulo B (o a la ruta pedida, si va en la APK).
+  if (ES_MOVIL) return volver !== null && rutaPermitidaEnMovil(volver) ? volver : INICIO_MOVIL;
   if (contexto.es_admin) return volver !== null && volver.startsWith('/admin') ? volver : '/admin';
   if (volver !== null) return volver;
   if (contexto.escuelas.length > 0 || contexto.invitaciones_pendientes > 0) return '/elegir-contexto';

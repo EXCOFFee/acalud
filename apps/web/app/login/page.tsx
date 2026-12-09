@@ -7,6 +7,7 @@ import { AuthShell } from '@/components/auth-shell';
 import { Alerta, Campo } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { destinoTrasIngreso, volverDeLaUrl } from '@/lib/destino';
+import { ES_MOVIL } from '@/lib/plataforma';
 import { type AvisoSalida, tomarAvisoSalida } from '@/lib/sesion-local';
 
 type ErroresLogin = { email?: string | undefined; contrasena?: string | undefined };
@@ -79,11 +80,20 @@ export default function LoginPage() {
   return (
     <AuthShell
       titulo="Ingresar"
-      bajada="Un solo ingreso para la tienda y para las escuelas donde trabajás."
+      bajada={
+        ES_MOVIL
+          ? 'Acalud Ludoteca: para docentes y encargados de las ludotecas escolares.'
+          : 'Un solo ingreso para la tienda y para las escuelas donde trabajás.'
+      }
       pie={
-        <>
-          ¿No tenés cuenta? <Link href={registro}>Creá una</Link>
-        </>
+        ES_MOVIL ? (
+          // CU-02 A8 (V99): la APK no crea cuentas; la invitación de la escuela llega por correo.
+          <>¿Todavía no tenés cuenta? Pedile a tu escuela que te invite.</>
+        ) : (
+          <>
+            ¿No tenés cuenta? <Link href={registro}>Creá una</Link>
+          </>
+        )
       }
     >
       <form onSubmit={(e) => void enviar(e)} noValidate>

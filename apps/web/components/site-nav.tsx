@@ -8,6 +8,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { type AjusteCarrito, api, CLAVE_AJUSTES_CARRITO, EVENTO_PERFIL } from '@/lib/api';
 import { cantidadEnCarrito } from '@/lib/carrito';
 import { avisarCambioCarrito, EVENTO_CARRITO, vaciarCarritoLocal } from '@/lib/carrito-local';
+import { ES_MOVIL, INICIO_MOVIL } from '@/lib/plataforma';
 import {
   alCerrarseEnOtraPestana,
   AVISO_CERRADA,
@@ -28,11 +29,18 @@ function etiquetaCarrito(cantidad: number): string {
   return cantidad > 0 ? `Carrito (${cantidad})` : 'Carrito';
 }
 
-const LINKS = [
-  { href: '/catalogo', etiqueta: 'Catálogo' },
-  { href: '/editoriales', etiqueta: 'Editoriales' },
-  { href: '/carrito', etiqueta: 'Carrito' },
-];
+const LINKS = ES_MOVIL
+  ? // APK (ADR-006, V99): solo el Módulo B; ni tienda ni carrito.
+    [
+      { href: INICIO_MOVIL, etiqueta: 'Inicio' },
+      { href: '/institucion/ludoteca', etiqueta: 'Ludoteca' },
+      { href: '/mis-sesiones', etiqueta: 'Mis sesiones' },
+    ]
+  : [
+      { href: '/catalogo', etiqueta: 'Catálogo' },
+      { href: '/editoriales', etiqueta: 'Editoriales' },
+      { href: '/carrito', etiqueta: 'Carrito' },
+    ];
 
 /**
  * Barra superior de toda la app (páginas públicas y autenticadas). Sabe si hay sesión iniciada
@@ -108,6 +116,7 @@ export function SiteNav() {
 
   // CU-10 paso 9: el contador se carga al abrir y se actualiza cuando cualquier pantalla opera el carrito.
   useEffect(() => {
+    if (ES_MOVIL) return; // la APK no tiene carrito (CU-02 A8)
     let vivo = true;
     cantidadEnCarrito().then((n) => vivo && setEnCarrito(n));
     const alCambiar = (e: Event): void => setEnCarrito((e as CustomEvent<number>).detail);
@@ -198,9 +207,11 @@ export function SiteNav() {
 
   const accionSesion = logueado ? (
     <>
-      <Link className="boton boton--fantasma" href="/cuenta" aria-label={nombreVisible ? `${nombreVisible} (Mi cuenta)` : undefined}>
-        {nombreVisible ? <span className="nav__nombre">{nombreVisible}</span> : 'Mi cuenta'}
-      </Link>
+      {ES_MOVIL ? null : ( // la cuenta B2C (perfil, pedidos, favoritos) es de la web
+        <Link className="boton boton--fantasma" href="/cuenta" aria-label={nombreVisible ? `${nombreVisible} (Mi cuenta)` : undefined}>
+          {nombreVisible ? <span className="nav__nombre">{nombreVisible}</span> : 'Mi cuenta'}
+        </Link>
+      )}
       <Boton variante="primario" onClick={pedirSalida} cargando={saliendo}>
         Cerrar sesión
       </Boton>

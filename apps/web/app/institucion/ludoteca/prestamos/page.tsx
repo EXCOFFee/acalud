@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Alerta, Boton, Campo, Dialogo, EstadoCarga, EstadoError, Selector } from '@/components/ui';
 import { SiteNav } from '@/components/site-nav';
+import { ES_MOVIL } from '@/lib/plataforma';
 import { api, ApiError, type FormularioPrestamo, type PrestamoAbierto, PROBLEMA_EJEMPLAR_INCOMPLETO, PROBLEMA_EJEMPLAR_NO_DISPONIBLE } from '@/lib/api';
 import { GestionPrestamos } from './devoluciones';
 
@@ -185,7 +186,14 @@ export default function PrestamosPage() {
               </Selector>
               {form.docentes.length === 1 ? (
                 <p className="campo__ayuda" style={{ marginTop: '-0.4rem' }}>
-                  Todavía no hay otros docentes activos. Podés <Link href="/institucion/plantel">invitarlos desde el Plantel Docente</Link>.
+                  Todavía no hay otros docentes activos.{' '}
+                  {ES_MOVIL ? (
+                    'Podés invitarlos desde el Plantel Docente, en la web de Acalud.'
+                  ) : (
+                    <>
+                      Podés <Link href="/institucion/plantel">invitarlos desde el Plantel Docente</Link>.
+                    </>
+                  )}
                 </p>
               ) : null}
               <Campo
