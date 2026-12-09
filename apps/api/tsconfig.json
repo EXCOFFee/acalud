@@ -1,10 +1,11 @@
 {
   "extends": "../../tsconfig.base.json",
+  // V105: module y moduleResolution se heredan de la base (NodeNext). "Node" (node10) y baseUrl
+  // quedan obsoletos en TypeScript 6. Como package.json no declara "type": "module", NodeNext
+  // sigue emitiendo CommonJS (require), igual que antes. baseUrl no hacía falta: no hay `paths`
+  // ni imports absolutos desde src/.
   "compilerOptions": {
-    "module": "CommonJS",
-    "moduleResolution": "Node",
     "outDir": "./dist",
-    "baseUrl": "./",
     "types": ["node", "multer"]
   },
   "include": ["src", "test"],

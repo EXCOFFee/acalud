@@ -12,6 +12,7 @@ import { configurarApp } from '../../../src/configurar-app';
 import { MercadoPagoFakeAdapter } from '../../../src/platform/pagos/mercado-pago-fake.adapter';
 import { PAYMENT_PROVIDER } from '../../../src/platform/pagos/payment-provider.port';
 import { aplicarMigraciones } from '../../../src/platform/db/migrator';
+import { STORAGE_PROVIDER } from '../../../src/platform/storage/storage-provider.port';
 
 const MIGRACIONES_DIR = resolve(process.cwd(), '../../infra/migrations');
 
@@ -58,7 +59,6 @@ export async function levantarApp(): Promise<CtxApp> {
   uriApp.password = 'acalud_app_test';
 
   process.env.DATABASE_URL = uriApp.toString(); // lo lee el PgModule al instanciar el pool
-  const { STORAGE_PROVIDER } = await import('../../../src/platform/storage/storage-provider.port');
   const storageMock = new Map<string, Buffer>();
   let subidasFallan = false;
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })

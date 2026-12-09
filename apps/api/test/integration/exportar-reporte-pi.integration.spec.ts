@@ -110,7 +110,8 @@ describe('CU-29 · exportar reporte del PI', () => {
     expect(r.status).toBe(200);
     expect(r.headers['content-type']).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     const libro = new ExcelJS.Workbook();
-    await libro.xlsx.load(r.body as Buffer);
+    // El tipo exacto que pide ExcelJS: con TypeScript 6, `Buffer` a secas ya no le es asignable.
+    await libro.xlsx.load(r.body as Parameters<typeof libro.xlsx.load>[0]);
     expect(libro.worksheets.map((w) => w.name)).toEqual(['Resumen_PI', 'Sesiones_Detalle', 'Indicadores_PI', 'Observaciones_PI', 'Rotacion_Ejemplares']);
     const det = libro.getWorksheet('Sesiones_Detalle')!;
     const encabezados = (det.getRow(1).values as unknown[]).slice(1);
