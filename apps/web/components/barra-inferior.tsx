@@ -8,7 +8,7 @@ import { conEscuela, escuelaRecordada, EVENTO_ESCUELA } from '@/lib/escuela-acti
 import { INICIO_MOVIL } from '@/lib/plataforma';
 import { normalizarRuta } from '@/lib/rutas-movil.mjs';
 
-/** Pantalla del escáner (RFM-04): la construye la unidad 8; hasta entonces el guarda vuelve al inicio. */
+/** Pantalla del escáner (RFM-04, V102). */
 export const RUTA_ESCANER = '/app/escanear';
 
 interface Destino {

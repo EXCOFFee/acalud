@@ -38,4 +38,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- RFM-04 (V102): cámara solo para leer la etiqueta de la caja; el permiso se pide al abrir el escáner.
+         Sin cámara la app igual se instala y queda el ingreso manual del código (RNFM-04). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 </manifest>

@@ -1,8 +1,10 @@
 'use client';
 
-import { useState, type InputHTMLAttributes, type SelectHTMLAttributes } from 'react';
+import { useState, type InputHTMLAttributes, type Ref, type SelectHTMLAttributes } from 'react';
 
 interface CampoProps extends InputHTMLAttributes<HTMLInputElement> {
+  /** React 19: el ref llega como prop y va al <input> (por ejemplo, para devolverle el foco). */
+  ref?: Ref<HTMLInputElement>;
   id: string;
   etiqueta: string;
   error?: string | undefined;

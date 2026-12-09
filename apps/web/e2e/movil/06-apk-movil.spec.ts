@@ -28,6 +28,32 @@ function escuelaCon(email: string): string {
   return nombre;
 }
 
+/**
+ * Ludoteca activa con una caja en la estantería (el alta real es CU-17 a CU-21: cotización,
+ * suscripción y envío, en la web). Devuelve el código impreso en la etiqueta y el juego.
+ */
+function ludotecaConCaja(email: string): { codigo: string; titulo: string } {
+  const sufijo = randomUUID().slice(0, 6).toUpperCase();
+  const nombre = escuelaCon(email);
+  const inst = sql(`SELECT id FROM institutions WHERE legal_name = '${nombre}'`);
+  const miembro = sql(`SELECT id FROM institution_members WHERE institution_id = '${inst}'`);
+  const cotizacion = sql(
+    `INSERT INTO b2b_quotes (institution_id, requested_by_member_id, billing_cycle) VALUES ('${inst}', '${miembro}', 'monthly') RETURNING id`,
+  ).split('\n')[0];
+  const suscripcion = sql(
+    `INSERT INTO subscriptions (institution_id, quote_id, billing_cycle, agreed_price, status, start_date)
+     VALUES ('${inst}', '${cotizacion}', 'monthly', 1000, 'active', current_date) RETURNING id`,
+  ).split('\n')[0];
+  const titulo = `Juego APK ${sufijo}`;
+  const producto = sql(`INSERT INTO products (name, sku, price, is_active) VALUES ('${titulo}', 'APK-${sufijo}', 1000, true) RETURNING id`).split('\n')[0];
+  const codigo = `APK-${sufijo}`;
+  sql(
+    `INSERT INTO physical_copies (product_id, asset_code, current_subscription_id, location_status)
+     VALUES ('${producto}', '${codigo}', '${suscripcion}', 'assigned_to_school')`,
+  );
+  return { codigo, titulo };
+}
+
 const sinScrollHorizontal = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
 test.describe('APK · build móvil (Módulo B)', () => {
@@ -113,5 +139,42 @@ test.describe('APK · build móvil (Módulo B)', () => {
       'href',
       new RegExp(`institucion=${id}`),
     );
+  });
+
+  test('RFM-04 · sin cámara (navegador) la caja se busca por su código y muestra lo que se puede hacer', async ({ page, request }) => {
+    const email = await cuentaNueva(request, 'esc-apk');
+    const caja = ludotecaConCaja(email);
+
+    await enviarIngreso(page, email);
+    await expect(page).toHaveURL(/\/app$/);
+    await page.getByRole('link', { name: 'Escanear caja' }).click();
+    await expect(page).toHaveURL(/\/app\/escanear/);
+    await expect(page.getByRole('heading', { name: 'Escanear caja' })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Secciones de la app' }).getByRole('link', { name: 'Escanear' })).toHaveAttribute('aria-current', 'page');
+    // RNFM-04: fuera de la APK no hay escáner; queda el ingreso manual.
+    await expect(page.getByRole('button', { name: 'Abrir la cámara' })).toHaveCount(0);
+
+    const campo = page.getByLabel('Código de la caja');
+    await campo.fill('ab');
+    await page.getByRole('button', { name: 'Buscar la caja' }).click();
+    await expect(page.getByText('Escribí el código tal como figura en la etiqueta')).toBeVisible();
+    await expect(campo).toBeFocused();
+
+    // CU-22 A7: una caja que no es de esta ludoteca.
+    await campo.fill('OTRA-9999');
+    await page.getByRole('button', { name: 'Buscar la caja' }).click();
+    await expect(page.locator('.alerta--error')).toHaveText('Este ejemplar no corresponde a la ludoteca activa');
+
+    // La caja propia, escrita en minúsculas como la tipearía alguien apurado.
+    await campo.fill(caja.codigo.toLowerCase());
+    await page.getByRole('button', { name: 'Buscar la caja' }).click();
+    await expect(page.getByRole('heading', { name: caja.titulo })).toBeFocused();
+    await expect(page.getByText(`Caja ${caja.codigo}`)).toBeVisible();
+    await expect(page.getByText('En estantería')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Prestar esta caja' })).toHaveAttribute('href', /ejemplar=/);
+    await expect(page.getByRole('link', { name: 'Ver la ficha del juego' })).toBeVisible();
+    await sinViolacionesGraves(page, '/app/escanear');
+    await page.setViewportSize({ width: 360, height: 760 });
+    expect(await sinScrollHorizontal(page)).toBe(true);
   });
 });

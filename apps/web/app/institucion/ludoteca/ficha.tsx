@@ -9,12 +9,12 @@ import { semaforo } from './semaforo';
 
 type Ejemplar = NonNullable<FichaLudotecaVista['ejemplares']>[number];
 
-const UBICACION: Record<string, string> = {
+export const UBICACION: Record<string, string> = {
   assigned_to_school: 'En estantería',
   on_loan: 'Prestado',
   pending_retrieval: 'Retiro pendiente',
 };
-const CONDICION: Record<string, { etiqueta: string; variante: 'ok' | 'marca' | 'off' }> = {
+export const CONDICION: Record<string, { etiqueta: string; variante: 'ok' | 'marca' | 'off' }> = {
   intact: { etiqueta: 'Intacto', variante: 'ok' },
   incomplete: { etiqueta: 'Incompleto', variante: 'marca' },
   damaged: { etiqueta: 'Dañado', variante: 'off' },

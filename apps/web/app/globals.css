@@ -3444,6 +3444,57 @@ html:has(.barra-inferior) {
 body:has(.barra-inferior) {
   padding-bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px));
 }
+/* RFM-04 (V102) · escáner: la acción principal grande y el ingreso manual siempre a mano. */
+.escaner__ayuda {
+  color: var(--tinta-suave);
+}
+.escaner > .boton--primario,
+.escaner__manual .boton {
+  min-height: 3.5rem;
+  gap: 0.6rem;
+  font-size: 1.1rem;
+}
+.escaner__manual {
+  display: grid;
+  gap: 0.75rem;
+}
+.escaner__manual .inicio-movil__subtitulo {
+  margin: 0.5rem 0 0;
+}
+.escaner__manual .campo__input {
+  min-height: 3rem;
+  font-variant-numeric: tabular-nums;
+  text-transform: uppercase;
+}
+.escaner__resultado {
+  display: grid;
+  gap: 0.6rem;
+}
+.escaner__resultado h2 {
+  font-size: 1.3rem;
+  margin: 0;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+.escaner__resultado p {
+  margin: 0;
+}
+.escaner__estado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.escaner__acciones {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+.escaner__resultado .boton {
+  min-height: 3rem;
+}
 body:has(.barra-inferior) .toasts {
   bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
 }

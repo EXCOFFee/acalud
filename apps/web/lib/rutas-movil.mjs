@@ -14,6 +14,7 @@
 export const RUTAS_MOVIL = Object.freeze([
   '/',
   '/app',
+  '/app/escanear',
   '/login',
   '/recuperar',
   '/restablecer',

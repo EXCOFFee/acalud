@@ -1129,6 +1129,25 @@ export interface FichaLudotecaVista {
   tiene_prestamo_activo: boolean;
 }
 
+/** CU-22 A7 (V97) · Lo que se puede hacer con una caja leída por su código (escaneo o ingreso manual). */
+export type AccionEjemplar = 'ver_ficha' | 'cargar_sesion' | 'prestar' | 'devolver' | 'reportar';
+export interface EjemplarPorCodigo {
+  rol: 'encargado' | 'docente';
+  producto: { id: string; titulo: string };
+  /** RN-22.2: el detalle físico solo para el Encargado. */
+  ejemplar: {
+    id: string;
+    codigo: string;
+    ubicacion: string;
+    condicion: string;
+    prestamo: { id: string; docente: string | null; curso: string; desde: string } | null;
+    tickets_abiertos: { tipo: string; estado: string }[];
+  } | null;
+  mi_prestamo_id: string | null;
+  acciones: AccionEjemplar[];
+}
+export const PROBLEMA_EJEMPLAR_NO_CORRESPONDE = 'urn:acalud:problema:ejemplar-no-corresponde';
+
 /** CU-23 (v2) · Préstamos físicos de la ludoteca. */
 export interface FormularioPrestamo {
   estado_suscripcion: EstadoSuscripcion | null;
@@ -1894,6 +1913,9 @@ export const api = {
     for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') qs.set(k, String(v));
     return pedir<CatalogoLudoteca>('GET', `/instituciones/${institucionId}/ludoteca/catalogo?${qs.toString()}`);
   },
+  // CU-22 A7 (V97) · la caja escaneada (o tipeada) en la APK.
+  ejemplarPorCodigo: (institucionId: string, codigo: string) =>
+    pedir<EjemplarPorCodigo>('GET', `/instituciones/${institucionId}/ludoteca/ejemplares/${encodeURIComponent(codigo)}`),
   fichaLudoteca: (institucionId: string, productoId: string) =>
     pedir<FichaLudotecaVista>('GET', `/instituciones/${institucionId}/ludoteca/catalogo/${productoId}`),
   // CU-34 (v2) · suscripciones, tickets y acta de recupero.
