@@ -1,3 +1,18 @@
 packages:
   - "apps/*"
   - "packages/*"
+
+# U1 (auditoría 2026-12-09): versiones corregidas de dependencias transitivas de la API, sin cambiar de major.
+# - express 5 → body-parser, proxy-addr y qs; @nestjs/platform-express → multer.
+# - exceljs → unzipper (solo lo usa el lector en streaming, que no usamos) y uuid (solo v4()).
+# - brace-expansion llega por glob/minimatch de archiver (escritura del xlsx).
+# Queda afuera glob 7 → 14 (moderada; exceljs/archiver usa la API vieja de glob y no hay arreglo dentro de la 7).
+overrides:
+  body-parser: ^2.4.0
+  proxy-addr: ^2.0.8
+  qs: ^6.16.1
+  multer: ^2.5.0
+  exceljs>unzipper: ^0.12.5
+  exceljs>uuid: ^11.1.1
+  brace-expansion@1: ^1.1.22
+  brace-expansion@2: ^2.1.8
