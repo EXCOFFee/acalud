@@ -7,7 +7,7 @@ const listaUuid = z.preprocess(
   z.array(z.string().uuid('Identificador inválido.')).max(30),
 );
 const entero = (min: number, max: number, campo: string) =>
-  z.coerce.number({ invalid_type_error: `${campo} debe ser un número.` }).int(`${campo} debe ser un número entero.`).min(min, `${campo} no puede ser negativo.`).max(max).optional();
+  z.coerce.number({ error: `${campo} debe ser un número.` }).int(`${campo} debe ser un número entero.`).min(min, `${campo} no puede ser negativo.`).max(max).optional();
 
 /** CU-07 · query del listado. A6: negativos y no numéricos se rechazan acá (422). */
 export const listadoQuerySchema = z.object({

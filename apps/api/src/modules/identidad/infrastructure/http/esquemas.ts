@@ -1,13 +1,13 @@
 import { z } from 'zod';
 
 // Los campos se validan en el dominio (CU-01 A3) para devolver un mensaje por campo con el texto
-// del CU; acá solo se exige que el cuerpo sea un objeto.
+// del CU; acá solo se exige que el cuerpo sea un objeto. zod 4: `z.unknown()` exige la clave; `.optional()` la deja faltar.
 export const registroSchema = z.object({
-  nombre_completo: z.unknown(),
-  email: z.unknown(),
-  contrasena: z.unknown(),
-  confirmar_contrasena: z.unknown(),
-  acepta_terminos: z.unknown(),
+  nombre_completo: z.unknown().optional(),
+  email: z.unknown().optional(),
+  contrasena: z.unknown().optional(),
+  confirmar_contrasena: z.unknown().optional(),
+  acepta_terminos: z.unknown().optional(),
   // V90 · trampa anti-bot (debe llegar vacía) y milisegundos que el formulario estuvo en pantalla.
   sitio_web: z.unknown().optional(),
   ms_formulario: z.unknown().optional(),

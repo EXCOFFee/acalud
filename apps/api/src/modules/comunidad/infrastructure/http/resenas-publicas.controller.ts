@@ -19,7 +19,7 @@ const paginaSchema = z.object({
   tamanio: z.coerce.number().int().min(1).max(20).default(5),
 });
 const reporteSchema = z.object({
-  motivo: z.enum(MOTIVOS, { errorMap: () => ({ message: 'Elegí un motivo de la lista.' }) }),
+  motivo: z.enum(MOTIVOS, { error: 'Elegí un motivo de la lista.' }),
   detalle: z.string().max(DETALLE_MAX, `El detalle admite hasta ${DETALLE_MAX} caracteres.`).optional(),
 });
 

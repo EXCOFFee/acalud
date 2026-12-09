@@ -8,7 +8,7 @@ const MAX_UNIDADES = 9999;
 
 const cantidad = (minimo: 0 | 1) =>
   z
-    .number({ invalid_type_error: MENSAJE_CANTIDAD_INVALIDA, required_error: MENSAJE_CANTIDAD_INVALIDA })
+    .number({ error: MENSAJE_CANTIDAD_INVALIDA }) // zod 4: `error` cubre faltante y tipo inválido
     .int(MENSAJE_CANTIDAD_INVALIDA)
     .min(minimo, MENSAJE_CANTIDAD_INVALIDA)
     .max(MAX_UNIDADES);

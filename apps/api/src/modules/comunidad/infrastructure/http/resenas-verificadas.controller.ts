@@ -14,10 +14,11 @@ export const PROBLEMA_RESENA_INVALIDA = 'urn:acalud:problema:resena-invalida';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Los campos se validan en el dominio (A5) para devolver un error por campo con el texto del CU.
+// zod 4: `z.unknown()` exige que la clave exista; `.optional()` deja que falte y decida el dominio.
 const camposSchema = {
-  calificacion: z.unknown(),
-  nivel_id: z.unknown(),
-  comentario: z.unknown(),
+  calificacion: z.unknown().optional(),
+  nivel_id: z.unknown().optional(),
+  comentario: z.unknown().optional(),
 };
 const publicarSchema = z.object({
   ...camposSchema,
