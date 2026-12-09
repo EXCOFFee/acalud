@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './ayudas/test';
 import { sinViolacionesGraves } from './ayudas/a11y';
 import { sql, verificarCorreo } from './ayudas/db';
 import { correoNuevo, registrarse } from './ayudas/usuarios';

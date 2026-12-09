@@ -5,7 +5,7 @@
   "description": "UI única de Acalud (Next.js static export). El mismo bundle produce la web y la APK (Capacitor, ADR-001).",
   "scripts": {
     "dev": "next dev -p 3001",
-    "build": "next build",
+    "build": "next build && node scripts/csp.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run --passWithNoTests",

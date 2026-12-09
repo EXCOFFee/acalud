@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { expect, type APIRequestContext, type Page, test } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
+import { expect, test } from '../ayudas/test';
 import { sinViolacionesGraves } from '../ayudas/a11y';
 import { sql } from '../ayudas/db';
 import { CONTRASENA, correoNuevo, enviarIngreso } from '../ayudas/usuarios';
