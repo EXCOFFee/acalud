@@ -1,5 +1,5 @@
 import { type CanActivate, type ExecutionContext, HttpException } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 
 /**
  * Límite de intentos por origen (RNF-02: contención de abuso en el alta). Ventana fija en memoria:
@@ -39,6 +39,9 @@ export function limiteDeTasa(opciones: {
       }
       actual.cuenta += 1;
       if (actual.cuenta > max) {
+        // RFC 9110 §10.2.3: segundos hasta que se abre la ventana siguiente, para que el cliente no reintente a ciegas.
+        const segundos = Math.max(1, Math.ceil((actual.desde + opciones.ventanaMs - ahora) / 1000));
+        contexto.switchToHttp().getResponse<Response>().setHeader('Retry-After', String(segundos));
         throw new HttpException(
           { title: 'Demasiados intentos', detail: opciones.detalle ?? 'Hiciste demasiados intentos seguidos. Probá de nuevo en un rato.' },
           429,

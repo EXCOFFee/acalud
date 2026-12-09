@@ -11,6 +11,11 @@ info:
     de entrada con Zod → 422; recurso ajeno → 404 (nunca 403, salvo rol admin); autenticación
     dual (ADR-004): cookie httpOnly `acalud_sesion` (web) o `Authorization: Bearer` (APK).
 
+    Límite de pedidos: toda ruta, salvo `/health`, `/ready` y `/webhooks/*`, tiene un tope
+    global por IP (600 por minuto, `ACALUD_LIMITE_GLOBAL_POR_MINUTO`); pasado el tope responde
+    429 en Problem Details con la cabecera `Retry-After` (segundos). Las rutas que documentan
+    su propio 429 tienen además un tope más estricto.
+
     Nombres: las rutas y campos se documentan TAL COMO EXISTEN hoy (mezcla español/inglés).
     Unificarlos al inglés es la Fase 2 (docs/claude/04-workflow.md).
 

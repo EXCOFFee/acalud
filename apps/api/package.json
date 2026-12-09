@@ -24,6 +24,7 @@
     "@node-rs/argon2": "^2.0.2",
     "@supabase/supabase-js": "^2.111.0",
     "exceljs": "^4.4.0",
+    "helmet": "8.3.0",
     "nodemailer": "^10.6.5",
     "pdfkit": "^0.19.1",
     "pg": "^8.13.1",

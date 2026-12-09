@@ -1,6 +1,11 @@
 import type { INestApplication } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
+import helmet from 'helmet';
+import { limiteDeTasa } from './platform/http/limite-de-tasa.guard';
 import { ProblemDetailsFilter } from './platform/http/problem-details.filter';
+
+// Monitor de salud, chequeo de Render y webhooks de Mercado Pago (que reintenta desde sus IPs).
+const RUTAS_SIN_LIMITE = /^\/api\/v1\/(?:(?:health|ready)\/?$|webhooks\/)/;
 
 /**
  * Configuración común de la app Nest, compartida entre `main.ts` (runtime) y el harness de
@@ -9,6 +14,28 @@ import { ProblemDetailsFilter } from './platform/http/problem-details.filter';
 export function configurarApp(app: INestApplication): void {
   // Detrás del proxy de Render: `req.ip` es la IP real del cliente (límite de intentos, auditoría).
   app.getHttpAdapter().getInstance().set('trust proxy', 1);
+
+  // Auditoría B-4: cabeceras de seguridad y sin `X-Powered-By`. La API solo devuelve JSON y
+  // archivos para descargar, así que su CSP no permite cargar nada ni ser embebida.
+  app.use(
+    helmet({
+      contentSecurityPolicy: { useDefaults: false, directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+      frameguard: { action: 'deny' },
+    }),
+  );
+
+  // Auditoría M-4: tope global por IP contra el martilleo de rutas caras (cotizar, envío,
+  // catálogo con filtros). Generoso a propósito: varias personas de una escuela comparten IP.
+  // `/health` y `/ready` (monitor y Render) y los webhooks de Mercado Pago quedan afuera.
+  app.useGlobalGuards(
+    limiteDeTasa({
+      nombre: 'global',
+      variableMax: 'ACALUD_LIMITE_GLOBAL_POR_MINUTO',
+      maxPorDefecto: 600,
+      ventanaMs: 60 * 1000,
+      clave: (req) => (RUTAS_SIN_LIMITE.test(req.path) ? null : (req.ip ?? 'desconocida')),
+    }),
+  );
 
   // CU-03 RNF-02: toda respuesta a un pedido con credenciales (cookie o Bearer) es privada y no se
   // guarda en caché: tras cerrar sesión, "Atrás" no puede mostrar datos de la cuenta anterior.

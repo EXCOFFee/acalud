@@ -38,6 +38,8 @@ export interface CtxApp {
 export async function levantarApp(): Promise<CtxApp> {
   // CU-01 RNF-02: los tests dan de alta cientos de cuentas desde una misma IP; el tope real se prueba aparte.
   process.env['ACALUD_LIMITE_REGISTRO_POR_HORA'] ??= '100000';
+  // Auditoría M-4: el tope global por IP también se prueba aparte (seguridad-http).
+  process.env['ACALUD_LIMITE_GLOBAL_POR_MINUTO'] ??= '1000000';
   process.env['ACALUD_LIMITE_REENVIO_POR_HORA'] ??= '100000';
   process.env['ACALUD_LIMITE_CAMBIO_CORREO_POR_HORA'] ??= '100000';
   process.env['ACALUD_LIMITE_RECUPERACION_POR_IP'] ??= '100000';
