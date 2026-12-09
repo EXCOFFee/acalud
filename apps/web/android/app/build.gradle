@@ -7,8 +7,9 @@ android {
         applicationId = "ar.acalud.app"
         minSdkVersion = rootProject.ext.minSdkVersion
         targetSdkVersion = rootProject.ext.targetSdkVersion
-        versionCode = 2
-        versionName = "1.1"
+        // V104: versionCode sube en cada APK que se entrega; versionName sigue la versión de los CU (v2.5).
+        versionCode = 3
+        versionName = "2.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -34,9 +35,18 @@ android {
     }
     buildTypes {
         release {
-            minifyEnabled = false
+            // RNFM-06 (V104): R8 achica y ofusca el código nativo y quita recursos sin uso. Las reglas
+            // para conservar los plugins vienen dentro de cada librería (consumer rules de Capacitor).
+            minifyEnabled = true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig = signingConfigs.release
+            // Solo los procesadores de los celulares Android reales (ARM). El lector de ML Kit trae una
+            // librería nativa por arquitectura y las de emulador (x86) duplicaban el peso. El build debug
+            // las conserva para poder probar en un emulador de PC.
+            ndk {
+                abiFilters 'arm64-v8a', 'armeabi-v7a'
+            }
         }
     }
 }
