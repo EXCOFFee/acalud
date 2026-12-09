@@ -1,5 +1,5 @@
-import { Capacitor } from '@capacitor/core';
 import { ES_MOVIL } from '@/lib/plataforma';
+import { conBearer, guardarTokenSesion, trasRespuesta } from '@/lib/token-sesion';
 import { avisarCambioCarrito, leerCarritoLocal, vaciarCarritoLocal } from '@/lib/carrito-local';
 
 // Cliente HTTP de la API. En WEB las llamadas son relativas (`/api/v1/...`) y el rewrite de
@@ -8,46 +8,7 @@ import { avisarCambioCarrito, leerCarritoLocal, vaciarCarritoLocal } from '@/lib
 // la sesión y se envía en `Authorization`. La base absoluta (APK/dev) se fija con NEXT_PUBLIC_API_BASE.
 const BASE = process.env.NEXT_PUBLIC_API_BASE ?? '';
 
-function esNativo(): boolean {
-  try {
-    return Capacitor.isNativePlatform();
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Transporte Bearer: en la APK nativa y en todo el build móvil (V99), porque con `cliente: 'apk'`
- * el servidor no emite cookie (V96). La web nunca guarda el token (V72).
- * Pendiente (unidad 6, V100): en la plataforma nativa pasa del localStorage al Keystore.
- */
-const usaBearer = (): boolean => ES_MOVIL || esNativo();
-
-const CLAVE_TOKEN = 'acalud_token';
-let tokenSesion: string | null = null;
-
-/** Guarda o limpia el token de sesión — SOLO con transporte Bearer; la web nunca lo toca (usa cookie). */
-export function guardarTokenSesion(token: string | null): void {
-  if (!usaBearer()) return;
-  tokenSesion = token;
-  try {
-    if (token) localStorage.setItem(CLAVE_TOKEN, token);
-    else localStorage.removeItem(CLAVE_TOKEN);
-  } catch {
-    /* sin localStorage (SSR/export) */
-  }
-}
-
-function tokenActual(): string | null {
-  if (!usaBearer()) return null;
-  if (tokenSesion !== null) return tokenSesion;
-  try {
-    tokenSesion = localStorage.getItem(CLAVE_TOKEN);
-  } catch {
-    /* sin localStorage */
-  }
-  return tokenSesion;
-}
+export { guardarTokenSesion };
 
 export interface ProblemDetails {
   /** 'about:blank' o un URN propio que la UI distingue sin comparar textos (CU-21 A2/A4). */
@@ -123,14 +84,14 @@ export class ApiError extends Error {
 async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, extra?: Record<string, string>): Promise<T> {
   const headers: Record<string, string> = { ...extra };
   if (cuerpo !== undefined) headers['Content-Type'] = 'application/json';
-  const token = tokenActual(); // solo en APK; en web es null → viaja la cookie
-  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const token = await conBearer(headers); // solo con Bearer (APK); en web es null → viaja la cookie
 
   const init: RequestInit = { method: metodo, credentials: 'include' };
   if (Object.keys(headers).length > 0) init.headers = headers;
   if (cuerpo !== undefined) init.body = JSON.stringify(cuerpo);
 
   const res = await fetch(`${BASE}/api/v1${ruta}`, init);
+  await trasRespuesta(res.status, token);
   if (!res.ok) {
     let problema: ProblemDetails = {};
     try {
@@ -148,8 +109,7 @@ async function pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, extra?: 
  * navegador arma el boundary solo cuando el body es un FormData. */
 async function subirMultipart<T>(ruta: string, campo: string, archivo: File): Promise<T> {
   const headers: Record<string, string> = {};
-  const token = tokenActual();
-  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const token = await conBearer(headers);
 
   const cuerpo = new FormData();
   cuerpo.append(campo, archivo);
@@ -160,6 +120,7 @@ async function subirMultipart<T>(ruta: string, campo: string, archivo: File): Pr
     headers,
     body: cuerpo,
   });
+  await trasRespuesta(res.status, token);
   if (!res.ok) {
     let problema: ProblemDetails = {};
     try {
@@ -1571,7 +1532,7 @@ export const api = {
     ms_formulario?: number;
   }) => {
     const r = await pedir<{ token: string; mensaje: string }>('POST', '/auth/registro', d);
-    guardarTokenSesion(r.token); // no-op en web; guarda el Bearer en la APK
+    await guardarTokenSesion(r.token); // no-op en web; guarda el Bearer en la APK
     const ajustes = await fusionarCarritoLocal();
     return { mensaje: r.mensaje, ajustes };
   },
@@ -1585,7 +1546,7 @@ export const api = {
     // CU-02 A8 (V96/V99): la APK se identifica; el servidor exige membresía escolar y no emite cookie.
     const cuerpo = ES_MOVIL ? { ...d, cliente: 'apk' as const } : d;
     const r = await pedir<{ token: string; capacidades_limitadas: boolean; contexto: ContextoCuenta }>('POST', '/auth/sesion', cuerpo);
-    guardarTokenSesion(r.token); // no-op en web; guarda el Bearer en la APK
+    await guardarTokenSesion(r.token); // no-op en web; guarda el Bearer en la APK
     if (ES_MOVIL) {
       // Sin sincronizar carritos B2C (CU-02 A8).
     } else if (r.contexto.es_admin) {
@@ -1600,7 +1561,7 @@ export const api = {
   contexto: () => pedir<ContextoCuenta>('GET', '/me/contexto'),
   verificar: async (token: string) => {
     const r = await pedir<{ token: string; capacidades_limitadas: boolean }>('POST', '/auth/verificacion', { token });
-    guardarTokenSesion(r.token);
+    await guardarTokenSesion(r.token);
     await fusionarCarritoLocal();
     return r;
   },
@@ -1624,7 +1585,8 @@ export const api = {
     } catch {
       /* sin red o servidor caído: igual se limpia lo local */
     }
-    guardarTokenSesion(null);
+    // CU-03 A6 (V100): el token se purga del dispositivo aunque el servidor no haya respondido.
+    await guardarTokenSesion(null);
     vaciarCarritoLocal(); // CU-10 RNF-02 / CU-03: nada del carrito queda en el dispositivo
     avisarCambioCarrito(0);
     return resultado;
@@ -1718,9 +1680,9 @@ export const api = {
   /** CU-13 A4: el PDF llega como archivo (no JSON), así que no pasa por `pedir`. */
   descargarResumenPedido: async (id: string): Promise<Blob> => {
     const headers: Record<string, string> = {};
-    const token = tokenActual();
-    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const token = await conBearer(headers);
     const res = await fetch(`${BASE}/api/v1/pedidos/${id}/resumen-pdf`, { credentials: 'include', headers });
+    await trasRespuesta(res.status, token);
     if (!res.ok) {
       let problema: ProblemDetails = {};
       try {
@@ -1812,11 +1774,11 @@ export const api = {
   // No pasa por `pedir` porque la respuesta es un archivo; misma auth (cookie web / Bearer APK).
   exportarReportePi: async (institucionId: string, filtro: FiltroDashboardPi, formato: 'pdf' | 'xlsx', observaciones: boolean): Promise<void> => {
     const headers: Record<string, string> = {};
-    const token = tokenActual();
-    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const token = await conBearer(headers);
     const qs = new URLSearchParams({ formato, observaciones: String(observaciones) });
     for (const [k, v] of Object.entries(filtro)) if (v !== undefined && v !== '' && !['orden', 'dir', 'pagina', 'limite'].includes(k)) qs.set(k, String(v));
     const res = await fetch(`${BASE}/api/v1/instituciones/${institucionId}/ludoteca/dashboard/exportar?${qs.toString()}`, { method: 'GET', credentials: 'include', headers });
+    await trasRespuesta(res.status, token);
     if (!res.ok) {
       let problema: ProblemDetails = {};
       try {
@@ -1956,11 +1918,11 @@ export const api = {
   /** A4: la planilla llega como archivo (no JSON), así que no pasa por `pedir`. */
   exportarMetricasAdmin: async (f: FiltroMetricas, formato: 'xlsx' | 'csv'): Promise<void> => {
     const headers: Record<string, string> = {};
-    const token = tokenActual();
-    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const token = await conBearer(headers);
     const qs = new URLSearchParams({ formato });
     for (const [k, v] of Object.entries(f)) if (v !== undefined && v !== '') qs.set(k, String(v));
     const res = await fetch(`${BASE}/api/v1/admin/metricas/exportar?${qs.toString()}`, { method: 'GET', credentials: 'include', headers });
+    await trasRespuesta(res.status, token);
     if (!res.ok) {
       let problema: ProblemDetails = {};
       try {
@@ -2067,8 +2029,7 @@ export const api = {
     d: { metodo: 'transfer' | 'purchase_order'; comprobante: File; reemplaza_pago_id?: string | undefined },
   ): Promise<{ pago_id: string; periodo_inicio: string; periodo_fin: string }> => {
     const headers: Record<string, string> = {};
-    const token = tokenActual();
-    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const token = await conBearer(headers);
     const cuerpo = new FormData();
     cuerpo.append('metodo', d.metodo);
     if (d.reemplaza_pago_id) cuerpo.append('reemplaza_pago_id', d.reemplaza_pago_id);
@@ -2079,6 +2040,7 @@ export const api = {
       headers,
       body: cuerpo,
     });
+    await trasRespuesta(res.status, token);
     if (!res.ok) {
       let problema: ProblemDetails = {};
       try {
@@ -2106,8 +2068,7 @@ export const api = {
     d: { metodo: 'transfer' | 'purchase_order'; acepta_comodato: boolean; comprobante: File },
   ): Promise<{ suscripcion_id: string; numero: number }> => {
     const headers: Record<string, string> = {};
-    const token = tokenActual();
-    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const token = await conBearer(headers);
     const cuerpo = new FormData();
     cuerpo.append('metodo', d.metodo);
     cuerpo.append('acepta_comodato', String(d.acepta_comodato));
@@ -2118,6 +2079,7 @@ export const api = {
       headers,
       body: cuerpo,
     });
+    await trasRespuesta(res.status, token);
     if (!res.ok) {
       let problema: ProblemDetails = {};
       try {
@@ -2149,14 +2111,14 @@ export const api = {
   /** Paso 6: el PDF borrador llega como archivo (no JSON), así que no pasa por `pedir`. */
   previsualizarPresupuesto: async (id: string, d: PresupuestoInput): Promise<Blob> => {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    const token = tokenActual();
-    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const token = await conBearer(headers);
     const res = await fetch(`${BASE}/api/v1/admin/cotizaciones/${id}/previsualizacion`, {
       method: 'POST',
       credentials: 'include',
       headers,
       body: JSON.stringify(d),
     });
+    await trasRespuesta(res.status, token);
     if (!res.ok) {
       let problema: ProblemDetails = {};
       try {
