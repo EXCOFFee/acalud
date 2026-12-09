@@ -400,6 +400,97 @@ describe('CU-02 v2 · Iniciar sesión', () => {
   });
 });
 
+describe('CU-02 v2.5 · A8 ingreso desde la APK (V96)', () => {
+  const MENSAJE_A8 =
+    'La aplicación móvil es exclusiva para Ludotecas Escolares. Ingresá desde el navegador web para acceder a la tienda o al Backoffice';
+  const loginApk = (email: string, contrasena = CONTRASENA_OK) =>
+    ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena, cliente: 'apk' });
+
+  async function cuentaCon(membresia: { rol: 'encargado' | 'docente'; status: 'active' | 'invited' } | null) {
+    const email = emailNuevo();
+    await registrar(email);
+    const uid = (await ctx.pg.query<{ id: string }>(`SELECT id FROM users WHERE email = $1`, [email])).rows[0]!.id;
+    if (membresia !== null) {
+      const inst = (await ctx.pg.query<{ id: string }>(
+        `INSERT INTO institutions (legal_name, tax_id, email, status) VALUES ('Escuela APK', $1, $2, 'active') RETURNING id`,
+        [String(Math.floor(Math.random() * 1e11)).padStart(11, '3'), `${randomUUID()}@escuela.edu.ar`],
+      )).rows[0]!.id;
+      await ctx.pg.query(
+        `INSERT INTO institution_members (institution_id, user_id, invited_email, role, status, joined_at)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [inst, uid, email, membresia.rol, membresia.status, membresia.status === 'active' ? new Date() : null],
+      );
+    }
+    return { email, uid };
+  }
+  const sesionesDe = async (uid: string) =>
+    (await ctx.pg.query<{ n: number }>(`SELECT count(*)::int AS n FROM sessions WHERE user_id = $1`, [uid])).rows[0]!.n;
+
+  it('cuenta solo B2C: 403 apk-solo-ludotecas con el texto del CU, sin sesión nueva ni cookie, y queda auditado', async () => {
+    const { email, uid } = await cuentaCon(null);
+    const antes = await sesionesDe(uid);
+    const res = await loginApk(email);
+    expect(res.status).toBe(403);
+    expect(res.body.type).toBe('urn:acalud:problema:apk-solo-ludotecas');
+    expect(res.body.detail).toBe(MENSAJE_A8);
+    expect(res.body.token).toBeUndefined();
+    expect(res.headers['set-cookie']).toBeUndefined();
+    expect(await sesionesDe(uid)).toBe(antes);
+    const ev = await ctx.pg.query<{ new_values: { motivo: string } }>(
+      `SELECT new_values FROM audit_log WHERE action = 'login_failed' AND entity_id = $1`,
+      [uid],
+    );
+    expect(ev.rows.map((r) => r.new_values.motivo)).toEqual(['apk_sin_membresia']);
+    // No cuenta como intento fallido: las credenciales eran correctas.
+    const fallos = await ctx.pg.query<{ n: number }>(`SELECT count(*)::int AS n FROM login_attempts WHERE email = $1 AND result = 'failed'`, [email]);
+    expect(fallos.rows[0]?.n).toBe(0);
+  });
+
+  it('admin global: 403 aunque tenga una membresía escolar', async () => {
+    const { email, uid } = await cuentaCon({ rol: 'encargado', status: 'active' });
+    await ctx.pg.query(`UPDATE users SET role = 'admin' WHERE id = $1`, [uid]);
+    const res = await loginApk(email);
+    expect(res.status).toBe(403);
+    expect(res.body.type).toBe('urn:acalud:problema:apk-solo-ludotecas');
+  });
+
+  it('encargado activo: 200 con token Bearer que sirve y sin cookie', async () => {
+    const { email } = await cuentaCon({ rol: 'encargado', status: 'active' });
+    const res = await loginApk(email);
+    expect(res.status).toBe(200);
+    expect(res.body.contexto.escuelas).toHaveLength(1);
+    expect(res.headers['set-cookie']).toBeUndefined();
+    const me = await ctx.request.get('/api/v1/me').set('Authorization', `Bearer ${res.body.token}`);
+    expect(me.status).toBe(200);
+  });
+
+  it('docente solo invitado: 200 (puede aceptar la invitación desde la APK, CU-21 A3)', async () => {
+    const { email } = await cuentaCon({ rol: 'docente', status: 'invited' });
+    const res = await loginApk(email);
+    expect(res.status).toBe(200);
+    expect(res.body.contexto).toMatchObject({ escuelas: [], invitaciones_pendientes: 1 });
+  });
+
+  it('la web no cambia: sin `cliente` o con `web` una cuenta B2C entra con cookie', async () => {
+    const { email } = await cuentaCon(null);
+    for (const cuerpo of [{ email, contrasena: CONTRASENA_OK }, { email, contrasena: CONTRASENA_OK, cliente: 'web' }]) {
+      const res = await ctx.request.post('/api/v1/auth/sesion').send(cuerpo);
+      expect(res.status).toBe(200);
+      const cookie = (res.headers['set-cookie'] as unknown as string[] | undefined)?.find((c) => c.startsWith('acalud_sesion='));
+      expect(cookie).toBeDefined();
+    }
+  });
+
+  it('contraseña incorrecta desde la APK: 401 genérico, sin revelar si hay membresía; `cliente` inválido: 422', async () => {
+    const { email } = await cuentaCon(null);
+    const res = await loginApk(email, 'Otra-clave-incorrecta1');
+    expect(res.status).toBe(401);
+    expect(res.body.type).toBe('urn:acalud:problema:credenciales-invalidas');
+    const raro = await ctx.request.post('/api/v1/auth/sesion').send({ email, contrasena: CONTRASENA_OK, cliente: 'ios' });
+    expect(raro.status).toBe(422);
+  });
+});
+
 describe('CU-16 · Registrar institución', () => {
   it('@scenario:AUT-CU023-HAPPY-001 · registra la institución y crea la membresía de encargado', async () => {
     const email = emailNuevo();

@@ -19,6 +19,8 @@ export const loginSchema = z.object({
   // CU-02 paso 5: el servidor quita los espacios antes de validar y normalizar el correo.
   email: z.string().trim().email(),
   contrasena: z.string().min(1),
+  // CU-02 A8 (V96): la APK se identifica para que el servidor exija membresía escolar.
+  cliente: z.enum(['web', 'apk']).optional(),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 

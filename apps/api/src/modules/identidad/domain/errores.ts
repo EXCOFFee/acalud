@@ -115,6 +115,19 @@ export class CuentaDesactivada extends ErrorDeDominio {
   }
 }
 
+/**
+ * CU-02 A8 (v2.5, V96): la APK es exclusiva del Módulo B. Una cuenta sin membresía escolar
+ * (`active` o `invited`) o un admin global no puede ingresar desde el móvil. → 403
+ */
+export class AccesoMovilSoloLudotecas extends ErrorDeDominio {
+  readonly clase = 'BUSINESS_RULE' as const;
+  constructor() {
+    super(
+      'La aplicación móvil es exclusiva para Ludotecas Escolares. Ingresá desde el navegador web para acceder a la tienda o al Backoffice',
+    );
+  }
+}
+
 /** CU-06 A3: correo inválido, igual al actual o con confirmación distinta (un mensaje por campo). → 422 */
 export class DatosCambioCorreoInvalidos extends ErrorDeDominio {
   readonly clase = 'VALIDATION' as const;

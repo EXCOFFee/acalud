@@ -1,6 +1,6 @@
 import type { PerfilCuenta } from '../domain/cuenta';
 import { normalizarEmail } from '../domain/email';
-import { CredencialesInvalidas, CuentaBloqueada, CuentaDesactivada } from '../domain/errores';
+import { AccesoMovilSoloLudotecas, CredencialesInvalidas, CuentaBloqueada, CuentaDesactivada } from '../domain/errores';
 import type { ContextoCuenta, CuentaRepository, IntentosLoginRepository } from '../domain/ports/cuenta.repository';
 import type { GeneradorTokenOpaco, HasherContrasena, Reloj } from '../domain/ports/servicios';
 import type { UnidadDeTrabajo } from '../domain/ports/unidad-de-trabajo';
@@ -11,6 +11,8 @@ export interface IniciarSesionInput {
   contrasena: string;
   ip: string | null;
   userAgent: string | null;
+  /** CU-02 A8 (V96): con `'apk'` se exige membresía escolar `active` o `invited` y no ser admin. */
+  cliente?: 'web' | 'apk';
 }
 
 export interface SesionCreada {
@@ -32,7 +34,10 @@ const VIGENCIA_SESION_MS = 7 * 24 * 60 * 60 * 1000;
  *     El mensaje es el mismo exista o no la cuenta (RN-02.1).
  *  3. Cuenta desactivada (A4): se informa solo DESPUÉS de comprobar la contraseña, para no revelar
  *     a un tercero qué correos tienen cuenta.
- *  4. Éxito: último acceso, sesión y auditoría `user_logged_in` en una transacción (RNF-03).
+ *  4. Acceso móvil (A8, V96): con `cliente: 'apk'` la cuenta debe tener al menos una escuela activa
+ *     o una invitación pendiente y no ser admin. Se rechaza DESPUÉS de validar la contraseña (no
+ *     revela membresías a terceros) y no suma un fallo de bloqueo: las credenciales eran correctas.
+ *  5. Éxito: último acceso, sesión y auditoría `user_logged_in` en una transacción (RNF-03).
  *
  * Auditoría (V71): `login_failed` se asienta cuando la cuenta existe; los intentos con correos
  * inexistentes quedan en `login_attempts` (correo, IP y momento), porque `audit_log` exige una
@@ -99,6 +104,25 @@ export class IniciarSesion {
       throw new CuentaDesactivada();
     }
 
+    let contexto: ContextoCuenta | null = null;
+    if (input.cliente === 'apk') {
+      contexto = await this.cuentas.contextoDe(cuenta.id);
+      const sinMembresia = contexto.escuelas.length === 0 && contexto.invitaciones_pendientes === 0;
+      if (contexto.es_admin || sinMembresia) {
+        await this.uow.transaccion((repos) =>
+          repos.auditoria.registrar({
+            tipo: 'login_failed',
+            sujetoTipo: 'users',
+            sujetoId: cuenta.id,
+            modulo: 'auth',
+            datos: { motivo: 'apk_sin_membresia' },
+            ip: input.ip,
+          }),
+        );
+        throw new AccesoMovilSoloLudotecas();
+      }
+    }
+
     await this.intentos.registrar(email, input.ip, 'success');
 
     const sesion = await this.uow.transaccion(async (repos) => {
@@ -127,7 +151,7 @@ export class IniciarSesion {
       token: sesion,
       perfil: cuenta.aPerfil(),
       capacidadesLimitadas: cuenta.capacidadesLimitadas,
-      contexto: await this.cuentas.contextoDe(cuenta.id),
+      contexto: contexto ?? (await this.cuentas.contextoDe(cuenta.id)),
     };
   }
 }

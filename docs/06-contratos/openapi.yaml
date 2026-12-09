@@ -347,7 +347,9 @@ paths:
         token; la APK lo toma del cuerpo y lo envía como Bearer (V72). Vigencia 7 días deslizante.
         Bloqueo por fuerza bruta (V69): 5 fallos por correo o 30 por IP en 15 minutos. Mensaje
         idéntico exista o no el correo y tiempo constante (RN-02.1). `contexto` indica a dónde
-        redirigir (paso 10).
+        redirigir (paso 10). Con `cliente: apk` (A8, V96) la cuenta debe tener al menos una
+        membresía escolar `active` o `invited` y no ser admin; si no, 403 apk-solo-ludotecas. En ese
+        modo no se emite la cookie: el token viaja solo como Bearer.
       operationId: iniciarSesion
       security: []
       requestBody:
@@ -360,6 +362,10 @@ paths:
               properties:
                 email: { type: string, format: email }
                 contrasena: { type: string, minLength: 1 }
+                cliente:
+                  type: string
+                  enum: [web, apk]
+                  description: Origen del ingreso. `apk` restringe el acceso al Módulo B (CU-02 A8). Por omisión, `web`.
       responses:
         '200':
           description: Sesión iniciada
@@ -380,7 +386,9 @@ paths:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
         '403':
-          description: 'Cuenta desactivada (type urn:acalud:problema:cuenta-desactivada)'
+          description: >-
+            Cuenta desactivada (type urn:acalud:problema:cuenta-desactivada) o, con `cliente: apk`,
+            cuenta sin membresía escolar o admin (type urn:acalud:problema:apk-solo-ludotecas)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }

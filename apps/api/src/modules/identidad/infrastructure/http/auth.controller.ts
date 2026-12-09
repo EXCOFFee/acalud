@@ -10,6 +10,7 @@ import {
   CorreoYaRegistrado,
   CredencialesInvalidas,
   CuentaBloqueada,
+  AccesoMovilSoloLudotecas,
   CuentaDesactivada,
   DatosRegistroInvalidos,
   RegistroBloqueado,
@@ -61,6 +62,7 @@ export const PROBLEMA_REGISTRO_BLOQUEADO = 'urn:acalud:problema:registro-bloquea
 export const PROBLEMA_CREDENCIALES = 'urn:acalud:problema:credenciales-invalidas';
 export const PROBLEMA_CUENTA_BLOQUEADA = 'urn:acalud:problema:cuenta-bloqueada';
 export const PROBLEMA_CUENTA_DESACTIVADA = 'urn:acalud:problema:cuenta-desactivada';
+export const PROBLEMA_APK_SOLO_LUDOTECAS = 'urn:acalud:problema:apk-solo-ludotecas';
 export const PROBLEMA_RECUPERACION_INVALIDA = 'urn:acalud:problema:recuperacion-invalida';
 
 /** RNF-02: tope de altas por IP y hora (ajustable con ACALUD_LIMITE_REGISTRO_POR_HORA). */
@@ -122,6 +124,9 @@ function mapearError(error: unknown): never {
   }
   if (error instanceof CuentaDesactivada) {
     throw new HttpException({ type: PROBLEMA_CUENTA_DESACTIVADA, title: 'Cuenta desactivada', detail: error.message }, 403);
+  }
+  if (error instanceof AccesoMovilSoloLudotecas) {
+    throw new HttpException({ type: PROBLEMA_APK_SOLO_LUDOTECAS, title: 'Acceso móvil no disponible', detail: error.message }, 403);
   }
   if (error instanceof DatosRestablecimientoInvalidos) {
     throw new HttpException({ type: PROBLEMA_RECUPERACION_INVALIDA, title: 'Revisá los datos', detail: error.message, errores: error.errores }, 422);
@@ -296,7 +301,8 @@ export class AuthController {
   /**
    * CU-02 (v2). La web usa solo la cookie HttpOnly (nunca guarda el token: V72); la APK toma el
    * token del cuerpo y lo manda como Bearer, porque su WebView es de otro origen. `contexto` le
-   * dice al cliente a dónde redirigir (paso 10).
+   * dice al cliente a dónde redirigir (paso 10). Con `cliente: 'apk'` (A8, V96) se exige membresía
+   * escolar y no se emite cookie: la APK transporta el token solo como Bearer.
    */
   @Post('sesion')
   @HttpCode(200)
@@ -311,8 +317,9 @@ export class AuthController {
         contrasena: input.contrasena,
         ip: req.ip ?? null,
         userAgent: req.headers['user-agent'] ?? null,
+        ...(input.cliente !== undefined && { cliente: input.cliente }),
       });
-      this.setCookieSesion(res, sesion.token);
+      if (input.cliente !== 'apk') this.setCookieSesion(res, sesion.token);
       return {
         token: sesion.token,
         cuenta: sesion.perfil,
