@@ -1,0 +1,1217 @@
+{
+  "titulo": "Acalud — Casos de prueba de los 37 casos de uso v2",
+  "version": "V121",
+  "fecha": "2026-12-11",
+  "norma": "Estructura de caso según ISO/IEC/IEEE 29119-3 (antes IEEE 829): identificador, objetivo, precondiciones, datos de prueba, pasos, resultado esperado, trazabilidad y resultado obtenido.",
+  "entorno": {
+    "web": "https://acalud-web.vercel.app",
+    "api": "https://acalud-api.onrender.com",
+    "apk": "APK «Acalud Ludoteca» (Android), versionCode 4",
+    "datos": "Datos de demostración cargados con `pnpm --filter @acalud/api seed:demo` (V120). Todas las cuentas usan el dominio @demo.acalud.test y la contraseña que eligió quien corrió el seed: no figura en este documento."
+  },
+  "cuentas": {
+    "admin": { "email": "admin@demo.acalud.test", "rol": "Administrador (Backoffice)" },
+    "encCaba": { "email": "encargada.caba@demo.acalud.test", "rol": "Encargada — Escuela N.º 12 (CABA), suscripción activa" },
+    "docCaba1": { "email": "docente.caba1@demo.acalud.test", "rol": "Docente — Escuela N.º 12, con sesiones cargadas" },
+    "docCaba2": { "email": "docente.caba2@demo.acalud.test", "rol": "Docente — Escuela N.º 12, con un préstamo vigente" },
+    "encCba": { "email": "encargado.cordoba@demo.acalud.test", "rol": "Encargado — Instituto Los Algarrobos (Córdoba), pendiente de pago" },
+    "docCba": { "email": "docente.cordoba@demo.acalud.test", "rol": "Docente — Instituto Los Algarrobos (ludoteca sin activar)" },
+    "encRos": { "email": "encargada.rosario@demo.acalud.test", "rol": "Encargada — Jardín N.º 45 (Rosario), cotización solicitada" },
+    "encMza": { "email": "encargado.mendoza@demo.acalud.test", "rol": "Encargado — Escuela Técnica N.º 3 (Mendoza), presupuesto enviado" },
+    "comp1": { "email": "compradora1@demo.acalud.test", "rol": "Compradora B2C con órdenes, favoritos y reseñas" },
+    "comp2": { "email": "comprador2@demo.acalud.test", "rol": "Comprador B2C con orden entregada y reseña reportada" },
+    "comp3": { "email": "compradora3@demo.acalud.test", "rol": "Compradora B2C con carrito armado" }
+  },
+  "specs": {
+    "auth": "apps/api/test/integration/auth.integration.spec.ts",
+    "verif": "apps/api/test/integration/verificacion.integration.spec.ts",
+    "recup": "apps/api/test/integration/recuperacion.integration.spec.ts",
+    "perfil": "apps/api/test/integration/perfil-pedagogico.integration.spec.ts",
+    "correo": "apps/api/test/integration/cambio-email.integration.spec.ts",
+    "catalogo": "apps/api/test/integration/catalogo.integration.spec.ts",
+    "editoriales": "apps/api/test/integration/editoriales.integration.spec.ts",
+    "favoritos": "apps/api/test/integration/favoritos.integration.spec.ts",
+    "carrito": "apps/api/test/integration/carrito.integration.spec.ts",
+    "envio": "apps/api/test/integration/envio.integration.spec.ts",
+    "checkout": "apps/api/test/integration/checkout.integration.spec.ts",
+    "historial": "apps/api/test/integration/historial.integration.spec.ts",
+    "seguimiento": "apps/api/test/integration/seguimiento.integration.spec.ts",
+    "resenas": "apps/api/test/integration/resenas-verificadas.integration.spec.ts",
+    "instituciones": "apps/api/test/integration/instituciones.integration.spec.ts",
+    "cotizaciones": "apps/api/test/integration/cotizaciones.integration.spec.ts",
+    "aprobacion": "apps/api/test/integration/aprobacion-presupuesto.integration.spec.ts",
+    "servicios": "apps/api/test/integration/solicitudes-servicio.integration.spec.ts",
+    "cancelacion": "apps/api/test/integration/cancelacion.integration.spec.ts",
+    "plantel": "apps/api/test/integration/plantel.integration.spec.ts",
+    "ludoteca": "apps/api/test/integration/ludoteca-catalogo.integration.spec.ts",
+    "prestamos": "apps/api/test/integration/ludoteca-prestamos.integration.spec.ts",
+    "cuestionario": "apps/api/test/integration/cuestionario-pi.integration.spec.ts",
+    "sesiones": "apps/api/test/integration/sesiones-aulicas.integration.spec.ts",
+    "dashboard": "apps/api/test/integration/dashboard-pi.integration.spec.ts",
+    "reporte": "apps/api/test/integration/exportar-reporte-pi.integration.spec.ts",
+    "adminCatalogo": "apps/api/test/integration/admin-catalogo.integration.spec.ts",
+    "adminEditoriales": "apps/api/test/integration/admin-editoriales.integration.spec.ts",
+    "inventario": "apps/api/test/integration/admin-inventario.integration.spec.ts",
+    "adminOrdenes": "apps/api/test/integration/admin-ordenes.integration.spec.ts",
+    "adminCotizaciones": "apps/api/test/integration/admin-cotizaciones.integration.spec.ts",
+    "adminSuscripciones": "apps/api/test/integration/admin-suscripciones.integration.spec.ts",
+    "recuperos": "apps/api/test/integration/admin-recuperos.integration.spec.ts",
+    "adminResenas": "apps/api/test/integration/admin-resenas.integration.spec.ts",
+    "metricas": "apps/api/test/integration/admin-metricas.integration.spec.ts",
+    "suscripcion": "apps/api/test/integration/suscripcion-ludoteca.integration.spec.ts",
+    "outbox": "apps/api/test/integration/outbox.integration.spec.ts",
+    "seed": "apps/api/test/integration/seed-demo.integration.spec.ts",
+    "uCancelacion": "apps/api/test/unit/cancelacion.spec.ts",
+    "uMetricas": "apps/api/test/unit/metricas.spec.ts",
+    "uModeracion": "apps/api/test/unit/moderacion-resena.spec.ts",
+    "uOrden": "apps/api/test/unit/orden-admin.spec.ts",
+    "uEnvio": "apps/api/test/unit/calcular-envio.spec.ts",
+    "wToken": "apps/web/lib/token-sesion.test.ts",
+    "e2eAcceso": "apps/web/e2e/01-registro-login.spec.ts",
+    "e2ePerfil": "apps/web/e2e/02-perfil-correo.spec.ts",
+    "e2eCompra": "apps/web/e2e/03-compra-transferencia.spec.ts",
+    "e2eBackoffice": "apps/web/e2e/04-backoffice.spec.ts",
+    "e2eEscuela": "apps/web/e2e/05-escuela.spec.ts",
+    "e2eApk": "apps/web/e2e/movil/06-apk-movil.spec.ts"
+  },
+  "cus": [
+    { "cu": "CU-01", "nombre": "Registrar Usuario", "bloque": "Identidad" },
+    { "cu": "CU-02", "nombre": "Iniciar Sesión", "bloque": "Identidad" },
+    { "cu": "CU-03", "nombre": "Cerrar Sesión", "bloque": "Identidad" },
+    { "cu": "CU-04", "nombre": "Recuperar Contraseña", "bloque": "Identidad" },
+    { "cu": "CU-05", "nombre": "Actualizar Perfil Pedagógico", "bloque": "Identidad" },
+    { "cu": "CU-06", "nombre": "Cambiar Correo Electrónico", "bloque": "Identidad" },
+    { "cu": "CU-07", "nombre": "Explorar y Filtrar Catálogo", "bloque": "Tienda B2C" },
+    { "cu": "CU-08", "nombre": "Explorar Editoriales Aliadas", "bloque": "Tienda B2C" },
+    { "cu": "CU-09", "nombre": "Gestionar Favoritos", "bloque": "Tienda B2C" },
+    { "cu": "CU-10", "nombre": "Agregar al Carrito (descuento por volumen)", "bloque": "Tienda B2C" },
+    { "cu": "CU-11", "nombre": "Calcular Costo de Envío", "bloque": "Tienda B2C" },
+    { "cu": "CU-12", "nombre": "Finalizar Compra B2C", "bloque": "Tienda B2C" },
+    { "cu": "CU-13", "nombre": "Ver Historial de Compras", "bloque": "Tienda B2C" },
+    { "cu": "CU-14", "nombre": "Seguir Pedido Logístico", "bloque": "Tienda B2C" },
+    { "cu": "CU-15", "nombre": "Publicar Reseña Verificada", "bloque": "Tienda B2C" },
+    { "cu": "CU-16", "nombre": "Registrar Institución Educativa", "bloque": "Ludotecas B2B" },
+    { "cu": "CU-17", "nombre": "Solicitar Cotización B2B", "bloque": "Ludotecas B2B" },
+    { "cu": "CU-18", "nombre": "Aprobar Presupuesto y Registrar Pago", "bloque": "Ludotecas B2B" },
+    { "cu": "CU-19", "nombre": "Solicitar Mantenimiento, Reposición o Jornada", "bloque": "Ludotecas B2B" },
+    { "cu": "CU-20", "nombre": "Solicitar Cancelación de Suscripción", "bloque": "Ludotecas B2B" },
+    { "cu": "CU-21", "nombre": "Gestionar Plantel Docente", "bloque": "Ludotecas B2B" },
+    { "cu": "CU-22", "nombre": "Consultar Catálogo y Disponibilidad de Ludoteca", "bloque": "Ludotecas B2B" },
+    { "cu": "CU-23", "nombre": "Registrar Préstamo Físico", "bloque": "Ludotecas B2B" },
+    { "cu": "CU-24", "nombre": "Registrar Devolución Física", "bloque": "Ludotecas B2B" },
+    { "cu": "CU-25", "nombre": "Parametrizar Cuestionario del PI", "bloque": "Ludotecas B2B" },
+    { "cu": "CU-26", "nombre": "Cargar Sesión Áulica", "bloque": "Ludotecas B2B" },
+    { "cu": "CU-27", "nombre": "Ver Mis Sesiones", "bloque": "Ludotecas B2B" },
+    { "cu": "CU-28", "nombre": "Ver Dashboard y Reportes del PI", "bloque": "Ludotecas B2B" },
+    { "cu": "CU-29", "nombre": "Exportar Reporte del PI", "bloque": "Ludotecas B2B" },
+    { "cu": "CU-30", "nombre": "Gestionar Catálogo, Editoriales y Descuentos", "bloque": "Backoffice" },
+    { "cu": "CU-31", "nombre": "Compras Mayoristas e Inventario Segregado", "bloque": "Backoffice" },
+    { "cu": "CU-32", "nombre": "Órdenes B2C y Despachos", "bloque": "Backoffice" },
+    { "cu": "CU-33", "nombre": "Emitir Presupuesto Formal B2B (PDF)", "bloque": "Backoffice" },
+    { "cu": "CU-34", "nombre": "Suscripciones, Tickets y Acta de Recupero", "bloque": "Backoffice" },
+    { "cu": "CU-35", "nombre": "Moderar Reseñas", "bloque": "Backoffice" },
+    { "cu": "CU-36", "nombre": "Métricas Comerciales Internas", "bloque": "Backoffice" },
+    { "cu": "CU-37", "nombre": "Ver Cotizaciones, Suscripción y Pagos", "bloque": "Ludotecas B2B" }
+  ],
+  "casos": [
+    {
+      "id": "CP-01-A", "cu": "CU-01", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Alta de una cuenta nueva",
+      "pre": ["Sin sesión abierta.", "El correo a usar no existe en Acalud."],
+      "datos": ["Correo nuevo de prueba (por ejemplo, prueba.alta@demo.acalud.test).", "Contraseña de 8+ caracteres con mayúscula, minúscula y número."],
+      "pasos": ["Entrar a /registro.", "Completar nombre, correo y contraseña; aceptar términos.", "Esperar unos segundos y enviar."],
+      "esperado": ["La cuenta se crea con rol comprador y sin verificar.", "Queda la sesión abierta y se encola el correo de verificación.", "Queda auditado el alta."],
+      "trazas": [["auth", "crea la cuenta buyer sin verificar, abre la sesión por cookie HttpOnly y deja token, correo y auditoría"], ["e2eAcceso", "alta con cuenta nueva, salida y nuevo ingreso"]]
+    },
+    {
+      "id": "CP-01-B", "cu": "CU-01", "flujo": "A2", "tipo": "negativo", "prioridad": "Alta",
+      "titulo": "Correo ya registrado",
+      "pre": ["Existe la cuenta compradora1@demo.acalud.test."],
+      "datos": ["Correo: COMPRADORA1@demo.acalud.test (en mayúsculas)."],
+      "pasos": ["Entrar a /registro.", "Completar el formulario con ese correo y enviar."],
+      "esperado": ["Responde 409 con el texto del CU.", "No se crea una segunda cuenta."],
+      "trazas": [["auth", "A2 · un correo ya registrado (aunque cambie mayúsculas) responde 409 con el texto del CU y no crea otra cuenta"]]
+    },
+    {
+      "id": "CP-01-C", "cu": "CU-01", "flujo": "V90", "tipo": "seguridad", "prioridad": "Media",
+      "titulo": "Protección anti-bot del formulario",
+      "pre": ["Sin sesión abierta."],
+      "datos": ["Formulario enviado en menos de 3 segundos."],
+      "pasos": ["Entrar a /registro.", "Completar y enviar de inmediato."],
+      "esperado": ["Responde 422 genérico.", "No se crea la cuenta."],
+      "trazas": [["auth", "V90 · envío instantáneo (menos de 3 s en pantalla): 422 genérico y sin cuenta"], ["e2eAcceso", "anti-bot: enviar el formulario de inmediato no crea la cuenta"]]
+    },
+    {
+      "id": "CP-01-D", "cu": "CU-01", "flujo": "A5", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Verificar el correo con el enlace recibido",
+      "pre": ["Cuenta recién creada, sin verificar."],
+      "datos": ["Enlace de verificación del correo de bienvenida."],
+      "pasos": ["Abrir el enlace del correo.", "Volver a la cuenta."],
+      "esperado": ["La cuenta queda verificada y se abre la sesión.", "Un enlace ya usado responde 410."],
+      "trazas": [["verif", "token vigente verifica la cuenta e inicia sesión (cookie)"], ["verif", "token ya usado no re-verifica (410)"]]
+    },
+    {
+      "id": "CP-02-A", "cu": "CU-02", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Ingreso con una cuenta demo",
+      "pre": ["Seed demo cargado."],
+      "datos": ["Cuenta: encargada.caba@demo.acalud.test."],
+      "pasos": ["Entrar a /login.", "Ingresar correo y contraseña demo.", "Elegir el contexto «Escuela N.º 12» si se ofrece."],
+      "esperado": ["Se abre la sesión con cookie HttpOnly.", "El contexto trae la escuela activa con el rol de Encargada."],
+      "trazas": [["auth", "éxito: cookie HttpOnly, último acceso, auditoría user_logged_in (módulo auth) y contexto B2C"], ["auth", "paso 7 · el contexto trae escuelas activas con su rol e invitaciones pendientes; admin se marca"]]
+    },
+    {
+      "id": "CP-02-B", "cu": "CU-02", "flujo": "A2", "tipo": "seguridad", "prioridad": "Alta",
+      "titulo": "Contraseña incorrecta y correo inexistente responden igual",
+      "pre": ["Sin sesión abierta."],
+      "datos": ["compradora1@demo.acalud.test con contraseña equivocada.", "noexiste@demo.acalud.test."],
+      "pasos": ["Intentar ingresar con cada combinación."],
+      "esperado": ["Ambos casos muestran el mismo mensaje genérico (no se revela si la cuenta existe).", "No se abre sesión."],
+      "trazas": [["auth", "A2 / RN-02.1 · correo inexistente y contraseña incorrecta responden lo mismo; solo la cuenta existente queda auditada"], ["e2eAcceso", "ingreso con contraseña incorrecta muestra un error y no abre sesión"]]
+    },
+    {
+      "id": "CP-02-C", "cu": "CU-02", "flujo": "A3", "tipo": "seguridad", "prioridad": "Alta",
+      "titulo": "Bloqueo tras 5 intentos fallidos",
+      "pre": ["Cuenta de prueba propia (no usar las demo para no bloquearlas)."],
+      "datos": ["5 contraseñas incorrectas seguidas."],
+      "pasos": ["Fallar 5 veces el ingreso.", "Intentar con la contraseña correcta."],
+      "esperado": ["La cuenta queda bloqueada 15 minutos aun con la contraseña correcta.", "El titular recibe un aviso una sola vez."],
+      "trazas": [["auth", "A3 · 5 fallos por correo bloquean 15 min (incluso con la contraseña correcta) y avisan al titular una vez"]]
+    },
+    {
+      "id": "CP-02-D", "cu": "CU-02", "flujo": "A8 (APK)", "tipo": "seguridad", "prioridad": "Alta",
+      "titulo": "La APK solo admite Docentes y Encargados",
+      "pre": ["APK instalada (o build móvil en el navegador)."],
+      "datos": ["compradora1@demo.acalud.test (solo B2C).", "encargada.caba@demo.acalud.test."],
+      "pasos": ["Ingresar en la APK con la compradora.", "Ingresar con la Encargada."],
+      "esperado": ["La compradora ve el aviso del CU (403) y no entra.", "La Encargada entra al inicio móvil con token Bearer."],
+      "trazas": [["auth", "cuenta solo B2C: 403 apk-solo-ludotecas con el texto del CU, sin sesión nueva ni cookie, y queda auditado"], ["e2eApk", "el ingreso es solo para ludotecas: una cuenta de la tienda ve el aviso del CU y no entra"]]
+    },
+    {
+      "id": "CP-03-A", "cu": "CU-03", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Cerrar sesión",
+      "pre": ["Sesión abierta con comprador2@demo.acalud.test."],
+      "datos": ["—"],
+      "pasos": ["Abrir el menú de la cuenta y elegir «Cerrar sesión»."],
+      "esperado": ["La sesión se revoca en el servidor y la cookie expira.", "Queda auditado user_logged_out."],
+      "trazas": [["auth", "revoca en el servidor, audita user_logged_out (módulo auth) y expira la cookie con sus atributos"]]
+    },
+    {
+      "id": "CP-03-B", "cu": "CU-03", "flujo": "RN-03.2", "tipo": "borde", "prioridad": "Media",
+      "titulo": "El carrito se conserva al salir y volver",
+      "pre": ["compradora3@demo.acalud.test tiene un carrito armado (seed)."],
+      "datos": ["Carrito: 5 × Fracciones en Juego y 1 × Word Quest."],
+      "pasos": ["Ingresar y ver /carrito.", "Cerrar sesión.", "Volver a ingresar y abrir /carrito."],
+      "esperado": ["El carrito sigue con las mismas líneas."],
+      "trazas": [["auth", "RN-03.2 · el carrito de la cuenta sigue en la base y vuelve al iniciar sesión de nuevo"]]
+    },
+    {
+      "id": "CP-03-C", "cu": "CU-03", "flujo": "A6 (APK)", "tipo": "seguridad", "prioridad": "Media",
+      "titulo": "Un 401 purga la sesión local de la APK",
+      "pre": ["Sesión abierta en la APK."],
+      "datos": ["Token revocado desde otra sesión."],
+      "pasos": ["Revocar la sesión.", "Volver a usar la APK."],
+      "esperado": ["La APK borra el token y vuelve al ingreso."],
+      "trazas": [["wToken", "con el mismo token, se purga; con otra sesión abierta después, no"], ["e2eApk", "una Encargada entra al inicio móvil; la tienda no existe en la APK y salir purga la sesión"]]
+    },
+    {
+      "id": "CP-04-A", "cu": "CU-04", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Restablecer la contraseña con el enlace",
+      "pre": ["Cuenta de prueba con correo real accesible."],
+      "datos": ["Contraseña nueva válida."],
+      "pasos": ["Entrar a /recuperar y pedir el enlace.", "Abrir el enlace y cargar la contraseña nueva."],
+      "esperado": ["La contraseña cambia, se revocan todas las sesiones y queda auditado.", "El enlace dura 60 minutos y se guarda solo como hash."],
+      "trazas": [["recup", "flujo completo: enlace de 60 min guardado solo como hash, restablece, revoca sesiones y audita"]]
+    },
+    {
+      "id": "CP-04-B", "cu": "CU-04", "flujo": "A2", "tipo": "seguridad", "prioridad": "Alta",
+      "titulo": "Correo inexistente: misma respuesta",
+      "pre": ["—"],
+      "datos": ["noexiste@demo.acalud.test."],
+      "pasos": ["Pedir el enlace para ese correo."],
+      "esperado": ["Misma respuesta que para una cuenta existente y en el mismo tiempo.", "No se envía nada."],
+      "trazas": [["recup", "A2 · correo inexistente: misma respuesta, sin enlace, sin correo, sin rastro de cuenta"], ["recup", "A2 · existente e inexistente tardan lo mismo (piso de tiempo)"]]
+    },
+    {
+      "id": "CP-04-C", "cu": "CU-04", "flujo": "A3", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "Enlace usado o vencido",
+      "pre": ["Un enlace ya usado."],
+      "datos": ["—"],
+      "pasos": ["Abrir de nuevo el enlace usado."],
+      "esperado": ["Responde 410 con el texto del CU."],
+      "trazas": [["recup", "A3 · enlace usado, vencido, inexistente o de una cuenta desactivada: 410 con el texto del CU"]]
+    },
+    {
+      "id": "CP-05-A", "cu": "CU-05", "flujo": "Principal", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Guardar el perfil pedagógico",
+      "pre": ["Sesión con docente.caba1@demo.acalud.test."],
+      "datos": ["Niveles: Primaria; materias: Matemática y Ciencias Sociales."],
+      "pasos": ["Entrar a /cuenta.", "Elegir niveles y materias y guardar.", "Salir y volver a entrar."],
+      "esperado": ["El perfil se guarda y se conserva.", "Queda auditado el resumen del cambio."],
+      "trazas": [["perfil", "guardar: crea el perfil, sincroniza exacto niveles y materias, actualiza el nombre y audita el resumen"], ["e2ePerfil", "guarda el perfil pedagógico y lo conserva al volver a entrar"]]
+    },
+    {
+      "id": "CP-05-B", "cu": "CU-05", "flujo": "A4", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "Nombre inválido",
+      "pre": ["Sesión abierta."],
+      "datos": ["Nombre de 1 carácter."],
+      "pasos": ["Cambiar el nombre y guardar."],
+      "esperado": ["Mensaje junto al campo; no se guarda nada."],
+      "trazas": [["perfil", "A4 · nombre vacío, corto o largo: 422 en nombre_completo y nada se guarda"], ["e2ePerfil", "un nombre demasiado corto se rechaza con un mensaje junto al campo"]]
+    },
+    {
+      "id": "CP-05-C", "cu": "CU-05", "flujo": "RN-05.2", "tipo": "seguridad", "prioridad": "Alta",
+      "titulo": "El perfil no permite cambiar rol ni correo",
+      "pre": ["Sesión abierta."],
+      "datos": ["Pedido con rol=admin y correo distinto en el cuerpo."],
+      "pasos": ["Enviar el pedido manipulado a la API."],
+      "esperado": ["Correo, contraseña, rol y estado quedan iguales."],
+      "trazas": [["perfil", "RN-05.2 · el perfil nunca cambia correo, contraseña, rol ni estado, aunque el cuerpo lo intente"]]
+    },
+    {
+      "id": "CP-06-A", "cu": "CU-06", "flujo": "Principal", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Cambiar el correo y confirmarlo",
+      "pre": ["Cuenta de prueba propia."],
+      "datos": ["Correo nuevo accesible."],
+      "pasos": ["Entrar a /cuenta/correo.", "Cargar el correo nuevo y la contraseña actual.", "Abrir el enlace recibido en el correo nuevo."],
+      "esperado": ["Hasta confirmar sigue vigente el correo actual.", "Al confirmar cambia y se cierran las sesiones."],
+      "trazas": [["correo", "flujo principal: pide el cambio, el correo actual sigue vigente, confirma y se cierran las sesiones"], ["e2ePerfil", "cambio de correo: el enlace del correo nuevo lo confirma y cierra la sesión"]]
+    },
+    {
+      "id": "CP-06-B", "cu": "CU-06", "flujo": "A2", "tipo": "seguridad", "prioridad": "Alta",
+      "titulo": "Contraseña actual incorrecta",
+      "pre": ["Sesión abierta."],
+      "datos": ["Contraseña equivocada."],
+      "pasos": ["Pedir el cambio con la contraseña equivocada."],
+      "esperado": ["Responde 401, queda auditado y no se envía nada.", "Tras 5 intentos el pedido se bloquea."],
+      "trazas": [["correo", "A2: contraseña actual incorrecta → 401, queda auditado y no se envía nada"], ["correo", "A2: tras 5 contraseñas erróneas el pedido se bloquea, aun con la contraseña correcta (429)"]]
+    },
+    {
+      "id": "CP-06-C", "cu": "CU-06", "flujo": "A4", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "Correo ya usado por otra cuenta",
+      "pre": ["Sesión con comprador2@demo.acalud.test."],
+      "datos": ["Correo nuevo: compradora1@demo.acalud.test."],
+      "pasos": ["Pedir el cambio a ese correo."],
+      "esperado": ["422 con el texto del CU; no se envía nada."],
+      "trazas": [["correo", "A4: correo ya asociado a otra cuenta → 422 con el texto del CU, sin enviar nada"]]
+    },
+    {
+      "id": "CP-07-A", "cu": "CU-07", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Listar y filtrar el catálogo",
+      "pre": ["Seed demo cargado. Sin sesión."],
+      "datos": ["Filtro nivel Primaria + materia Matemática → «Fracciones en Juego»."],
+      "pasos": ["Entrar a /catalogo.", "Aplicar los filtros pedagógicos."],
+      "esperado": ["Solo aparecen juegos activos de editoriales activas.", "«Laboratorio de Mezclas» (inactivo) nunca aparece."],
+      "trazas": [["catalogo", "solo juegos activos de editoriales activas; orden por defecto \"Recomendados\" (V38): con stock, mejor calificados, más nuevos"], ["catalogo", "filtros pedagógicos: nivel (incluye Superior / Adultos, RN-08), materia, habilidad; varias opciones del mismo filtro se suman"]]
+    },
+    {
+      "id": "CP-07-B", "cu": "CU-07", "flujo": "A3", "tipo": "borde", "prioridad": "Media",
+      "titulo": "Ficha de un juego sin stock",
+      "pre": ["Seed demo cargado."],
+      "datos": ["«Postas en Movimiento» (DEMO-MOVI, stock 0)."],
+      "pasos": ["Abrir la ficha del juego."],
+      "esperado": ["La ficha se ve con stock 0 y sin opción de compra."],
+      "trazas": [["catalogo", "A3: sin stock la ficha sigue disponible con stock 0"]]
+    },
+    {
+      "id": "CP-07-C", "cu": "CU-07", "flujo": "A6", "tipo": "negativo", "prioridad": "Baja",
+      "titulo": "Rango de precios invertido",
+      "pre": ["—"],
+      "datos": ["Precio mínimo 50000, máximo 10000."],
+      "pasos": ["Aplicar el filtro de precio."],
+      "esperado": ["422 con el mensaje del CU."],
+      "trazas": [["catalogo", "A1: sin coincidencias devuelve lista vacía; A6: precio mínimo mayor al máximo o negativos → 422"]]
+    },
+    {
+      "id": "CP-07-D", "cu": "CU-07", "flujo": "Paso 7", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Reseñas en la ficha: aval primero, ocultas nunca",
+      "pre": ["Seed demo cargado."],
+      "datos": ["«Mapa Vivo de la Argentina» (reseña con Aval Institucional).", "«Palabras Encadenadas» (tiene una reseña oculta)."],
+      "pasos": ["Abrir ambas fichas y bajar a Reseñas."],
+      "esperado": ["La reseña con aval aparece primera.", "La reseña oculta no se muestra."],
+      "trazas": [["catalogo", "RN-07.2 + V7: publicadas y reportadas, primero el Aval Institucional y después las más recientes; nunca las ocultas"]]
+    },
+    {
+      "id": "CP-08-A", "cu": "CU-08", "flujo": "Principal", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Directorio de editoriales",
+      "pre": ["Seed demo cargado."],
+      "datos": ["Acalud Ediciones (propia), Lúdica del Sur, Juegos de la Pampa."],
+      "pasos": ["Entrar a /editoriales."],
+      "esperado": ["La editorial propia primero; las aliadas por nombre.", "Cada tarjeta muestra sello de origen y cantidad de juegos activos."],
+      "trazas": [["editoriales", "lista solo las activas, con la propia primero y después las aliadas por nombre"], ["editoriales", "cada tarjeta trae sello de origen y la cantidad de juegos activos"]]
+    },
+    {
+      "id": "CP-08-B", "cu": "CU-08", "flujo": "RN-08.2", "tipo": "seguridad", "prioridad": "Media",
+      "titulo": "No se exponen datos comerciales de la editorial",
+      "pre": ["—"],
+      "datos": ["Perfil de «Juegos de la Pampa (demo)»."],
+      "pasos": ["Abrir el perfil y revisar la respuesta de la API."],
+      "esperado": ["No aparecen correo, margen mayorista ni sitio externo."],
+      "trazas": [["editoriales", "RN-08.2 / RN-07: no expone el correo, el margen mayorista ni el sitio externo"]]
+    },
+    {
+      "id": "CP-08-C", "cu": "CU-08", "flujo": "A3", "tipo": "negativo", "prioridad": "Baja",
+      "titulo": "Editorial inexistente",
+      "pre": ["—"],
+      "datos": ["/editoriales/ver?slug=no-existe."],
+      "pasos": ["Abrir la URL."],
+      "esperado": ["404 con el mensaje del CU."],
+      "trazas": [["editoriales", "A3: slug inexistente → 404"]]
+    },
+    {
+      "id": "CP-09-A", "cu": "CU-09", "flujo": "Principal", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Guardar un juego y una editorial",
+      "pre": ["Sesión con compradora1@demo.acalud.test (ya tiene favoritos del seed)."],
+      "datos": ["Juego «Ritmos del Mundo»."],
+      "pasos": ["Abrir la ficha y marcar favorito.", "Ir a /cuenta/favoritos."],
+      "esperado": ["Se guarda (201) y aparece primero en Mis Favoritos.", "Guardarlo de nuevo no duplica."],
+      "trazas": [["favoritos", "paso 6: guarda un juego (201) y una editorial (201), cada uno con su destino en NULL el otro"], ["favoritos", "A3: guardar lo ya guardado es idempotente (200, mismo id, una sola fila)"]]
+    },
+    {
+      "id": "CP-09-B", "cu": "CU-09", "flujo": "A1", "tipo": "seguridad", "prioridad": "Media",
+      "titulo": "Sin sesión no se guardan favoritos",
+      "pre": ["Sin sesión."],
+      "datos": ["—"],
+      "pasos": ["Intentar marcar un favorito."],
+      "esperado": ["Pide iniciar sesión (401)."],
+      "trazas": [["favoritos", "A1: sin sesión no se guarda ni se lista (401)"]]
+    },
+    {
+      "id": "CP-09-C", "cu": "CU-09", "flujo": "A5", "tipo": "seguridad", "prioridad": "Media",
+      "titulo": "Cada usuario ve solo sus favoritos",
+      "pre": ["Seed demo cargado."],
+      "datos": ["compradora1 y comprador2."],
+      "pasos": ["Abrir Mis Favoritos con cada cuenta."],
+      "esperado": ["Cada cuenta ve solo lo suyo."],
+      "trazas": [["favoritos", "A5 / RN-09.4: cada usuario ve solo lo suyo; quien no guardó nada recibe lista vacía"]]
+    },
+    {
+      "id": "CP-10-A", "cu": "CU-10", "flujo": "Principal / A5", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Descuento por volumen en el carrito",
+      "pre": ["Sesión con compradora3@demo.acalud.test."],
+      "datos": ["Carrito del seed: 5 × Fracciones en Juego (umbral mayorista 5 → 10 %)."],
+      "pasos": ["Abrir /carrito."],
+      "esperado": ["La línea muestra el descuento por volumen aplicado.", "Agregar no descuenta stock."],
+      "trazas": [["carrito", "paso 5: agregar SUMA a lo que había; al llegar justo al umbral aplica el descuento (A5)"], ["carrito", "RN-07: un mismo carrito junta juegos propios y de editoriales; RN-10.3: no descuenta stock"]]
+    },
+    {
+      "id": "CP-10-B", "cu": "CU-10", "flujo": "A2", "tipo": "borde", "prioridad": "Alta",
+      "titulo": "Superar el stock disponible",
+      "pre": ["Sesión con compradora3@demo.acalud.test."],
+      "datos": ["«Ritmos del Mundo» (stock 12): pedir 20 unidades."],
+      "pasos": ["Agregar 20 unidades."],
+      "esperado": ["409 con el texto del CU; el carrito queda igual."],
+      "trazas": [["carrito", "A2: si la suma supera el stock → 409 con el texto del CU y el carrito queda igual"]]
+    },
+    {
+      "id": "CP-10-C", "cu": "CU-10", "flujo": "A6", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "Cantidad inválida",
+      "pre": ["Sesión abierta."],
+      "datos": ["Cantidades 0, -1 y 1,5."],
+      "pasos": ["Intentar agregar con cada cantidad."],
+      "esperado": ["422 con el texto del CU."],
+      "trazas": [["carrito", "A6: cantidad cero, negativa, decimal o no numérica → 422 con el texto del CU"]]
+    },
+    {
+      "id": "CP-11-A", "cu": "CU-11", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Cotizar el envío",
+      "pre": ["Carrito con productos (compradora3)."],
+      "datos": ["Código postal C1424."],
+      "pasos": ["En /carrito cargar el código postal y cotizar."],
+      "esperado": ["Se muestran ambas modalidades con costo, plazo y nombre.", "Cotizar no escribe en la base."],
+      "trazas": [["envio", "flujo principal (A8: sin sesión): devuelve ambas modalidades con costo, plazo y nombre"], ["envio", "RN-11.2: cotizar no escribe nada en la base (solo lectura)"]]
+    },
+    {
+      "id": "CP-11-B", "cu": "CU-11", "flujo": "A1", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "Código postal mal formado",
+      "pre": ["—"],
+      "datos": ["«12», «ABCDE», «C14245»."],
+      "pasos": ["Cotizar con cada código."],
+      "esperado": ["Se rechaza con el texto del CU; acepta 4 dígitos, letra + 4 dígitos y CPA de 8."],
+      "trazas": [["envio", "A1 / V47: acepta 4 dígitos, letra + 4 dígitos y CPA de 8; rechaza el resto con el texto del CU"], ["uEnvio", "rechaza vacío, cortos, largos y mezclas mal formadas"]]
+    },
+    {
+      "id": "CP-11-C", "cu": "CU-11", "flujo": "A6", "tipo": "borde", "prioridad": "Baja",
+      "titulo": "Más de 25 kg se fracciona en bultos",
+      "pre": ["—"],
+      "datos": ["Carrito pesado (muchas unidades)."],
+      "pasos": ["Cotizar el envío."],
+      "esperado": ["Se fracciona en bultos y cuesta más que uno solo."],
+      "trazas": [["envio", "A6: más de 25 kg se fracciona en bultos y cuesta más que uno solo"]]
+    },
+    {
+      "id": "CP-12-A", "cu": "CU-12", "flujo": "A2", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Compra por transferencia",
+      "pre": ["Sesión con compradora3@demo.acalud.test, carrito armado."],
+      "datos": ["Medio: transferencia bancaria; retiro en el punto Acalud."],
+      "pasos": ["Ir a /checkout.", "Elegir transferencia y confirmar.", "Subir el comprobante (PNG o PDF)."],
+      "esperado": ["Se crea la orden pending, se reserva el stock y se vacía el carrito.", "Se avisa al comprador y al Backoffice."],
+      "trazas": [["checkout", "crea la orden pending por transferencia, reserva stock y avisa al comprador y al Backoffice"], ["e2eCompra", "de la tienda a un pedido por transferencia con el stock reservado"]]
+    },
+    {
+      "id": "CP-12-B", "cu": "CU-12", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Compra con Mercado Pago (aprobada por webhook)",
+      "pre": ["Credenciales de prueba de Mercado Pago configuradas."],
+      "datos": ["Tarjeta de prueba de Mercado Pago."],
+      "pasos": ["Elegir Mercado Pago y pagar.", "Esperar el webhook."],
+      "esperado": ["La orden pasa de pending a paid.", "Un webhook duplicado no genera un segundo correo."],
+      "trazas": [["checkout", "crea la orden pending reservando stock y vaciando el carrito; el webhook la pasa a paid"], ["checkout", "A5 · webhook duplicado (mismo payment_id) = no-op, sin segundo correo"]],
+      "manual": "Requiere el entorno de pruebas de Mercado Pago; en los tests automáticos el proveedor es un fake."
+    },
+    {
+      "id": "CP-12-C", "cu": "CU-12", "flujo": "A3", "tipo": "borde", "prioridad": "Alta",
+      "titulo": "Dos compras por la última unidad",
+      "pre": ["Un juego con stock 1."],
+      "datos": ["Dos cuentas que compran a la vez."],
+      "pasos": ["Confirmar las dos compras en simultáneo."],
+      "esperado": ["Una crea la orden; la otra recibe 409 nombrando el juego."],
+      "trazas": [["checkout", "A3 · dos compras simultáneas por la última unidad: una crea la orden, la otra recibe 409 con el juego"]]
+    },
+    {
+      "id": "CP-12-D", "cu": "CU-12", "flujo": "A8", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "Mercado Pago no responde",
+      "pre": ["Proveedor de pagos caído."],
+      "datos": ["—"],
+      "pasos": ["Confirmar una compra con Mercado Pago."],
+      "esperado": ["503 y rollback completo: sin orden, sin reserva y el carrito intacto."],
+      "trazas": [["checkout", "A8 · Mercado Pago no responde → 503 y rollback completo (sin orden, stock ni carrito tocados)"]]
+    },
+    {
+      "id": "CP-13-A", "cu": "CU-13", "flujo": "Principal", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Historial de compras",
+      "pre": ["Sesión con compradora1@demo.acalud.test."],
+      "datos": ["Órdenes ACA-DEMO-0001 (entregada), 0002 (despachada), 0003 (pendiente)."],
+      "pasos": ["Entrar a /cuenta/pedidos.", "Filtrar por estado «Entregado»."],
+      "esperado": ["Se listan solo las compras propias con medio de pago y cantidad.", "El filtro deja solo ACA-DEMO-0001."],
+      "trazas": [["historial", "lista solo las compras propias, con medio de pago, cantidad de productos y comprobante"], ["historial", "filtra por estado, por número / título de juego y por rango de fechas (día argentino)"]]
+    },
+    {
+      "id": "CP-13-B", "cu": "CU-13", "flujo": "RN-13.1", "tipo": "seguridad", "prioridad": "Alta",
+      "titulo": "Una orden ajena no se puede ver",
+      "pre": ["Sesión con compradora1@demo.acalud.test."],
+      "datos": ["Id de la orden ACA-DEMO-0004 (de comprador2)."],
+      "pasos": ["Abrir el detalle de esa orden por URL."],
+      "esperado": ["404 con el mensaje del CU (también el comprobante y el PDF)."],
+      "trazas": [["historial", "RN-13.1 · el detalle, el comprobante y el PDF de una orden ajena responden 404 con el mensaje del CU"]]
+    },
+    {
+      "id": "CP-13-C", "cu": "CU-13", "flujo": "A4", "tipo": "positivo", "prioridad": "Baja",
+      "titulo": "PDF resumen de la orden",
+      "pre": ["Sesión con compradora1."],
+      "datos": ["ACA-DEMO-0001."],
+      "pasos": ["En el detalle, descargar el PDF."],
+      "esperado": ["Sale con los importes congelados de la compra."],
+      "trazas": [["historial", "A4 · el PDF resumen sale con los importes congelados y no escribe nada en la base"]]
+    },
+    {
+      "id": "CP-14-A", "cu": "CU-14", "flujo": "Principal", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Seguimiento de un pedido despachado",
+      "pre": ["Sesión con compradora1@demo.acalud.test."],
+      "datos": ["ACA-DEMO-0002 (tracking CP987654321AR)."],
+      "pasos": ["En /cuenta/pedidos abrir «Seguir envío»."],
+      "esperado": ["Se ven el estado, los eventos y los datos del correo."],
+      "trazas": [["seguimiento", "flujo principal: devuelve estado, eventos y datos del proveedor, y los cachea"]]
+    },
+    {
+      "id": "CP-14-B", "cu": "CU-14", "flujo": "A2", "tipo": "borde", "prioridad": "Baja",
+      "titulo": "Pedido todavía sin despachar",
+      "pre": ["Sesión con compradora1."],
+      "datos": ["ACA-DEMO-0003 (pendiente)."],
+      "pasos": ["Abrir el seguimiento."],
+      "esperado": ["Muestra el mensaje del estado sin consultar al correo."],
+      "trazas": [["seguimiento", "A2: pedido sin despachar responde 200 con el mensaje del estado y sin consultar al correo"]]
+    },
+    {
+      "id": "CP-14-C", "cu": "CU-14", "flujo": "A5", "tipo": "borde", "prioridad": "Media",
+      "titulo": "Correo caído: se muestra el último estado conocido",
+      "pre": ["Proveedor logístico sin respuesta."],
+      "datos": ["—"],
+      "pasos": ["Abrir el seguimiento."],
+      "esperado": ["200 con el estado interno y el código, sin error."],
+      "trazas": [["seguimiento", "A5 / RN-14.4: sin caché previa y proveedor caído responde 200 con el estado interno y el código"]]
+    },
+    {
+      "id": "CP-15-A", "cu": "CU-15", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Publicar una reseña verificada",
+      "pre": ["Sesión con compradora1@demo.acalud.test (compró Ecosistemas Argentinos, orden despachada)."],
+      "datos": ["4 estrellas, nivel Primaria, comentario de 15+ caracteres."],
+      "pasos": ["Abrir la ficha del juego comprado y publicar la reseña."],
+      "esperado": ["Se publica, queda auditada y aparece en la ficha.", "Un segundo envío responde 409."],
+      "trazas": [["resenas", "flujo principal B2C: publica, audita y aparece en la ficha; un segundo envío es 409"]]
+    },
+    {
+      "id": "CP-15-B", "cu": "CU-15", "flujo": "A2", "tipo": "negativo", "prioridad": "Alta",
+      "titulo": "Sin compra ni uso no se reseña",
+      "pre": ["Sesión con compradora3@demo.acalud.test."],
+      "datos": ["«Mapa Vivo de la Argentina» (no lo compró)."],
+      "pasos": ["Intentar reseñar."],
+      "esperado": ["Formulario bloqueado; publicar responde 403 con el texto del CU."],
+      "trazas": [["resenas", "A2: sin compra confirmada ni uso → formulario bloqueado y publicar responde 403 con el texto del CU"]]
+    },
+    {
+      "id": "CP-15-C", "cu": "CU-15", "flujo": "A5", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "Datos inválidos o DNI en el comentario",
+      "pre": ["Cuenta habilitada para reseñar."],
+      "datos": ["Comentario corto; comentario con un DNI."],
+      "pasos": ["Enviar cada variante."],
+      "esperado": ["422 por campo; con DNI aparece el recordatorio RN-02; nada se guarda."],
+      "trazas": [["resenas", "A5: estrellas, nivel y comentario inválidos → 422 por campo; DNI → recordatorio RN-02; nada se guarda"]]
+    },
+    {
+      "id": "CP-16-A", "cu": "CU-16", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Registrar una institución",
+      "pre": ["Cuenta verificada sin escuela (por ejemplo, comprador2)."],
+      "datos": ["CUIT válido nuevo, nivel Primaria, gestión estatal."],
+      "pasos": ["Entrar a /institucion/registrar y completar el formulario."],
+      "esperado": ["Se crean la institución, sus niveles, el encargado activo y la plantilla base del PI.", "Queda auditado."],
+      "trazas": [["instituciones", "flujo principal: institución, niveles, encargado activo, plantilla base del PI y auditoría b2b"], ["e2eEscuela", "un docente registra su institución, queda como encargado y ve la ludoteca todavía inactiva"]]
+    },
+    {
+      "id": "CP-16-B", "cu": "CU-16", "flujo": "A5", "tipo": "negativo", "prioridad": "Alta",
+      "titulo": "CUIT duplicado",
+      "pre": ["Existe la Escuela N.º 12 (seed)."],
+      "datos": ["El CUIT de la Escuela N.º 12, escrito sin guiones."],
+      "pasos": ["Registrar otra institución con ese CUIT."],
+      "esperado": ["409 con el mensaje del CU."],
+      "trazas": [["instituciones", "A5: CUIT duplicado → 409 con el mensaje del CU, aunque venga escrito sin guiones"]]
+    },
+    {
+      "id": "CP-16-C", "cu": "CU-16", "flujo": "A3", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "CUIT con dígito verificador incorrecto",
+      "pre": ["—"],
+      "datos": ["30-71234560-0."],
+      "pasos": ["Cargar ese CUIT y enviar."],
+      "esperado": ["Se rechaza junto al campo."],
+      "trazas": [["e2eEscuela", "un CUIT con dígito verificador incorrecto se rechaza junto al campo"], ["seed", "los CUIT generados pasan la validación de ARCA (CU-16 A3)"]]
+    },
+    {
+      "id": "CP-16-D", "cu": "CU-16", "flujo": "A7", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "Nivel no habilitado para B2B",
+      "pre": ["—"],
+      "datos": ["Nivel Superior / Adultos."],
+      "pasos": ["Elegir ese nivel y enviar."],
+      "esperado": ["422 con el mensaje del CU; no se escribe nada."],
+      "trazas": [["instituciones", "A7 / RN-08: nivel no habilitado para B2B o inexistente → 422 con el mensaje del CU, sin escribir nada"]]
+    },
+    {
+      "id": "CP-17-A", "cu": "CU-17", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Solicitar una cotización desde un paquete base",
+      "pre": ["Sesión con encargada.rosario@demo.acalud.test."],
+      "datos": ["Paquete «(Demo) Ludoteca Nivel Inicial»."],
+      "pasos": ["Entrar a /institucion/cotizaciones/nueva.", "Partir del paquete y enviar."],
+      "esperado": ["Solo se ofrecen paquetes del nivel de la escuela, sin precios minoristas.", "Como ya hay una solicitud en curso (seed), pide confirmar; confirmada, crea otra con número mayor."],
+      "trazas": [["cotizaciones", "paquetes y catálogo solo de los niveles de la escuela, sin precios minoristas (RN-01)"], ["cotizaciones", "A5: con una solicitud en curso pide confirmar; confirmada, genera otra con número mayor"]]
+    },
+    {
+      "id": "CP-17-B", "cu": "CU-17", "flujo": "A1", "tipo": "seguridad", "prioridad": "Alta",
+      "titulo": "Un docente no solicita cotizaciones",
+      "pre": ["Sesión con docente.caba1@demo.acalud.test."],
+      "datos": ["—"],
+      "pasos": ["Abrir /institucion/cotizaciones/nueva."],
+      "esperado": ["403 con el mensaje del CU."],
+      "trazas": [["cotizaciones", "A1: un docente de la escuela recibe 403 con el mensaje del CU; un ajeno, 404"]]
+    },
+    {
+      "id": "CP-17-C", "cu": "CU-17", "flujo": "A3", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "Solicitud vacía o con datos inválidos",
+      "pre": ["Sesión con encargada.rosario."],
+      "datos": ["Sin juegos; cantidad 0; juego repetido."],
+      "pasos": ["Enviar cada variante."],
+      "esperado": ["422 por cada error."],
+      "trazas": [["cotizaciones", "A3 / RN-17.2: solicitud vacía, cantidades o jornadas inválidas, sin ciclo o juego repetido → 422"]]
+    },
+    {
+      "id": "CP-18-A", "cu": "CU-18", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Aprobar el presupuesto y registrar la transferencia",
+      "pre": ["Sesión con encargado.mendoza@demo.acalud.test; presupuesto enviado (seed).", "Para el PDF: ver la nota de limitación del seed."],
+      "datos": ["Comprobante PNG o PDF de menos de 5 MB; casilla de comodato tildada."],
+      "pasos": ["Entrar a /institucion/presupuestos.", "Abrir el presupuesto vigente y aprobar con el comprobante."],
+      "esperado": ["La cotización pasa a approved, se crea la suscripción pending_payment y el primer pago queda en revisión."],
+      "trazas": [["aprobacion", "lista los presupuestos enviados y vigentes de la escuela"], ["aprobacion", "transferencia: approved + suscripción pending_payment + primer pago pending_review con comprobante privado"]]
+    },
+    {
+      "id": "CP-18-B", "cu": "CU-18", "flujo": "A4", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "Archivo o comodato inválidos",
+      "pre": ["Presupuesto enviado."],
+      "datos": ["Sin tildar el comodato; archivo .txt; archivo de 6 MB."],
+      "pasos": ["Intentar aprobar con cada variante."],
+      "esperado": ["422 y nada cambia."],
+      "trazas": [["aprobacion", "A4: sin aceptar el comodato, sin archivo, con un archivo que no es PDF/JPG/PNG o de más de 5 MB → 422 sin cambios"]]
+    },
+    {
+      "id": "CP-18-C", "cu": "CU-18", "flujo": "A5", "tipo": "borde", "prioridad": "Alta",
+      "titulo": "Doble envío de la aprobación",
+      "pre": ["Presupuesto enviado."],
+      "datos": ["Dos envíos simultáneos."],
+      "pasos": ["Aprobar dos veces a la vez."],
+      "esperado": ["Se origina una sola suscripción."],
+      "trazas": [["aprobacion", "A5 / RN-18.2: doble envío y envíos simultáneos originan UNA sola suscripción"]]
+    },
+    {
+      "id": "CP-18-D", "cu": "CU-18", "flujo": "A3", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Rechazar el presupuesto",
+      "pre": ["Presupuesto enviado."],
+      "datos": ["Motivo opcional."],
+      "pasos": ["Elegir «Rechazar» e indicar el motivo."],
+      "esperado": ["Pasa a rejected sin suscripción; se audita y se avisa a Acalud."],
+      "trazas": [["aprobacion", "sent → rejected sin suscripción; audita con el motivo y avisa a Acalud sin pisar las notas de Acalud"]]
+    },
+    {
+      "id": "CP-19-A", "cu": "CU-19", "flujo": "Principal", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Pedir mantenimiento de un ejemplar",
+      "pre": ["Sesión con encargada.caba@demo.acalud.test."],
+      "datos": ["Un ejemplar en estantería de «Mapa Vivo de la Argentina»."],
+      "pasos": ["Entrar a /institucion/ludoteca/servicios/nueva.", "Elegir mantenimiento, el ejemplar y describir el problema."],
+      "esperado": ["Se crea el ticket #N, el ejemplar queda incompleto y en la escuela; se avisa a Acalud."],
+      "trazas": [["servicios", "mantenimiento: ticket #N, el ejemplar queda incompleto y en la escuela, audita, avisa a Acalud y acusa al Encargado"]]
+    },
+    {
+      "id": "CP-19-B", "cu": "CU-19", "flujo": "A3", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "Ejemplar prestado",
+      "pre": ["Sesión con encargada.caba; ejemplar prestado a Sofía Ruiz (seed)."],
+      "datos": ["El ejemplar prestado."],
+      "pasos": ["Pedir mantenimiento de ese ejemplar."],
+      "esperado": ["409 con el texto del CU."],
+      "trazas": [["servicios", "A3: ejemplar prestado → 409 con el texto del CU"]]
+    },
+    {
+      "id": "CP-19-C", "cu": "CU-19", "flujo": "A4", "tipo": "borde", "prioridad": "Media",
+      "titulo": "Segundo ticket sobre el mismo ejemplar",
+      "pre": ["Ya existe un ticket abierto sobre «Palabras Encadenadas» (seed)."],
+      "datos": ["Ese ejemplar."],
+      "pasos": ["Pedir otro ticket sobre él."],
+      "esperado": ["409 con el número del ticket existente."],
+      "trazas": [["servicios", "A4 / RN-19.3: segundo ticket sobre el mismo ejemplar → 409 con el número; dos a la vez → uno solo"]]
+    },
+    {
+      "id": "CP-20-A", "cu": "CU-20", "flujo": "Principal", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Solicitar la baja de la suscripción",
+      "pre": ["Escuela activa sin préstamos abiertos (usar una escuela de prueba, no la de CABA, que tiene un préstamo)."],
+      "datos": ["Motivo, fecha de retiro, horario y contacto."],
+      "pasos": ["Entrar a /institucion/suscripcion/cancelacion y completar."],
+      "esperado": ["Se crea el ticket de retiro con el acta al 100 % y los ejemplares quedan pendientes de retiro."],
+      "trazas": [["cancelacion", "pasos 8–11: baja, ticket de retiro con el acta al 100 %, ejemplares pendientes de retiro, audita, avisa y acusa"]]
+    },
+    {
+      "id": "CP-20-B", "cu": "CU-20", "flujo": "A3", "tipo": "negativo", "prioridad": "Alta",
+      "titulo": "Baja con un préstamo abierto",
+      "pre": ["Sesión con encargada.caba@demo.acalud.test (hay un préstamo a Sofía Ruiz)."],
+      "datos": ["—"],
+      "pasos": ["Abrir /institucion/suscripcion/cancelacion e intentar confirmar."],
+      "esperado": ["409 con el texto del CU; la vista lista el préstamo; nada cambia."],
+      "trazas": [["cancelacion", "A3: préstamo abierto → 409 con el texto del CU y la vista lista el préstamo; nada cambia"]]
+    },
+    {
+      "id": "CP-20-C", "cu": "CU-20", "flujo": "A5", "tipo": "negativo", "prioridad": "Baja",
+      "titulo": "Motivo «Otro» sin detalle",
+      "pre": ["—"],
+      "datos": ["Motivo «Otro» con 3 caracteres de detalle."],
+      "pasos": ["Enviar."],
+      "esperado": ["Exige un detalle de al menos 10 caracteres."],
+      "trazas": [["uCancelacion", "\"Otro\" exige detalle de 10 caracteres; los demás motivos no"]]
+    },
+    {
+      "id": "CP-21-A", "cu": "CU-21", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Invitar a un docente con cuenta",
+      "pre": ["Sesión con encargada.caba@demo.acalud.test."],
+      "datos": ["Correo: compradora3@demo.acalud.test."],
+      "pasos": ["Entrar a /institucion/plantel e invitar."],
+      "esperado": ["Se crea la membresía invitada, se envía el correo y queda auditado."],
+      "trazas": [["plantel", "cuenta existente: membresía invitada, correo, alerta interna y auditoría b2b"]]
+    },
+    {
+      "id": "CP-21-B", "cu": "CU-21", "flujo": "A3", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "El docente acepta la invitación",
+      "pre": ["Invitación pendiente (CP-21-A)."],
+      "datos": ["Sesión con compradora3@demo.acalud.test."],
+      "pasos": ["Entrar a /invitaciones y aceptar."],
+      "esperado": ["La membresía queda activa en la ludoteca."],
+      "trazas": [["plantel", "ve la invitación al iniciar sesión, la acepta y queda activo en la ludoteca"]]
+    },
+    {
+      "id": "CP-21-C", "cu": "CU-21", "flujo": "A1", "tipo": "seguridad", "prioridad": "Alta",
+      "titulo": "Un docente no gestiona el plantel",
+      "pre": ["Sesión con docente.caba1@demo.acalud.test."],
+      "datos": ["—"],
+      "pasos": ["Abrir /institucion/plantel."],
+      "esperado": ["403 con el mensaje del CU."],
+      "trazas": [["plantel", "A1: un docente de la escuela recibe 403 con el mensaje del CU; un ajeno, 404"]]
+    },
+    {
+      "id": "CP-22-A", "cu": "CU-22", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Ver la ludoteca con disponibilidad",
+      "pre": ["Sesión con encargada.caba@demo.acalud.test."],
+      "datos": ["Ludoteca de la Escuela N.º 12 (8 ejemplares, 1 prestado)."],
+      "pasos": ["Entrar a /institucion/ludoteca."],
+      "esperado": ["Se ve la disponibilidad por juego, sin precios ni datos comerciales."],
+      "trazas": [["ludoteca", "disponibilidad en el momento por juego (RN-04) y sin datos comerciales (RN-01)"]]
+    },
+    {
+      "id": "CP-22-B", "cu": "CU-22", "flujo": "RN-22.2", "tipo": "seguridad", "prioridad": "Media",
+      "titulo": "El docente no ve el detalle de los ejemplares",
+      "pre": ["Sesión con docente.caba1@demo.acalud.test."],
+      "datos": ["Ficha de «Fracciones en Juego»."],
+      "pasos": ["Abrir la ficha desde la ludoteca."],
+      "esperado": ["Ve la ficha pedagógica sin los ejemplares; la Encargada sí los ve."],
+      "trazas": [["ludoteca", "el docente ve la ficha pedagógica sin los ejemplares; el encargado ve además el detalle con el préstamo"]]
+    },
+    {
+      "id": "CP-22-C", "cu": "CU-22", "flujo": "A2", "tipo": "borde", "prioridad": "Media",
+      "titulo": "Ludoteca pendiente de pago",
+      "pre": ["Sesión con encargado.cordoba@demo.acalud.test."],
+      "datos": ["Instituto Los Algarrobos (pending_payment)."],
+      "pasos": ["Entrar a /institucion/ludoteca."],
+      "esperado": ["Se informa que la ludoteca todavía no está activa."],
+      "trazas": [["ludoteca", "A2: sin suscripción, pendiente de pago o activa sin ejemplares todavía"]]
+    },
+    {
+      "id": "CP-22-D", "cu": "CU-22", "flujo": "A7 (APK)", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Buscar una caja por su código",
+      "pre": ["APK o build móvil, sesión con encargada.caba."],
+      "datos": ["Código de un ejemplar: ACA-DEMO-FRAC-0001."],
+      "pasos": ["Abrir Escanear y cargar el código a mano."],
+      "esperado": ["Muestra el juego, el estado físico y las acciones posibles."],
+      "trazas": [["ludoteca", "encargado: juego, detalle físico y acciones según estado; sin distinguir mayúsculas y sin datos comerciales"], ["e2eApk", "RFM-04 · sin cámara (navegador) la caja se busca por su código y muestra lo que se puede hacer"]]
+    },
+    {
+      "id": "CP-23-A", "cu": "CU-23", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Registrar un préstamo",
+      "pre": ["Sesión con encargada.caba@demo.acalud.test."],
+      "datos": ["Ejemplar en estantería; docente Martín Gómez; curso 4.º B."],
+      "pasos": ["Entrar a /institucion/ludoteca/prestamos y registrar el préstamo."],
+      "esperado": ["El ejemplar pasa a prestado, se audita y se avisa al docente."],
+      "trazas": [["prestamos", "registra el préstamo: on_loan, audita, avisa al docente y aparece en los abiertos y en el catálogo"]]
+    },
+    {
+      "id": "CP-23-B", "cu": "CU-23", "flujo": "A2", "tipo": "borde", "prioridad": "Media",
+      "titulo": "Prestar un ejemplar incompleto",
+      "pre": ["Hay un ejemplar marcado incompleto (seed)."],
+      "datos": ["Ese ejemplar."],
+      "pasos": ["Elegirlo para prestar."],
+      "esperado": ["Pide confirmación mostrando la última nota."],
+      "trazas": [["prestamos", "A2: un ejemplar incompleto pide confirmación mostrando la última nota"]]
+    },
+    {
+      "id": "CP-23-C", "cu": "CU-23", "flujo": "A3", "tipo": "borde", "prioridad": "Alta",
+      "titulo": "Dos préstamos simultáneos del mismo ejemplar",
+      "pre": ["Ejemplar disponible."],
+      "datos": ["Dos pedidos a la vez."],
+      "pasos": ["Registrar ambos en simultáneo."],
+      "esperado": ["Solo uno se registra; el otro recibe el mensaje del CU."],
+      "trazas": [["prestamos", "A3 / RN-23.1: dos préstamos simultáneos del mismo ejemplar → uno solo; el otro recibe el mensaje del CU"]]
+    },
+    {
+      "id": "CP-23-D", "cu": "CU-23", "flujo": "A8 (APK)", "tipo": "borde", "prioridad": "Media",
+      "titulo": "Préstamo desde el escáner sin conexión",
+      "pre": ["APK con sesión de Encargada."],
+      "datos": ["Modo avión."],
+      "pasos": ["Escanear una caja e intentar prestarla sin conexión."],
+      "esperado": ["No se registra nada y se avisa que hace falta conexión."],
+      "trazas": [["e2eApk", "RNFM-03 / CU-23 / CU-24 · desde el escáner se presta y se devuelve la caja, y sin conexión no se registra nada"]]
+    },
+    {
+      "id": "CP-24-A", "cu": "CU-24", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Registrar la devolución íntegra",
+      "pre": ["Sesión con encargada.caba; préstamo abierto a Sofía Ruiz (seed)."],
+      "datos": ["Estado: íntegro."],
+      "pasos": ["En préstamos, registrar la devolución."],
+      "esperado": ["Se cierra el préstamo y el ejemplar vuelve a la estantería."],
+      "trazas": [["prestamos", "íntegro: cierra el préstamo, vuelve a la estantería disponible y audita"]]
+    },
+    {
+      "id": "CP-24-B", "cu": "CU-24", "flujo": "A4", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "Devolución dañada sin observaciones",
+      "pre": ["Préstamo abierto."],
+      "datos": ["Estado: dañado; observaciones vacías."],
+      "pasos": ["Registrar la devolución."],
+      "esperado": ["422 con el mensaje del CU (exige 10+ caracteres)."],
+      "trazas": [["prestamos", "A4: incompleto o dañado sin observaciones de 10+ caracteres → 422 con el mensaje del CU"]]
+    },
+    {
+      "id": "CP-24-C", "cu": "CU-24", "flujo": "A3", "tipo": "borde", "prioridad": "Baja",
+      "titulo": "Doble envío de la devolución",
+      "pre": ["Préstamo ya devuelto."],
+      "datos": ["—"],
+      "pasos": ["Registrar otra vez la devolución."],
+      "esperado": ["409 con la fecha de la devolución."],
+      "trazas": [["prestamos", "A3: doble envío → 409 con la fecha"]]
+    },
+    {
+      "id": "CP-25-A", "cu": "CU-25", "flujo": "Principal", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Publicar una versión nueva del cuestionario",
+      "pre": ["Sesión con encargada.caba@demo.acalud.test (cuestionario v2 activo en el seed)."],
+      "datos": ["Un campo nuevo de opción múltiple con 3 opciones."],
+      "pasos": ["Entrar a /institucion/ludoteca/cuestionario.", "Agregar el campo y publicar."],
+      "esperado": ["Se publica la versión siguiente, la anterior queda conservada e inactiva y se audita."],
+      "trazas": [["cuestionario", "pasos 8–11: publica v2, desactiva la v1 (conservada), guarda campos en orden y audita; ya no ofrece sugeridas"]]
+    },
+    {
+      "id": "CP-25-B", "cu": "CU-25", "flujo": "A4", "tipo": "negativo", "prioridad": "Alta",
+      "titulo": "Término prohibido (datos de menores)",
+      "pre": ["Sesión con encargada.caba."],
+      "datos": ["Etiqueta de campo: «DNI del alumno»."],
+      "pasos": ["Intentar publicar."],
+      "esperado": ["422 con el mensaje del CU y el campo marcado; no se publica."],
+      "trazas": [["cuestionario", "A4: término prohibido → 422 con el mensaje del CU y el campo marcado; no publica"]]
+    },
+    {
+      "id": "CP-25-C", "cu": "CU-25", "flujo": "A7", "tipo": "borde", "prioridad": "Media",
+      "titulo": "Publicación concurrente",
+      "pre": ["Dos sesiones de Encargado sobre la misma versión."],
+      "datos": ["—"],
+      "pasos": ["Publicar desde ambas a la vez."],
+      "esperado": ["Una gana y la otra recibe 409; queda una sola versión activa."],
+      "trazas": [["cuestionario", "A7: publicación concurrente sobre la misma base → una gana, la otra 409; queda una sola activa"]]
+    },
+    {
+      "id": "CP-26-A", "cu": "CU-26", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Cargar una sesión áulica",
+      "pre": ["Sesión con docente.caba2@demo.acalud.test (préstamo vigente)."],
+      "datos": ["25 alumnos, 40 minutos, satisfacción 4, fecha de hoy."],
+      "pasos": ["Entrar a /institucion/ludoteca/sesiones/nueva y completar el núcleo y los campos del PI."],
+      "esperado": ["Se guarda con la versión vigente del cuestionario, se audita y suma al préstamo."],
+      "trazas": [["sesiones", "pasos 5–9: guarda el núcleo y cada respuesta en su columna, audita y suma al préstamo (N:1)"]]
+    },
+    {
+      "id": "CP-26-B", "cu": "CU-26", "flujo": "A3", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "Datos fuera de rango",
+      "pre": ["Sesión con docente.caba2."],
+      "datos": ["300 alumnos; fecha anterior al retiro del juego."],
+      "pasos": ["Enviar la sesión."],
+      "esperado": ["422 con cada campo marcado."],
+      "trazas": [["sesiones", "A3: rangos del núcleo, fecha anterior al retiro y obligatorios del PI → 422 con cada campo"]]
+    },
+    {
+      "id": "CP-26-C", "cu": "CU-26", "flujo": "A1", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "Docente sin préstamos",
+      "pre": ["Sesión con docente.caba1@demo.acalud.test (sin préstamo abierto)."],
+      "datos": ["—"],
+      "pasos": ["Abrir «Cargar sesión»."],
+      "esperado": ["409 con el mensaje del CU."],
+      "trazas": [["sesiones", "A1: sin préstamos → 409 con el mensaje del CU; invitación pendiente → 403"]]
+    },
+    {
+      "id": "CP-26-D", "cu": "CU-26", "flujo": "A8 (APK)", "tipo": "borde", "prioridad": "Alta",
+      "titulo": "Reintento tras un corte de señal",
+      "pre": ["APK con sesión de docente con préstamo."],
+      "datos": ["Corte de red justo al guardar."],
+      "pasos": ["Guardar la sesión; se corta la respuesta; reintentar."],
+      "esperado": ["El reintento usa la misma Idempotency-Key y queda una sola sesión."],
+      "trazas": [["sesiones", "Idempotency-Key: dos envíos con la misma clave → una sola sesión"], ["e2eApk", "CU-26 A8 · si se corta la señal al guardar la sesión, el reintento usa la misma clave y no la duplica"]]
+    },
+    {
+      "id": "CP-27-A", "cu": "CU-27", "flujo": "Principal", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Ver mis sesiones",
+      "pre": ["Sesión con docente.caba1@demo.acalud.test (sesiones del seed)."],
+      "datos": ["—"],
+      "pasos": ["Entrar a /mis-sesiones."],
+      "esperado": ["Solo las propias, de la más reciente a la más antigua, con resumen y versión."],
+      "trazas": [["sesiones", "pasos 1–3: solo las propias, de la más reciente a la más antigua, con resumen y versión"]]
+    },
+    {
+      "id": "CP-27-B", "cu": "CU-27", "flujo": "A3", "tipo": "negativo", "prioridad": "Baja",
+      "titulo": "Fechas invertidas en el filtro",
+      "pre": ["—"],
+      "datos": ["Desde 30/11, hasta 01/11."],
+      "pasos": ["Aplicar el filtro."],
+      "esperado": ["422 con el texto del CU."],
+      "trazas": [["sesiones", "paso 4 / A3: filtros recalculan el resumen; fechas invertidas → 422 con el texto del CU"]]
+    },
+    {
+      "id": "CP-27-C", "cu": "CU-27", "flujo": "A1", "tipo": "seguridad", "prioridad": "Alta",
+      "titulo": "La sesión de otro docente no se ve",
+      "pre": ["Sesión con docente.caba2."],
+      "datos": ["Id de una sesión de Martín Gómez."],
+      "pasos": ["Abrir esa sesión por URL."],
+      "esperado": ["403 con el texto del CU."],
+      "trazas": [["sesiones", "A1: la sesión de otro docente → 403 con el texto del CU; inexistente → 404"]]
+    },
+    {
+      "id": "CP-28-A", "cu": "CU-28", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Dashboard del PI con datos",
+      "pre": ["Sesión con encargada.caba@demo.acalud.test (12 sesiones en 8 semanas)."],
+      "datos": ["—"],
+      "pasos": ["Entrar a /institucion/dashboard."],
+      "esperado": ["KPIs, gráficos, indicadores del PI y tabla del ciclo lectivo en curso."],
+      "trazas": [["dashboard", "pasos 2–4: KPIs, gráficos, indicadores del PI y tabla sobre el ciclo lectivo en curso"]]
+    },
+    {
+      "id": "CP-28-B", "cu": "CU-28", "flujo": "A1", "tipo": "seguridad", "prioridad": "Alta",
+      "titulo": "Un docente no ve el dashboard",
+      "pre": ["Sesión con docente.caba1."],
+      "datos": ["—"],
+      "pasos": ["Abrir /institucion/dashboard."],
+      "esperado": ["403 con el texto del CU."],
+      "trazas": [["dashboard", "A1: un docente → 403 con el texto del CU"]]
+    },
+    {
+      "id": "CP-28-C", "cu": "CU-28", "flujo": "A2", "tipo": "borde", "prioridad": "Baja",
+      "titulo": "Escuela sin suscripción",
+      "pre": ["Sesión con encargada.rosario@demo.acalud.test."],
+      "datos": ["—"],
+      "pasos": ["Abrir el dashboard."],
+      "esperado": ["KPIs en cero y sin filtro de suscripción."],
+      "trazas": [["dashboard", "A2: escuela sin suscripción → KPIs en cero y sin filtro"]]
+    },
+    {
+      "id": "CP-29-A", "cu": "CU-29", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Exportar el reporte en PDF y en Excel",
+      "pre": ["Sesión con encargada.caba@demo.acalud.test."],
+      "datos": ["Período por defecto."],
+      "pasos": ["Entrar a /institucion/reportes.", "Exportar en PDF y en Excel."],
+      "esperado": ["PDF con membrete, KPIs iguales al dashboard y nombre estándar.", "Excel con 4 hojas y celdas neutralizadas."],
+      "trazas": [["reporte", "PDF: membrete, KPIs iguales a CU-28, indicadores con n, leyenda, pie y nombre estándar; audita"], ["reporte", "Excel: 4 hojas (+ observaciones), columnas por field_key y celdas neutralizadas (RN-29.2)"]]
+    },
+    {
+      "id": "CP-29-B", "cu": "CU-29", "flujo": "A2", "tipo": "borde", "prioridad": "Media",
+      "titulo": "Sin datos para el filtro",
+      "pre": ["Sesión con encargada.caba."],
+      "datos": ["Un período de hace dos años."],
+      "pasos": ["Exportar con ese período."],
+      "esperado": ["409 con el texto del CU; no se audita."],
+      "trazas": [["reporte", "A2: sin datos con los filtros → 409 con el texto del CU; no audita"]]
+    },
+    {
+      "id": "CP-29-C", "cu": "CU-29", "flujo": "A1", "tipo": "seguridad", "prioridad": "Media",
+      "titulo": "Un docente no exporta",
+      "pre": ["Sesión con docente.caba1."],
+      "datos": ["—"],
+      "pasos": ["Intentar exportar por la API."],
+      "esperado": ["403 con el texto del CU."],
+      "trazas": [["reporte", "A1: un docente no exporta → 403 con el texto del CU"]]
+    },
+    {
+      "id": "CP-30-A", "cu": "CU-30", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Alta de un juego en el catálogo",
+      "pre": ["Sesión con admin@demo.acalud.test."],
+      "datos": ["SKU DEMO-PRUEBA, editorial Lúdica del Sur, nivel Primaria."],
+      "pasos": ["Entrar a /admin/productos y crear el juego."],
+      "esperado": ["Se guarda con etiquetas pedagógicas, nace con stock 0 y se audita."],
+      "trazas": [["adminCatalogo", "guarda ficha completa, etiquetas pedagógicas, nace con stock 0 y audita product_created"], ["adminCatalogo", "RN-30.2: el stock no se carga desde el ABM (aunque lo manden)"]]
+    },
+    {
+      "id": "CP-30-B", "cu": "CU-30", "flujo": "A6", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "SKU duplicado",
+      "pre": ["Sesión con admin."],
+      "datos": ["SKU DEMO-FRAC (ya existe)."],
+      "pasos": ["Crear otro juego con ese SKU."],
+      "esperado": ["409."],
+      "trazas": [["adminCatalogo", "A6: SKU duplicado → 409"]]
+    },
+    {
+      "id": "CP-30-C", "cu": "CU-30", "flujo": "A5", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Baja lógica y reactivación",
+      "pre": ["Sesión con admin."],
+      "datos": ["«Laboratorio de Mezclas» (inactivo en el seed)."],
+      "pasos": ["Reactivarlo y volver a desactivarlo."],
+      "esperado": ["Nunca se borra; cada cambio queda auditado."],
+      "trazas": [["adminCatalogo", "A5: baja lógica (nunca borra) y reactivación"]]
+    },
+    {
+      "id": "CP-30-D", "cu": "CU-30", "flujo": "A1", "tipo": "seguridad", "prioridad": "Alta",
+      "titulo": "Solo el Administrador entra al ABM",
+      "pre": ["Sesión con compradora1."],
+      "datos": ["—"],
+      "pasos": ["Abrir /admin/productos."],
+      "esperado": ["403 (401 sin sesión)."],
+      "trazas": [["adminCatalogo", "sin sesión 401; con otro rol 403"]]
+    },
+    {
+      "id": "CP-31-A", "cu": "CU-31", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Registrar y recibir un lote con comodato",
+      "pre": ["Sesión con admin@demo.acalud.test."],
+      "datos": ["Editorial Acalud Ediciones; 10 × Geometría Constructora (6 a stock B2C, 4 a comodato)."],
+      "pasos": ["Entrar a /admin/inventario y registrar la compra con recepción inmediata."],
+      "esperado": ["Suma stock B2C con kardex, crea los ejemplares con códigos correlativos y se audita.", "Cada ejemplar tiene su etiqueta con QR y Code 128."],
+      "trazas": [["inventario", "recepción inmediata: suma B2C con kardex, serializa el comodato con códigos correlativos y audita"], ["e2eBackoffice", "al recibir un lote con comodato, cada ejemplar tiene su etiqueta con QR, código de barras y el texto"]]
+    },
+    {
+      "id": "CP-31-B", "cu": "CU-31", "flujo": "A4", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "Compra con datos inconsistentes",
+      "pre": ["Sesión con admin."],
+      "datos": ["Distribución que no suma la cantidad; costo negativo; juego de otra editorial."],
+      "pasos": ["Registrar cada variante."],
+      "esperado": ["Se rechaza indicando la diferencia exacta o el error."],
+      "trazas": [["inventario", "A4: RN-10 con la diferencia exacta, juego repetido, de otra editorial, costo negativo, editorial inactiva o juego sin SKU"]]
+    },
+    {
+      "id": "CP-31-C", "cu": "CU-31", "flujo": "RN-31.3", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "Un ejemplar asignado a una escuela no se mueve",
+      "pre": ["Ejemplar de la Escuela N.º 12."],
+      "datos": ["—"],
+      "pasos": ["Intentar pasarlo a stock B2C o darlo de baja."],
+      "esperado": ["Se rechaza."],
+      "trazas": [["inventario", "RN-31.3: un ejemplar asignado a una escuela no se mueve ni se da de baja"]]
+    },
+    {
+      "id": "CP-32-A", "cu": "CU-32", "flujo": "A3 → A6", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Ciclo de despacho de una orden",
+      "pre": ["Sesión con admin@demo.acalud.test."],
+      "datos": ["ACA-DEMO-0008 (transferencia en revisión)."],
+      "pasos": ["Entrar a /admin/ordenes y abrir la orden.", "Confirmar el pago, pasar a preparación, despachar con tracking y marcar entregada."],
+      "esperado": ["Cada paso cambia el estado y se audita."],
+      "trazas": [["adminOrdenes", "A3 → A5 → paso 9 → A6 → A5: transferencia confirmada, preparación, despacho con tracking, corrección y entrega"], ["e2eBackoffice", "el administrador encuentra la orden y confirma el pago; el comprador no entra al Backoffice (A1)"]]
+    },
+    {
+      "id": "CP-32-B", "cu": "CU-32", "flujo": "A7", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "Saltar pasos del ciclo",
+      "pre": ["Sesión con admin."],
+      "datos": ["ACA-DEMO-0005 (pagada)."],
+      "pasos": ["Intentar marcarla entregada sin despachar."],
+      "esperado": ["409."],
+      "trazas": [["adminOrdenes", "A7 / RN-32.1 / RN-32.3: saltar pasos, Mercado Pago a mano y doble despacho concurrente → 409"]]
+    },
+    {
+      "id": "CP-32-C", "cu": "CU-32", "flujo": "A4", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Cancelar una orden pagada",
+      "pre": ["Sesión con admin."],
+      "datos": ["ACA-DEMO-0005 (pagada); motivo."],
+      "pasos": ["Cancelar la orden con motivo."],
+      "esperado": ["Se restituye el stock con sale_reversal y se avisa el reembolso; no se duplica."],
+      "trazas": [["adminOrdenes", "orden pagada: devuelve lo vendido con sale_reversal, avisa el reembolso; doble cancelación no duplica"]]
+    },
+    {
+      "id": "CP-33-A", "cu": "CU-33", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Emitir el presupuesto formal",
+      "pre": ["Sesión con admin@demo.acalud.test.", "Cotización solicitada del Jardín N.º 45 (seed)."],
+      "datos": ["Precio mensual 62000, vigencia 30 días."],
+      "pasos": ["Entrar a /admin/cotizaciones, abrir la del Jardín N.º 45 y emitir."],
+      "esperado": ["Pasa a sent con precio, vigencia y PDF privado; se avisa a la Encargada."],
+      "trazas": [["adminCotizaciones", "pasa a sent con precio, vigencia, notas y PDF privado; sincroniza ítems, audita y avisa al Encargado"]]
+    },
+    {
+      "id": "CP-33-B", "cu": "CU-33", "flujo": "A2", "tipo": "borde", "prioridad": "Media",
+      "titulo": "Flota insuficiente",
+      "pre": ["Cotización que pide más ejemplares de los que hay en depósito."],
+      "datos": ["—"],
+      "pasos": ["Emitir."],
+      "esperado": ["Advierte sin emitir; con confirmación, emite."],
+      "trazas": [["adminCotizaciones", "A2: si la flota no alcanza advierte sin emitir; con confirmación, emite"]]
+    },
+    {
+      "id": "CP-33-C", "cu": "CU-33", "flujo": "A5", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "Una cotización cerrada no se edita",
+      "pre": ["Cotización vencida del Jardín N.º 45 (seed)."],
+      "datos": ["—"],
+      "pasos": ["Intentar emitirla."],
+      "esperado": ["409; queda intacta."],
+      "trazas": [["adminCotizaciones", "A5 / RN-33.4: aprobada, rechazada o vencida no se edita (409) y queda intacta"]]
+    },
+    {
+      "id": "CP-34-A", "cu": "CU-34", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Activar una suscripción",
+      "pre": ["Sesión con admin@demo.acalud.test.", "Instituto Los Algarrobos con pago en revisión (seed)."],
+      "datos": ["Ejemplares disponibles en depósito."],
+      "pasos": ["Entrar a /admin/suscripciones, abrir la ficha, aprobar el pago y asignar la flota."],
+      "esperado": ["Se aprueba el pago, se asigna la flota exacta, se activa y se avisa con el remito."],
+      "trazas": [["adminSuscripciones", "aprueba el pago con el período real, asigna la flota exacta, activa, audita y avisa con el remito"]]
+    },
+    {
+      "id": "CP-34-B", "cu": "CU-34", "flujo": "A2", "tipo": "borde", "prioridad": "Media",
+      "titulo": "Flota insuficiente para activar",
+      "pre": ["Suscripción pendiente con más ejemplares de los disponibles."],
+      "datos": ["—"],
+      "pasos": ["Intentar activar."],
+      "esperado": ["Bloquea indicando cuántos faltan."],
+      "trazas": [["adminSuscripciones", "A2: si no alcanza la flota, bloquea indicando cuántos faltan"]]
+    },
+    {
+      "id": "CP-34-C", "cu": "CU-34", "flujo": "A5", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Retiro y acta de recupero",
+      "pre": ["Suscripción con baja solicitada."],
+      "datos": ["Ejemplares: uno intacto, uno dañado, uno faltante."],
+      "pasos": ["Coordinar el retiro, verificar cada ejemplar y cerrar con el acta."],
+      "esperado": ["La suscripción se cierra con el acta conciliada."],
+      "trazas": [["recuperos", "flujo completo: coordinar → verificar cada ejemplar (intacto, dañado, faltante) → cerrar con acta"]]
+    },
+    {
+      "id": "CP-35-A", "cu": "CU-35", "flujo": "Principal", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Ocultar una reseña reportada",
+      "pre": ["Sesión con admin@demo.acalud.test.", "Reseña reportada de comprador2 sobre Robotitos (seed)."],
+      "datos": ["Motivo de moderación."],
+      "pasos": ["Entrar a /admin/resenas (las reportadas aparecen primero).", "Abrir la reseña y ocultarla con motivo."],
+      "esperado": ["Se oculta, se revoca el aval si lo tenía, se audita y se avisa al autor; no se toca el texto."],
+      "trazas": [["adminResenas", "paso 3: reportadas primero, contadores, filtros por estado, fuente, juego y aval; A2 sin resultados"], ["adminResenas", "pasos 6–10: ocultar con motivo revoca el aval, audita, avisa al autor y no toca texto ni puntaje (RN-06)"]]
+    },
+    {
+      "id": "CP-35-B", "cu": "CU-35", "flujo": "A3", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Aprobar una reportada y restituir una oculta",
+      "pre": ["Sesión con admin."],
+      "datos": ["Reseña oculta de la Encargada de CABA (seed)."],
+      "pasos": ["Restituir la reseña oculta."],
+      "esperado": ["Vuelve a publicada y queda auditado."],
+      "trazas": [["adminResenas", "A3 / V29: aprobar una reportada (review_approved) y restituir una oculta (review_published)"]]
+    },
+    {
+      "id": "CP-35-C", "cu": "CU-35", "flujo": "RN-35.1", "tipo": "negativo", "prioridad": "Media",
+      "titulo": "El aval solo va a reseñas B2B publicadas",
+      "pre": ["Sesión con admin."],
+      "datos": ["Una reseña B2C publicada."],
+      "pasos": ["Intentar otorgarle el aval."],
+      "esperado": ["No se ofrece ni se acepta."],
+      "trazas": [["uModeracion", "RN-35.1: aval solo publicada + B2B + institución"], ["adminResenas", "A4 / A5 / RN-35.1: aval solo a publicada B2B; revocar; concurrencia"]]
+    },
+    {
+      "id": "CP-36-A", "cu": "CU-36", "flujo": "Principal", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Métricas de ventas y margen",
+      "pre": ["Sesión con admin@demo.acalud.test (8 órdenes demo)."],
+      "datos": ["Últimos 90 días."],
+      "pasos": ["Entrar a /admin/metricas y elegir el período."],
+      "esperado": ["Ingresos netos, descuentos y margen por editorial; solo cuentan las órdenes confirmadas."],
+      "trazas": [["metricas", "pasos 3–4 / RN-36.1 / RN-36.2 / A3: ingresos netos, descuentos, margen real y estimado por editorial"], ["metricas", "sin filtros: total con envío solo de órdenes confirmadas; pendientes y canceladas aparte"]]
+    },
+    {
+      "id": "CP-36-B", "cu": "CU-36", "flujo": "A2", "tipo": "borde", "prioridad": "Baja",
+      "titulo": "Sin costo cargado: N/D sin dividir por cero",
+      "pre": ["Juego sin costo de compra."],
+      "datos": ["—"],
+      "pasos": ["Ver su margen."],
+      "esperado": ["Muestra N/D."],
+      "trazas": [["uMetricas", "A2: porcentaje N/D (null) cuando el denominador es cero"]]
+    },
+    {
+      "id": "CP-36-C", "cu": "CU-36", "flujo": "A4", "tipo": "seguridad", "prioridad": "Media",
+      "titulo": "Exportar a Excel y CSV sin fórmulas",
+      "pre": ["Sesión con admin."],
+      "datos": ["—"],
+      "pasos": ["Exportar con los filtros activos."],
+      "esperado": ["Los archivos respetan los filtros, neutralizan fórmulas y quedan auditados."],
+      "trazas": [["metricas", "A4: Excel y CSV con los filtros activos, neutralizando fórmulas, y auditados"]]
+    },
+    {
+      "id": "CP-37-A", "cu": "CU-37", "flujo": "Principal", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Ver la suscripción activa",
+      "pre": ["Sesión con encargada.caba@demo.acalud.test."],
+      "datos": ["—"],
+      "pasos": ["Entrar a /institucion/suscripcion."],
+      "esperado": ["Se ven la suscripción, las cotizaciones y los pagos; se puede informar la renovación."],
+      "trazas": [["suscripcion", "active: se puede informar la renovación hasta que haya un comprobante vigente para el próximo período"]]
+    },
+    {
+      "id": "CP-37-B", "cu": "CU-37", "flujo": "A5", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Comprobante rechazado con su motivo",
+      "pre": ["Sesión con encargado.cordoba@demo.acalud.test."],
+      "datos": ["Pago rechazado: «falta la diferencia de IVA» (seed)."],
+      "pasos": ["Abrir /institucion/suscripcion."],
+      "esperado": ["El rechazo se muestra con su motivo y como reemplazable."],
+      "trazas": [["suscripcion", "A5: un comprobante rechazado se muestra con su motivo y como reemplazable"]]
+    },
+    {
+      "id": "CP-37-C", "cu": "CU-37", "flujo": "A1", "tipo": "seguridad", "prioridad": "Alta",
+      "titulo": "Un docente no ve la suscripción",
+      "pre": ["Sesión con docente.caba1."],
+      "datos": ["—"],
+      "pasos": ["Abrir /institucion/suscripcion."],
+      "esperado": ["403 con el mensaje."],
+      "trazas": [["suscripcion", "A1 / RN-37.5: docente de la escuela → 403 con el mensaje; ajeno → 404"]]
+    },
+    {
+      "id": "CP-37-D", "cu": "CU-37", "flujo": "A4", "tipo": "borde", "prioridad": "Media",
+      "titulo": "Doble envío del pago de renovación",
+      "pre": ["Suscripción activa."],
+      "datos": ["Dos envíos simultáneos del comprobante."],
+      "pasos": ["Informar la renovación dos veces a la vez."],
+      "esperado": ["Queda un solo comprobante del período."],
+      "trazas": [["suscripcion", "A4 / RN-37.2: doble envío y envíos simultáneos dejan UN solo comprobante del período"]]
+    }
+  ]
+}

@@ -1,0 +1,2004 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Acalud — Casos de prueba (V121)</title>
+<style>
+  :root {
+    --fondo: #faf8fc; --superficie: #ffffff; --tinta: #1f1a24; --suave: #5d5566; --borde: #ddd6e3;
+    --marca: #7a00ad; --marca-clara: #f3e6fa; --verde: #1d6b3a; --verde-clara: #e5f3ea;
+    --ambar: #8a5300; --ambar-clara: #fff1d6; --rojo: #a11d1d; --rojo-clara: #fdeaea; --codigo: #f0ecf3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-tema="claro"]) {
+      --fondo: #141117; --superficie: #1d1922; --tinta: #ece6f0; --suave: #b0a7b9; --borde: #3a3242;
+      --marca: #e0a6ff; --marca-clara: #2c1d36; --verde: #8fd6a8; --verde-clara: #17291e;
+      --ambar: #f2bd62; --ambar-clara: #2e2414; --rojo: #f39a9a; --rojo-clara: #321b1b; --codigo: #272130;
+    }
+  }
+  :root[data-tema="oscuro"] {
+    --fondo: #141117; --superficie: #1d1922; --tinta: #ece6f0; --suave: #b0a7b9; --borde: #3a3242;
+    --marca: #e0a6ff; --marca-clara: #2c1d36; --verde: #8fd6a8; --verde-clara: #17291e;
+    --ambar: #f2bd62; --ambar-clara: #2e2414; --rojo: #f39a9a; --rojo-clara: #321b1b; --codigo: #272130;
+  }
+  * { box-sizing: border-box; }
+  html, body { overflow-x: clip; }
+  body { margin: 0; background: var(--fondo); color: var(--tinta); font: 16px/1.6 "Segoe UI", system-ui, -apple-system, Arial, sans-serif; }
+  .contenedor { max-width: 1040px; margin: 0 auto; padding: 0 16px 64px; }
+  header.portada { padding: 40px 0 24px; border-bottom: 3px solid var(--marca); margin-bottom: 24px; }
+  h1 { font-size: clamp(1.8rem, 4.5vw, 2.5rem); margin: 0 0 .4rem; line-height: 1.15; overflow-wrap: break-word; }
+  h2 { font-size: 1.45rem; margin: 2.4rem 0 .8rem; padding-bottom: .3rem; border-bottom: 2px solid var(--borde); }
+  h3 { font-size: 1.2rem; margin: 2rem 0 .6rem; color: var(--marca); scroll-margin-top: 12px; }
+  h4 { font-size: 1.04rem; margin: 0; }
+  h5 { font-size: .9rem; margin: .2rem 0 .2rem; color: var(--suave); }
+  p { margin: 0 0 .8rem; }
+  .sub { color: var(--suave); }
+  a { color: var(--marca); }
+  a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: .86em; background: var(--codigo); padding: .05em .35em; border-radius: 4px; overflow-wrap: anywhere; }
+  q { quotes: "«" "»"; }
+  .metricas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 16px 0; }
+  .metrica { background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px; padding: 14px; }
+  .metrica b { display: block; font-size: 1.7rem; color: var(--marca); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .metrica span { font-size: .88rem; color: var(--suave); }
+  .caja { background: var(--marca-clara); border: 1px solid var(--borde); border-left: 5px solid var(--marca); border-radius: 8px; padding: 14px 16px; margin: 14px 0; }
+  .caja.aviso { background: var(--ambar-clara); border-left-color: var(--ambar); }
+  .caja > :last-child { margin-bottom: 0; }
+  .tabla { overflow-x: auto; margin: 10px 0 16px; border: 1px solid var(--borde); border-radius: 8px; background: var(--superficie); }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  caption { text-align: left; padding: 10px 11px 0; color: var(--suave); }
+  th, td { padding: 8px 11px; border-bottom: 1px solid var(--borde); text-align: left; vertical-align: top; }
+  thead th { background: var(--codigo); font-weight: 600; white-space: nowrap; }
+  tbody tr:last-child > * { border-bottom: 0; }
+  .num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .etq { display: inline-block; font-size: .78rem; font-weight: 600; padding: .05em .6em; border-radius: 999px; border: 1px solid var(--borde); background: var(--codigo); color: var(--tinta); white-space: nowrap; }
+  .tipo-positivo { background: var(--verde-clara); color: var(--verde); border-color: currentColor; }
+  .tipo-negativo { background: var(--ambar-clara); color: var(--ambar); border-color: currentColor; }
+  .tipo-borde { background: var(--marca-clara); color: var(--marca); border-color: currentColor; }
+  .tipo-seguridad { background: var(--rojo-clara); color: var(--rojo); border-color: currentColor; }
+  .e-paso, .t-passed { background: var(--verde); color: var(--superficie); border-color: var(--verde); }
+  .e-fallo, .t-failed { background: var(--rojo); color: var(--superficie); border-color: var(--rojo); }
+  .e-parcial { background: var(--ambar); color: var(--superficie); border-color: var(--ambar); }
+  .caso { background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px; padding: 14px 16px; margin: 12px 0; }
+  .caso .id { font-family: Consolas, "Cascadia Mono", monospace; color: var(--marca); margin-right: .3rem; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: .4rem 0 .6rem; font-size: .9rem; color: var(--suave); }
+  .cuerpo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 4px 18px; }
+  .cuerpo ul, .cuerpo ol, .trazas ul { margin: 0 0 .4rem; padding-left: 1.2rem; }
+  .trazas { border-top: 1px dashed var(--borde); margin-top: 6px; padding-top: 6px; font-size: .9rem; }
+  .trazas ul { list-style: none; padding-left: 0; }
+  .trazas li { margin: .35rem 0; }
+  .capa { font-size: .8rem; color: var(--suave); }
+  .nota { font-size: .9rem; color: var(--ambar); margin: .4rem 0 0; }
+  form.filtros { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px; padding: 12px 14px; }
+  form.filtros label { display: grid; gap: 2px; font-size: .88rem; color: var(--suave); }
+  select, input[type="search"], button { font: inherit; color: var(--tinta); background: var(--fondo); border: 1px solid var(--borde); border-radius: 6px; padding: 5px 8px; min-height: 36px; }
+  button { cursor: pointer; }
+  #conteo { margin: .6rem 0; color: var(--suave); }
+  .tema { float: right; margin-top: 4px; }
+  .pie { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--borde); color: var(--suave); font-size: .86rem; }
+  [hidden] { display: none !important; }
+  @media print {
+    .tema, form.filtros, #conteo { display: none !important; }
+    body { background: #fff; color: #000; font-size: 11pt; }
+    .caso, tr, .metrica { break-inside: avoid; }
+    h2, h3 { break-after: avoid; }
+    a { color: inherit; text-decoration: none; }
+  }
+</style>
+</head>
+<body>
+<div class="contenedor">
+<header class="portada">
+  <button class="tema" type="button" id="tema" hidden>Cambiar a modo oscuro</button>
+  <h1>Casos de prueba de Acalud</h1>
+  <p class="sub">Los 37 casos de uso v2, con los datos de demostración de la base y el test automático que respalda cada caso. Versión V121, 2026-12-11.</p>
+</header>
+
+<main>
+<h2 id="resumen">Resumen</h2>
+<div class="metricas">
+  <div class="metrica"><b>122</b><span>casos de prueba</span></div>
+  <div class="metrica"><b>37/37</b><span>casos de uso cubiertos</span></div>
+  <div class="metrica"><b>122</b><span>pasaron en la última corrida</span></div>
+  <div class="metrica"><b>0</b><span>fallaron</span></div>
+  <div class="metrica"><b>0</b><span>sin ejecutar o parciales</span></div>
+  <div class="metrica"><b>156</b><span>tests automáticos citados</span></div>
+</div>
+<p>Resultados de la corrida del 11/12/26, 2:54 a. m. (hora argentina).
+Positivos: 49 · negativos: 30 · de borde: 22 · de seguridad: 21.</p>
+
+<div class="caja">
+  <p><strong>Cómo leer cada caso.</strong> Sigue la estructura de ISO/IEC/IEEE 29119-3 (antes IEEE 829): identificador, objetivo, precondiciones, datos de prueba, pasos, resultado esperado y resultado obtenido.</p>
+  <p>Los pasos se pueden hacer a mano en https://acalud-web.vercel.app con las cuentas demo. El «resultado obtenido» sale del test automático citado: el generador falla si alguno de esos tests deja de existir.</p>
+</div>
+
+<h2 id="entorno">Entorno y datos de prueba</h2>
+<ul>
+  <li>Web: <a href="https://acalud-web.vercel.app">https://acalud-web.vercel.app</a> · API: <code>https://acalud-api.onrender.com</code> · APK «Acalud Ludoteca» (Android), versionCode 4.</li>
+  <li>Datos de demostración cargados con <code>pnpm --filter @acalud/api seed:demo</code> (V120). Todas las cuentas usan el dominio @demo.acalud.test y la contraseña que eligió quien corrió el seed: no figura en este documento.</li>
+</ul>
+<div class="tabla"><table>
+  <caption>Cuentas de demostración</caption>
+  <thead><tr><th scope="col">Correo</th><th scope="col">Rol y situación</th></tr></thead>
+  <tbody><tr><td><code>admin@demo.acalud.test</code></td><td>Administrador (Backoffice)</td></tr><tr><td><code>encargada.caba@demo.acalud.test</code></td><td>Encargada — Escuela N.º 12 (CABA), suscripción activa</td></tr><tr><td><code>docente.caba1@demo.acalud.test</code></td><td>Docente — Escuela N.º 12, con sesiones cargadas</td></tr><tr><td><code>docente.caba2@demo.acalud.test</code></td><td>Docente — Escuela N.º 12, con un préstamo vigente</td></tr><tr><td><code>encargado.cordoba@demo.acalud.test</code></td><td>Encargado — Instituto Los Algarrobos (Córdoba), pendiente de pago</td></tr><tr><td><code>docente.cordoba@demo.acalud.test</code></td><td>Docente — Instituto Los Algarrobos (ludoteca sin activar)</td></tr><tr><td><code>encargada.rosario@demo.acalud.test</code></td><td>Encargada — Jardín N.º 45 (Rosario), cotización solicitada</td></tr><tr><td><code>encargado.mendoza@demo.acalud.test</code></td><td>Encargado — Escuela Técnica N.º 3 (Mendoza), presupuesto enviado</td></tr><tr><td><code>compradora1@demo.acalud.test</code></td><td>Compradora B2C con órdenes, favoritos y reseñas</td></tr><tr><td><code>comprador2@demo.acalud.test</code></td><td>Comprador B2C con orden entregada y reseña reportada</td></tr><tr><td><code>compradora3@demo.acalud.test</code></td><td>Compradora B2C con carrito armado</td></tr></tbody>
+</table></div>
+<div class="caja aviso"><p>Hay acciones que modifican los datos demo, como aprobar, prestar, devolver o cancelar. Para volver al estado inicial: <code>pnpm --filter @acalud/api seed:demo:limpiar</code> y después <code>seed:demo</code>. Los PDF de los presupuestos del seed no existen en el almacenamiento: para mostrar un PDF en vivo, emitilo antes desde el Backoffice (CP-33-A).</p></div>
+
+<h2 id="matriz">Matriz de cobertura</h2>
+<div class="tabla"><table>
+  <caption>Casos por caso de uso y tipo</caption>
+  <thead><tr><th scope="col">CU</th><th scope="col">Nombre</th><th scope="col" class="num">Positivo</th><th scope="col" class="num">Negativo</th><th scope="col" class="num">Borde</th><th scope="col" class="num">Seguridad</th><th scope="col" class="num">Total</th><th scope="col" class="num">Pasaron</th></tr></thead>
+  <tbody><tr><th scope="row"><a href="#CU-01">CU-01</a></th><td>Registrar Usuario</td><td class="num">2</td><td class="num">1</td><td class="num">—</td><td class="num">1</td><td class="num">4</td><td class="num">4/4</td></tr><tr><th scope="row"><a href="#CU-02">CU-02</a></th><td>Iniciar Sesión</td><td class="num">1</td><td class="num">—</td><td class="num">—</td><td class="num">3</td><td class="num">4</td><td class="num">4/4</td></tr><tr><th scope="row"><a href="#CU-03">CU-03</a></th><td>Cerrar Sesión</td><td class="num">1</td><td class="num">—</td><td class="num">1</td><td class="num">1</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-04">CU-04</a></th><td>Recuperar Contraseña</td><td class="num">1</td><td class="num">1</td><td class="num">—</td><td class="num">1</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-05">CU-05</a></th><td>Actualizar Perfil Pedagógico</td><td class="num">1</td><td class="num">1</td><td class="num">—</td><td class="num">1</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-06">CU-06</a></th><td>Cambiar Correo Electrónico</td><td class="num">1</td><td class="num">1</td><td class="num">—</td><td class="num">1</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-07">CU-07</a></th><td>Explorar y Filtrar Catálogo</td><td class="num">2</td><td class="num">1</td><td class="num">1</td><td class="num">—</td><td class="num">4</td><td class="num">4/4</td></tr><tr><th scope="row"><a href="#CU-08">CU-08</a></th><td>Explorar Editoriales Aliadas</td><td class="num">1</td><td class="num">1</td><td class="num">—</td><td class="num">1</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-09">CU-09</a></th><td>Gestionar Favoritos</td><td class="num">1</td><td class="num">—</td><td class="num">—</td><td class="num">2</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-10">CU-10</a></th><td>Agregar al Carrito (descuento por volumen)</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">—</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-11">CU-11</a></th><td>Calcular Costo de Envío</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">—</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-12">CU-12</a></th><td>Finalizar Compra B2C</td><td class="num">2</td><td class="num">1</td><td class="num">1</td><td class="num">—</td><td class="num">4</td><td class="num">4/4</td></tr><tr><th scope="row"><a href="#CU-13">CU-13</a></th><td>Ver Historial de Compras</td><td class="num">2</td><td class="num">—</td><td class="num">—</td><td class="num">1</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-14">CU-14</a></th><td>Seguir Pedido Logístico</td><td class="num">1</td><td class="num">—</td><td class="num">2</td><td class="num">—</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-15">CU-15</a></th><td>Publicar Reseña Verificada</td><td class="num">1</td><td class="num">2</td><td class="num">—</td><td class="num">—</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-16">CU-16</a></th><td>Registrar Institución Educativa</td><td class="num">1</td><td class="num">3</td><td class="num">—</td><td class="num">—</td><td class="num">4</td><td class="num">4/4</td></tr><tr><th scope="row"><a href="#CU-17">CU-17</a></th><td>Solicitar Cotización B2B</td><td class="num">1</td><td class="num">1</td><td class="num">—</td><td class="num">1</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-18">CU-18</a></th><td>Aprobar Presupuesto y Registrar Pago</td><td class="num">2</td><td class="num">1</td><td class="num">1</td><td class="num">—</td><td class="num">4</td><td class="num">4/4</td></tr><tr><th scope="row"><a href="#CU-19">CU-19</a></th><td>Solicitar Mantenimiento, Reposición o Jornada</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">—</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-20">CU-20</a></th><td>Solicitar Cancelación de Suscripción</td><td class="num">1</td><td class="num">2</td><td class="num">—</td><td class="num">—</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-21">CU-21</a></th><td>Gestionar Plantel Docente</td><td class="num">2</td><td class="num">—</td><td class="num">—</td><td class="num">1</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-22">CU-22</a></th><td>Consultar Catálogo y Disponibilidad de Ludoteca</td><td class="num">2</td><td class="num">—</td><td class="num">1</td><td class="num">1</td><td class="num">4</td><td class="num">4/4</td></tr><tr><th scope="row"><a href="#CU-23">CU-23</a></th><td>Registrar Préstamo Físico</td><td class="num">1</td><td class="num">—</td><td class="num">3</td><td class="num">—</td><td class="num">4</td><td class="num">4/4</td></tr><tr><th scope="row"><a href="#CU-24">CU-24</a></th><td>Registrar Devolución Física</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">—</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-25">CU-25</a></th><td>Parametrizar Cuestionario del PI</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">—</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-26">CU-26</a></th><td>Cargar Sesión Áulica</td><td class="num">1</td><td class="num">2</td><td class="num">1</td><td class="num">—</td><td class="num">4</td><td class="num">4/4</td></tr><tr><th scope="row"><a href="#CU-27">CU-27</a></th><td>Ver Mis Sesiones</td><td class="num">1</td><td class="num">1</td><td class="num">—</td><td class="num">1</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-28">CU-28</a></th><td>Ver Dashboard y Reportes del PI</td><td class="num">1</td><td class="num">—</td><td class="num">1</td><td class="num">1</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-29">CU-29</a></th><td>Exportar Reporte del PI</td><td class="num">1</td><td class="num">—</td><td class="num">1</td><td class="num">1</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-30">CU-30</a></th><td>Gestionar Catálogo, Editoriales y Descuentos</td><td class="num">2</td><td class="num">1</td><td class="num">—</td><td class="num">1</td><td class="num">4</td><td class="num">4/4</td></tr><tr><th scope="row"><a href="#CU-31">CU-31</a></th><td>Compras Mayoristas e Inventario Segregado</td><td class="num">1</td><td class="num">2</td><td class="num">—</td><td class="num">—</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-32">CU-32</a></th><td>Órdenes B2C y Despachos</td><td class="num">2</td><td class="num">1</td><td class="num">—</td><td class="num">—</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-33">CU-33</a></th><td>Emitir Presupuesto Formal B2B (PDF)</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">—</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-34">CU-34</a></th><td>Suscripciones, Tickets y Acta de Recupero</td><td class="num">2</td><td class="num">—</td><td class="num">1</td><td class="num">—</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-35">CU-35</a></th><td>Moderar Reseñas</td><td class="num">2</td><td class="num">1</td><td class="num">—</td><td class="num">—</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-36">CU-36</a></th><td>Métricas Comerciales Internas</td><td class="num">1</td><td class="num">—</td><td class="num">1</td><td class="num">1</td><td class="num">3</td><td class="num">3/3</td></tr><tr><th scope="row"><a href="#CU-37">CU-37</a></th><td>Ver Cotizaciones, Suscripción y Pagos</td><td class="num">2</td><td class="num">—</td><td class="num">1</td><td class="num">1</td><td class="num">4</td><td class="num">4/4</td></tr></tbody>
+</table></div>
+
+<h2 id="casos">Casos</h2>
+<form class="filtros" id="filtros" hidden aria-label="Filtrar casos">
+  <label>Bloque<select id="f-bloque"><option value="">Todos</option><option value="Identidad">Identidad</option><option value="Tienda B2C">Tienda B2C</option><option value="Ludotecas B2B">Ludotecas B2B</option><option value="Backoffice">Backoffice</option></select></label>
+  <label>Caso de uso<select id="f-cu"><option value="">Todos</option><option value="CU-01">CU-01 · Registrar Usuario</option><option value="CU-02">CU-02 · Iniciar Sesión</option><option value="CU-03">CU-03 · Cerrar Sesión</option><option value="CU-04">CU-04 · Recuperar Contraseña</option><option value="CU-05">CU-05 · Actualizar Perfil Pedagógico</option><option value="CU-06">CU-06 · Cambiar Correo Electrónico</option><option value="CU-07">CU-07 · Explorar y Filtrar Catálogo</option><option value="CU-08">CU-08 · Explorar Editoriales Aliadas</option><option value="CU-09">CU-09 · Gestionar Favoritos</option><option value="CU-10">CU-10 · Agregar al Carrito (descuento por volumen)</option><option value="CU-11">CU-11 · Calcular Costo de Envío</option><option value="CU-12">CU-12 · Finalizar Compra B2C</option><option value="CU-13">CU-13 · Ver Historial de Compras</option><option value="CU-14">CU-14 · Seguir Pedido Logístico</option><option value="CU-15">CU-15 · Publicar Reseña Verificada</option><option value="CU-16">CU-16 · Registrar Institución Educativa</option><option value="CU-17">CU-17 · Solicitar Cotización B2B</option><option value="CU-18">CU-18 · Aprobar Presupuesto y Registrar Pago</option><option value="CU-19">CU-19 · Solicitar Mantenimiento, Reposición o Jornada</option><option value="CU-20">CU-20 · Solicitar Cancelación de Suscripción</option><option value="CU-21">CU-21 · Gestionar Plantel Docente</option><option value="CU-22">CU-22 · Consultar Catálogo y Disponibilidad de Ludoteca</option><option value="CU-23">CU-23 · Registrar Préstamo Físico</option><option value="CU-24">CU-24 · Registrar Devolución Física</option><option value="CU-25">CU-25 · Parametrizar Cuestionario del PI</option><option value="CU-26">CU-26 · Cargar Sesión Áulica</option><option value="CU-27">CU-27 · Ver Mis Sesiones</option><option value="CU-28">CU-28 · Ver Dashboard y Reportes del PI</option><option value="CU-29">CU-29 · Exportar Reporte del PI</option><option value="CU-30">CU-30 · Gestionar Catálogo, Editoriales y Descuentos</option><option value="CU-31">CU-31 · Compras Mayoristas e Inventario Segregado</option><option value="CU-32">CU-32 · Órdenes B2C y Despachos</option><option value="CU-33">CU-33 · Emitir Presupuesto Formal B2B (PDF)</option><option value="CU-34">CU-34 · Suscripciones, Tickets y Acta de Recupero</option><option value="CU-35">CU-35 · Moderar Reseñas</option><option value="CU-36">CU-36 · Métricas Comerciales Internas</option><option value="CU-37">CU-37 · Ver Cotizaciones, Suscripción y Pagos</option></select></label>
+  <label>Tipo<select id="f-tipo"><option value="">Todos</option><option value="positivo">Positivo</option><option value="negativo">Negativo</option><option value="borde">Borde</option><option value="seguridad">Seguridad</option></select></label>
+  <label>Resultado<select id="f-estado"><option value="">Todos</option><option value="paso">Pasó</option><option value="fallo">Falló</option><option value="parcial">Parcial</option><option value="sin">Sin ejecutar</option></select></label>
+  <label>Buscar<input type="search" id="f-texto" placeholder="Correo, juego, flujo…"></label>
+  <button type="reset">Limpiar</button>
+</form>
+<p id="conteo" role="status" aria-live="polite"></p>
+<section class="cu" id="CU-01" data-cu="CU-01" data-bloque="Identidad" aria-labelledby="t-CU-01">
+<h3 id="t-CU-01">CU-01 · Registrar Usuario</h3>
+<article class="caso" id="CP-01-A" data-cu="CU-01" data-bloque="Identidad" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-01-A</span> Alta de una cuenta nueva</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sin sesión abierta.</li><li>El correo a usar no existe en Acalud.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Correo nuevo de prueba (por ejemplo, prueba.alta@demo.acalud.test).</li><li>Contraseña de 8+ caracteres con mayúscula, minúscula y número.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /registro.</li><li>Completar nombre, correo y contraseña; aceptar términos.</li><li>Esperar unos segundos y enviar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>La cuenta se crea con rol comprador y sin verificar.</li><li>Queda la sesión abierta y se encola el correo de verificación.</li><li>Queda auditado el alta.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/auth.integration.spec.ts</code><br><q>crea la cuenta buyer sin verificar, abre la sesión por cookie HttpOnly y deja token, correo y auditoría</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">E2E</span> <code>apps/web/e2e/01-registro-login.spec.ts</code><br><q>alta con cuenta nueva, salida y nuevo ingreso</q></li></ul></div>
+</article>
+<article class="caso" id="CP-01-B" data-cu="CU-01" data-bloque="Identidad" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-01-B</span> Correo ya registrado</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Existe la cuenta compradora1@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Correo: COMPRADORA1@demo.acalud.test (en mayúsculas).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /registro.</li><li>Completar el formulario con ese correo y enviar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Responde 409 con el texto del CU.</li><li>No se crea una segunda cuenta.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/auth.integration.spec.ts</code><br><q>A2 · un correo ya registrado (aunque cambie mayúsculas) responde 409 con el texto del CU y no crea otra cuenta</q></li></ul></div>
+</article>
+<article class="caso" id="CP-01-C" data-cu="CU-01" data-bloque="Identidad" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-01-C</span> Protección anti-bot del formulario</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: V90</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sin sesión abierta.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Formulario enviado en menos de 3 segundos.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /registro.</li><li>Completar y enviar de inmediato.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Responde 422 genérico.</li><li>No se crea la cuenta.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/auth.integration.spec.ts</code><br><q>V90 · envío instantáneo (menos de 3 s en pantalla): 422 genérico y sin cuenta</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">E2E</span> <code>apps/web/e2e/01-registro-login.spec.ts</code><br><q>anti-bot: enviar el formulario de inmediato no crea la cuenta</q></li></ul></div>
+</article>
+<article class="caso" id="CP-01-D" data-cu="CU-01" data-bloque="Identidad" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-01-D</span> Verificar el correo con el enlace recibido</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A5</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Cuenta recién creada, sin verificar.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Enlace de verificación del correo de bienvenida.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir el enlace del correo.</li><li>Volver a la cuenta.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>La cuenta queda verificada y se abre la sesión.</li><li>Un enlace ya usado responde 410.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/verificacion.integration.spec.ts</code><br><q>token vigente verifica la cuenta e inicia sesión (cookie)</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/verificacion.integration.spec.ts</code><br><q>token ya usado no re-verifica (410)</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-02" data-cu="CU-02" data-bloque="Identidad" aria-labelledby="t-CU-02">
+<h3 id="t-CU-02">CU-02 · Iniciar Sesión</h3>
+<article class="caso" id="CP-02-A" data-cu="CU-02" data-bloque="Identidad" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-02-A</span> Ingreso con una cuenta demo</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Seed demo cargado.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Cuenta: encargada.caba@demo.acalud.test.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /login.</li><li>Ingresar correo y contraseña demo.</li><li>Elegir el contexto «Escuela N.º 12» si se ofrece.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se abre la sesión con cookie HttpOnly.</li><li>El contexto trae la escuela activa con el rol de Encargada.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/auth.integration.spec.ts</code><br><q>éxito: cookie HttpOnly, último acceso, auditoría user_logged_in (módulo auth) y contexto B2C</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/auth.integration.spec.ts</code><br><q>paso 7 · el contexto trae escuelas activas con su rol e invitaciones pendientes; admin se marca</q></li></ul></div>
+</article>
+<article class="caso" id="CP-02-B" data-cu="CU-02" data-bloque="Identidad" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-02-B</span> Contraseña incorrecta y correo inexistente responden igual</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sin sesión abierta.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>compradora1@demo.acalud.test con contraseña equivocada.</li><li>noexiste@demo.acalud.test.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Intentar ingresar con cada combinación.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Ambos casos muestran el mismo mensaje genérico (no se revela si la cuenta existe).</li><li>No se abre sesión.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/auth.integration.spec.ts</code><br><q>A2 / RN-02.1 · correo inexistente y contraseña incorrecta responden lo mismo; solo la cuenta existente queda auditada</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">E2E</span> <code>apps/web/e2e/01-registro-login.spec.ts</code><br><q>ingreso con contraseña incorrecta muestra un error y no abre sesión</q></li></ul></div>
+</article>
+<article class="caso" id="CP-02-C" data-cu="CU-02" data-bloque="Identidad" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-02-C</span> Bloqueo tras 5 intentos fallidos</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A3</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Cuenta de prueba propia (no usar las demo para no bloquearlas).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>5 contraseñas incorrectas seguidas.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Fallar 5 veces el ingreso.</li><li>Intentar con la contraseña correcta.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>La cuenta queda bloqueada 15 minutos aun con la contraseña correcta.</li><li>El titular recibe un aviso una sola vez.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/auth.integration.spec.ts</code><br><q>A3 · 5 fallos por correo bloquean 15 min (incluso con la contraseña correcta) y avisan al titular una vez</q></li></ul></div>
+</article>
+<article class="caso" id="CP-02-D" data-cu="CU-02" data-bloque="Identidad" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-02-D</span> La APK solo admite Docentes y Encargados</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A8 (APK)</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>APK instalada (o build móvil en el navegador).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>compradora1@demo.acalud.test (solo B2C).</li><li>encargada.caba@demo.acalud.test.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Ingresar en la APK con la compradora.</li><li>Ingresar con la Encargada.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>La compradora ve el aviso del CU (403) y no entra.</li><li>La Encargada entra al inicio móvil con token Bearer.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/auth.integration.spec.ts</code><br><q>cuenta solo B2C: 403 apk-solo-ludotecas con el texto del CU, sin sesión nueva ni cookie, y queda auditado</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">E2E</span> <code>apps/web/e2e/movil/06-apk-movil.spec.ts</code><br><q>el ingreso es solo para ludotecas: una cuenta de la tienda ve el aviso del CU y no entra</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-03" data-cu="CU-03" data-bloque="Identidad" aria-labelledby="t-CU-03">
+<h3 id="t-CU-03">CU-03 · Cerrar Sesión</h3>
+<article class="caso" id="CP-03-A" data-cu="CU-03" data-bloque="Identidad" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-03-A</span> Cerrar sesión</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión abierta con comprador2@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir el menú de la cuenta y elegir «Cerrar sesión».</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>La sesión se revoca en el servidor y la cookie expira.</li><li>Queda auditado user_logged_out.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/auth.integration.spec.ts</code><br><q>revoca en el servidor, audita user_logged_out (módulo auth) y expira la cookie con sus atributos</q></li></ul></div>
+</article>
+<article class="caso" id="CP-03-B" data-cu="CU-03" data-bloque="Identidad" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-03-B</span> El carrito se conserva al salir y volver</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: RN-03.2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>compradora3@demo.acalud.test tiene un carrito armado (seed).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Carrito: 5 × Fracciones en Juego y 1 × Word Quest.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Ingresar y ver /carrito.</li><li>Cerrar sesión.</li><li>Volver a ingresar y abrir /carrito.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>El carrito sigue con las mismas líneas.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/auth.integration.spec.ts</code><br><q>RN-03.2 · el carrito de la cuenta sigue en la base y vuelve al iniciar sesión de nuevo</q></li></ul></div>
+</article>
+<article class="caso" id="CP-03-C" data-cu="CU-03" data-bloque="Identidad" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-03-C</span> Un 401 purga la sesión local de la APK</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A6 (APK)</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión abierta en la APK.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Token revocado desde otra sesión.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Revocar la sesión.</li><li>Volver a usar la APK.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>La APK borra el token y vuelve al ingreso.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Unitario</span> <code>apps/web/lib/token-sesion.test.ts</code><br><q>con el mismo token, se purga; con otra sesión abierta después, no</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">E2E</span> <code>apps/web/e2e/movil/06-apk-movil.spec.ts</code><br><q>una Encargada entra al inicio móvil; la tienda no existe en la APK y salir purga la sesión</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-04" data-cu="CU-04" data-bloque="Identidad" aria-labelledby="t-CU-04">
+<h3 id="t-CU-04">CU-04 · Recuperar Contraseña</h3>
+<article class="caso" id="CP-04-A" data-cu="CU-04" data-bloque="Identidad" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-04-A</span> Restablecer la contraseña con el enlace</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Cuenta de prueba con correo real accesible.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Contraseña nueva válida.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /recuperar y pedir el enlace.</li><li>Abrir el enlace y cargar la contraseña nueva.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>La contraseña cambia, se revocan todas las sesiones y queda auditado.</li><li>El enlace dura 60 minutos y se guarda solo como hash.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/recuperacion.integration.spec.ts</code><br><q>flujo completo: enlace de 60 min guardado solo como hash, restablece, revoca sesiones y audita</q></li></ul></div>
+</article>
+<article class="caso" id="CP-04-B" data-cu="CU-04" data-bloque="Identidad" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-04-B</span> Correo inexistente: misma respuesta</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>—</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>noexiste@demo.acalud.test.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Pedir el enlace para ese correo.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Misma respuesta que para una cuenta existente y en el mismo tiempo.</li><li>No se envía nada.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/recuperacion.integration.spec.ts</code><br><q>A2 · correo inexistente: misma respuesta, sin enlace, sin correo, sin rastro de cuenta</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/recuperacion.integration.spec.ts</code><br><q>A2 · existente e inexistente tardan lo mismo (piso de tiempo)</q></li></ul></div>
+</article>
+<article class="caso" id="CP-04-C" data-cu="CU-04" data-bloque="Identidad" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-04-C</span> Enlace usado o vencido</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A3</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Un enlace ya usado.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir de nuevo el enlace usado.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Responde 410 con el texto del CU.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/recuperacion.integration.spec.ts</code><br><q>A3 · enlace usado, vencido, inexistente o de una cuenta desactivada: 410 con el texto del CU</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-05" data-cu="CU-05" data-bloque="Identidad" aria-labelledby="t-CU-05">
+<h3 id="t-CU-05">CU-05 · Actualizar Perfil Pedagógico</h3>
+<article class="caso" id="CP-05-A" data-cu="CU-05" data-bloque="Identidad" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-05-A</span> Guardar el perfil pedagógico</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con docente.caba1@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Niveles: Primaria; materias: Matemática y Ciencias Sociales.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /cuenta.</li><li>Elegir niveles y materias y guardar.</li><li>Salir y volver a entrar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>El perfil se guarda y se conserva.</li><li>Queda auditado el resumen del cambio.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/perfil-pedagogico.integration.spec.ts</code><br><q>guardar: crea el perfil, sincroniza exacto niveles y materias, actualiza el nombre y audita el resumen</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">E2E</span> <code>apps/web/e2e/02-perfil-correo.spec.ts</code><br><q>guarda el perfil pedagógico y lo conserva al volver a entrar</q></li></ul></div>
+</article>
+<article class="caso" id="CP-05-B" data-cu="CU-05" data-bloque="Identidad" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-05-B</span> Nombre inválido</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A4</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión abierta.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Nombre de 1 carácter.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Cambiar el nombre y guardar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Mensaje junto al campo; no se guarda nada.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/perfil-pedagogico.integration.spec.ts</code><br><q>A4 · nombre vacío, corto o largo: 422 en nombre_completo y nada se guarda</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">E2E</span> <code>apps/web/e2e/02-perfil-correo.spec.ts</code><br><q>un nombre demasiado corto se rechaza con un mensaje junto al campo</q></li></ul></div>
+</article>
+<article class="caso" id="CP-05-C" data-cu="CU-05" data-bloque="Identidad" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-05-C</span> El perfil no permite cambiar rol ni correo</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: RN-05.2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión abierta.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Pedido con rol=admin y correo distinto en el cuerpo.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Enviar el pedido manipulado a la API.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Correo, contraseña, rol y estado quedan iguales.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/perfil-pedagogico.integration.spec.ts</code><br><q>RN-05.2 · el perfil nunca cambia correo, contraseña, rol ni estado, aunque el cuerpo lo intente</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-06" data-cu="CU-06" data-bloque="Identidad" aria-labelledby="t-CU-06">
+<h3 id="t-CU-06">CU-06 · Cambiar Correo Electrónico</h3>
+<article class="caso" id="CP-06-A" data-cu="CU-06" data-bloque="Identidad" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-06-A</span> Cambiar el correo y confirmarlo</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Cuenta de prueba propia.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Correo nuevo accesible.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /cuenta/correo.</li><li>Cargar el correo nuevo y la contraseña actual.</li><li>Abrir el enlace recibido en el correo nuevo.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Hasta confirmar sigue vigente el correo actual.</li><li>Al confirmar cambia y se cierran las sesiones.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/cambio-email.integration.spec.ts</code><br><q>flujo principal: pide el cambio, el correo actual sigue vigente, confirma y se cierran las sesiones</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">E2E</span> <code>apps/web/e2e/02-perfil-correo.spec.ts</code><br><q>cambio de correo: el enlace del correo nuevo lo confirma y cierra la sesión</q></li></ul></div>
+</article>
+<article class="caso" id="CP-06-B" data-cu="CU-06" data-bloque="Identidad" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-06-B</span> Contraseña actual incorrecta</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión abierta.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Contraseña equivocada.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Pedir el cambio con la contraseña equivocada.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Responde 401, queda auditado y no se envía nada.</li><li>Tras 5 intentos el pedido se bloquea.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/cambio-email.integration.spec.ts</code><br><q>A2: contraseña actual incorrecta → 401, queda auditado y no se envía nada</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/cambio-email.integration.spec.ts</code><br><q>A2: tras 5 contraseñas erróneas el pedido se bloquea, aun con la contraseña correcta (429)</q></li></ul></div>
+</article>
+<article class="caso" id="CP-06-C" data-cu="CU-06" data-bloque="Identidad" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-06-C</span> Correo ya usado por otra cuenta</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A4</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con comprador2@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Correo nuevo: compradora1@demo.acalud.test.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Pedir el cambio a ese correo.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>422 con el texto del CU; no se envía nada.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/cambio-email.integration.spec.ts</code><br><q>A4: correo ya asociado a otra cuenta → 422 con el texto del CU, sin enviar nada</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-07" data-cu="CU-07" data-bloque="Tienda B2C" aria-labelledby="t-CU-07">
+<h3 id="t-CU-07">CU-07 · Explorar y Filtrar Catálogo</h3>
+<article class="caso" id="CP-07-A" data-cu="CU-07" data-bloque="Tienda B2C" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-07-A</span> Listar y filtrar el catálogo</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Seed demo cargado. Sin sesión.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Filtro nivel Primaria + materia Matemática → «Fracciones en Juego».</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /catalogo.</li><li>Aplicar los filtros pedagógicos.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Solo aparecen juegos activos de editoriales activas.</li><li>«Laboratorio de Mezclas» (inactivo) nunca aparece.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/catalogo.integration.spec.ts</code><br><q>solo juegos activos de editoriales activas; orden por defecto &quot;Recomendados&quot; (V38): con stock, mejor calificados, más nuevos</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/catalogo.integration.spec.ts</code><br><q>filtros pedagógicos: nivel (incluye Superior / Adultos, RN-08), materia, habilidad; varias opciones del mismo filtro se suman</q></li></ul></div>
+</article>
+<article class="caso" id="CP-07-B" data-cu="CU-07" data-bloque="Tienda B2C" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-07-B</span> Ficha de un juego sin stock</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A3</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Seed demo cargado.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>«Postas en Movimiento» (DEMO-MOVI, stock 0).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir la ficha del juego.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>La ficha se ve con stock 0 y sin opción de compra.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/catalogo.integration.spec.ts</code><br><q>A3: sin stock la ficha sigue disponible con stock 0</q></li></ul></div>
+</article>
+<article class="caso" id="CP-07-C" data-cu="CU-07" data-bloque="Tienda B2C" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-07-C</span> Rango de precios invertido</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Baja</span> <span>Flujo: A6</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>—</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Precio mínimo 50000, máximo 10000.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Aplicar el filtro de precio.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>422 con el mensaje del CU.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/catalogo.integration.spec.ts</code><br><q>A1: sin coincidencias devuelve lista vacía; A6: precio mínimo mayor al máximo o negativos → 422</q></li></ul></div>
+</article>
+<article class="caso" id="CP-07-D" data-cu="CU-07" data-bloque="Tienda B2C" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-07-D</span> Reseñas en la ficha: aval primero, ocultas nunca</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: Paso 7</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Seed demo cargado.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>«Mapa Vivo de la Argentina» (reseña con Aval Institucional).</li><li>«Palabras Encadenadas» (tiene una reseña oculta).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir ambas fichas y bajar a Reseñas.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>La reseña con aval aparece primera.</li><li>La reseña oculta no se muestra.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/catalogo.integration.spec.ts</code><br><q>RN-07.2 + V7: publicadas y reportadas, primero el Aval Institucional y después las más recientes; nunca las ocultas</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-08" data-cu="CU-08" data-bloque="Tienda B2C" aria-labelledby="t-CU-08">
+<h3 id="t-CU-08">CU-08 · Explorar Editoriales Aliadas</h3>
+<article class="caso" id="CP-08-A" data-cu="CU-08" data-bloque="Tienda B2C" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-08-A</span> Directorio de editoriales</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Seed demo cargado.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Acalud Ediciones (propia), Lúdica del Sur, Juegos de la Pampa.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /editoriales.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>La editorial propia primero; las aliadas por nombre.</li><li>Cada tarjeta muestra sello de origen y cantidad de juegos activos.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/editoriales.integration.spec.ts</code><br><q>lista solo las activas, con la propia primero y después las aliadas por nombre</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/editoriales.integration.spec.ts</code><br><q>cada tarjeta trae sello de origen y la cantidad de juegos activos</q></li></ul></div>
+</article>
+<article class="caso" id="CP-08-B" data-cu="CU-08" data-bloque="Tienda B2C" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-08-B</span> No se exponen datos comerciales de la editorial</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: RN-08.2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>—</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Perfil de «Juegos de la Pampa (demo)».</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir el perfil y revisar la respuesta de la API.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>No aparecen correo, margen mayorista ni sitio externo.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/editoriales.integration.spec.ts</code><br><q>RN-08.2 / RN-07: no expone el correo, el margen mayorista ni el sitio externo</q></li></ul></div>
+</article>
+<article class="caso" id="CP-08-C" data-cu="CU-08" data-bloque="Tienda B2C" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-08-C</span> Editorial inexistente</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Baja</span> <span>Flujo: A3</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>—</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>/editoriales/ver?slug=no-existe.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir la URL.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>404 con el mensaje del CU.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/editoriales.integration.spec.ts</code><br><q>A3: slug inexistente → 404</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-09" data-cu="CU-09" data-bloque="Tienda B2C" aria-labelledby="t-CU-09">
+<h3 id="t-CU-09">CU-09 · Gestionar Favoritos</h3>
+<article class="caso" id="CP-09-A" data-cu="CU-09" data-bloque="Tienda B2C" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-09-A</span> Guardar un juego y una editorial</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con compradora1@demo.acalud.test (ya tiene favoritos del seed).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Juego «Ritmos del Mundo».</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir la ficha y marcar favorito.</li><li>Ir a /cuenta/favoritos.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se guarda (201) y aparece primero en Mis Favoritos.</li><li>Guardarlo de nuevo no duplica.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/favoritos.integration.spec.ts</code><br><q>paso 6: guarda un juego (201) y una editorial (201), cada uno con su destino en NULL el otro</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/favoritos.integration.spec.ts</code><br><q>A3: guardar lo ya guardado es idempotente (200, mismo id, una sola fila)</q></li></ul></div>
+</article>
+<article class="caso" id="CP-09-B" data-cu="CU-09" data-bloque="Tienda B2C" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-09-B</span> Sin sesión no se guardan favoritos</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A1</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sin sesión.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Intentar marcar un favorito.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Pide iniciar sesión (401).</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/favoritos.integration.spec.ts</code><br><q>A1: sin sesión no se guarda ni se lista (401)</q></li></ul></div>
+</article>
+<article class="caso" id="CP-09-C" data-cu="CU-09" data-bloque="Tienda B2C" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-09-C</span> Cada usuario ve solo sus favoritos</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A5</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Seed demo cargado.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>compradora1 y comprador2.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir Mis Favoritos con cada cuenta.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Cada cuenta ve solo lo suyo.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/favoritos.integration.spec.ts</code><br><q>A5 / RN-09.4: cada usuario ve solo lo suyo; quien no guardó nada recibe lista vacía</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-10" data-cu="CU-10" data-bloque="Tienda B2C" aria-labelledby="t-CU-10">
+<h3 id="t-CU-10">CU-10 · Agregar al Carrito (descuento por volumen)</h3>
+<article class="caso" id="CP-10-A" data-cu="CU-10" data-bloque="Tienda B2C" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-10-A</span> Descuento por volumen en el carrito</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal / A5</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con compradora3@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Carrito del seed: 5 × Fracciones en Juego (umbral mayorista 5 → 10 %).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir /carrito.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>La línea muestra el descuento por volumen aplicado.</li><li>Agregar no descuenta stock.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/carrito.integration.spec.ts</code><br><q>paso 5: agregar SUMA a lo que había; al llegar justo al umbral aplica el descuento (A5)</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/carrito.integration.spec.ts</code><br><q>RN-07: un mismo carrito junta juegos propios y de editoriales; RN-10.3: no descuenta stock</q></li></ul></div>
+</article>
+<article class="caso" id="CP-10-B" data-cu="CU-10" data-bloque="Tienda B2C" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-10-B</span> Superar el stock disponible</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con compradora3@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>«Ritmos del Mundo» (stock 12): pedir 20 unidades.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Agregar 20 unidades.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>409 con el texto del CU; el carrito queda igual.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/carrito.integration.spec.ts</code><br><q>A2: si la suma supera el stock → 409 con el texto del CU y el carrito queda igual</q></li></ul></div>
+</article>
+<article class="caso" id="CP-10-C" data-cu="CU-10" data-bloque="Tienda B2C" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-10-C</span> Cantidad inválida</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A6</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión abierta.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Cantidades 0, -1 y 1,5.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Intentar agregar con cada cantidad.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>422 con el texto del CU.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/carrito.integration.spec.ts</code><br><q>A6: cantidad cero, negativa, decimal o no numérica → 422 con el texto del CU</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-11" data-cu="CU-11" data-bloque="Tienda B2C" aria-labelledby="t-CU-11">
+<h3 id="t-CU-11">CU-11 · Calcular Costo de Envío</h3>
+<article class="caso" id="CP-11-A" data-cu="CU-11" data-bloque="Tienda B2C" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-11-A</span> Cotizar el envío</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Carrito con productos (compradora3).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Código postal C1424.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>En /carrito cargar el código postal y cotizar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se muestran ambas modalidades con costo, plazo y nombre.</li><li>Cotizar no escribe en la base.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/envio.integration.spec.ts</code><br><q>flujo principal (A8: sin sesión): devuelve ambas modalidades con costo, plazo y nombre</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/envio.integration.spec.ts</code><br><q>RN-11.2: cotizar no escribe nada en la base (solo lectura)</q></li></ul></div>
+</article>
+<article class="caso" id="CP-11-B" data-cu="CU-11" data-bloque="Tienda B2C" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-11-B</span> Código postal mal formado</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A1</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>—</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>«12», «ABCDE», «C14245».</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Cotizar con cada código.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se rechaza con el texto del CU; acepta 4 dígitos, letra + 4 dígitos y CPA de 8.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/envio.integration.spec.ts</code><br><q>A1 / V47: acepta 4 dígitos, letra + 4 dígitos y CPA de 8; rechaza el resto con el texto del CU</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Unitario</span> <code>apps/api/test/unit/calcular-envio.spec.ts</code><br><q>rechaza vacío, cortos, largos y mezclas mal formadas</q></li></ul></div>
+</article>
+<article class="caso" id="CP-11-C" data-cu="CU-11" data-bloque="Tienda B2C" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-11-C</span> Más de 25 kg se fracciona en bultos</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Baja</span> <span>Flujo: A6</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>—</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Carrito pesado (muchas unidades).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Cotizar el envío.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se fracciona en bultos y cuesta más que uno solo.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/envio.integration.spec.ts</code><br><q>A6: más de 25 kg se fracciona en bultos y cuesta más que uno solo</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-12" data-cu="CU-12" data-bloque="Tienda B2C" aria-labelledby="t-CU-12">
+<h3 id="t-CU-12">CU-12 · Finalizar Compra B2C</h3>
+<article class="caso" id="CP-12-A" data-cu="CU-12" data-bloque="Tienda B2C" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-12-A</span> Compra por transferencia</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con compradora3@demo.acalud.test, carrito armado.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Medio: transferencia bancaria; retiro en el punto Acalud.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Ir a /checkout.</li><li>Elegir transferencia y confirmar.</li><li>Subir el comprobante (PNG o PDF).</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se crea la orden pending, se reserva el stock y se vacía el carrito.</li><li>Se avisa al comprador y al Backoffice.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/checkout.integration.spec.ts</code><br><q>crea la orden pending por transferencia, reserva stock y avisa al comprador y al Backoffice</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">E2E</span> <code>apps/web/e2e/03-compra-transferencia.spec.ts</code><br><q>de la tienda a un pedido por transferencia con el stock reservado</q></li></ul></div>
+</article>
+<article class="caso" id="CP-12-B" data-cu="CU-12" data-bloque="Tienda B2C" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-12-B</span> Compra con Mercado Pago (aprobada por webhook)</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Credenciales de prueba de Mercado Pago configuradas.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Tarjeta de prueba de Mercado Pago.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Elegir Mercado Pago y pagar.</li><li>Esperar el webhook.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>La orden pasa de pending a paid.</li><li>Un webhook duplicado no genera un segundo correo.</li></ul></div>
+  </div>
+  <p class="nota">Requiere el entorno de pruebas de Mercado Pago; en los tests automáticos el proveedor es un fake.</p>
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/checkout.integration.spec.ts</code><br><q>crea la orden pending reservando stock y vaciando el carrito; el webhook la pasa a paid</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/checkout.integration.spec.ts</code><br><q>A5 · webhook duplicado (mismo payment_id) = no-op, sin segundo correo</q></li></ul></div>
+</article>
+<article class="caso" id="CP-12-C" data-cu="CU-12" data-bloque="Tienda B2C" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-12-C</span> Dos compras por la última unidad</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A3</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Un juego con stock 1.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Dos cuentas que compran a la vez.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Confirmar las dos compras en simultáneo.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Una crea la orden; la otra recibe 409 nombrando el juego.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/checkout.integration.spec.ts</code><br><q>A3 · dos compras simultáneas por la última unidad: una crea la orden, la otra recibe 409 con el juego</q></li></ul></div>
+</article>
+<article class="caso" id="CP-12-D" data-cu="CU-12" data-bloque="Tienda B2C" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-12-D</span> Mercado Pago no responde</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A8</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Proveedor de pagos caído.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Confirmar una compra con Mercado Pago.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>503 y rollback completo: sin orden, sin reserva y el carrito intacto.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/checkout.integration.spec.ts</code><br><q>A8 · Mercado Pago no responde → 503 y rollback completo (sin orden, stock ni carrito tocados)</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-13" data-cu="CU-13" data-bloque="Tienda B2C" aria-labelledby="t-CU-13">
+<h3 id="t-CU-13">CU-13 · Ver Historial de Compras</h3>
+<article class="caso" id="CP-13-A" data-cu="CU-13" data-bloque="Tienda B2C" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-13-A</span> Historial de compras</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con compradora1@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Órdenes ACA-DEMO-0001 (entregada), 0002 (despachada), 0003 (pendiente).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /cuenta/pedidos.</li><li>Filtrar por estado «Entregado».</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se listan solo las compras propias con medio de pago y cantidad.</li><li>El filtro deja solo ACA-DEMO-0001.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/historial.integration.spec.ts</code><br><q>lista solo las compras propias, con medio de pago, cantidad de productos y comprobante</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/historial.integration.spec.ts</code><br><q>filtra por estado, por número / título de juego y por rango de fechas (día argentino)</q></li></ul></div>
+</article>
+<article class="caso" id="CP-13-B" data-cu="CU-13" data-bloque="Tienda B2C" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-13-B</span> Una orden ajena no se puede ver</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: RN-13.1</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con compradora1@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Id de la orden ACA-DEMO-0004 (de comprador2).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir el detalle de esa orden por URL.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>404 con el mensaje del CU (también el comprobante y el PDF).</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/historial.integration.spec.ts</code><br><q>RN-13.1 · el detalle, el comprobante y el PDF de una orden ajena responden 404 con el mensaje del CU</q></li></ul></div>
+</article>
+<article class="caso" id="CP-13-C" data-cu="CU-13" data-bloque="Tienda B2C" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-13-C</span> PDF resumen de la orden</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Baja</span> <span>Flujo: A4</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con compradora1.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>ACA-DEMO-0001.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>En el detalle, descargar el PDF.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Sale con los importes congelados de la compra.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/historial.integration.spec.ts</code><br><q>A4 · el PDF resumen sale con los importes congelados y no escribe nada en la base</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-14" data-cu="CU-14" data-bloque="Tienda B2C" aria-labelledby="t-CU-14">
+<h3 id="t-CU-14">CU-14 · Seguir Pedido Logístico</h3>
+<article class="caso" id="CP-14-A" data-cu="CU-14" data-bloque="Tienda B2C" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-14-A</span> Seguimiento de un pedido despachado</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con compradora1@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>ACA-DEMO-0002 (tracking CP987654321AR).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>En /cuenta/pedidos abrir «Seguir envío».</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se ven el estado, los eventos y los datos del correo.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/seguimiento.integration.spec.ts</code><br><q>flujo principal: devuelve estado, eventos y datos del proveedor, y los cachea</q></li></ul></div>
+</article>
+<article class="caso" id="CP-14-B" data-cu="CU-14" data-bloque="Tienda B2C" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-14-B</span> Pedido todavía sin despachar</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Baja</span> <span>Flujo: A2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con compradora1.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>ACA-DEMO-0003 (pendiente).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir el seguimiento.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Muestra el mensaje del estado sin consultar al correo.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/seguimiento.integration.spec.ts</code><br><q>A2: pedido sin despachar responde 200 con el mensaje del estado y sin consultar al correo</q></li></ul></div>
+</article>
+<article class="caso" id="CP-14-C" data-cu="CU-14" data-bloque="Tienda B2C" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-14-C</span> Correo caído: se muestra el último estado conocido</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A5</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Proveedor logístico sin respuesta.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir el seguimiento.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>200 con el estado interno y el código, sin error.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/seguimiento.integration.spec.ts</code><br><q>A5 / RN-14.4: sin caché previa y proveedor caído responde 200 con el estado interno y el código</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-15" data-cu="CU-15" data-bloque="Tienda B2C" aria-labelledby="t-CU-15">
+<h3 id="t-CU-15">CU-15 · Publicar Reseña Verificada</h3>
+<article class="caso" id="CP-15-A" data-cu="CU-15" data-bloque="Tienda B2C" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-15-A</span> Publicar una reseña verificada</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con compradora1@demo.acalud.test (compró Ecosistemas Argentinos, orden despachada).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>4 estrellas, nivel Primaria, comentario de 15+ caracteres.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir la ficha del juego comprado y publicar la reseña.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se publica, queda auditada y aparece en la ficha.</li><li>Un segundo envío responde 409.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/resenas-verificadas.integration.spec.ts</code><br><q>flujo principal B2C: publica, audita y aparece en la ficha; un segundo envío es 409</q></li></ul></div>
+</article>
+<article class="caso" id="CP-15-B" data-cu="CU-15" data-bloque="Tienda B2C" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-15-B</span> Sin compra ni uso no se reseña</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con compradora3@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>«Mapa Vivo de la Argentina» (no lo compró).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Intentar reseñar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Formulario bloqueado; publicar responde 403 con el texto del CU.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/resenas-verificadas.integration.spec.ts</code><br><q>A2: sin compra confirmada ni uso → formulario bloqueado y publicar responde 403 con el texto del CU</q></li></ul></div>
+</article>
+<article class="caso" id="CP-15-C" data-cu="CU-15" data-bloque="Tienda B2C" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-15-C</span> Datos inválidos o DNI en el comentario</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A5</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Cuenta habilitada para reseñar.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Comentario corto; comentario con un DNI.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Enviar cada variante.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>422 por campo; con DNI aparece el recordatorio RN-02; nada se guarda.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/resenas-verificadas.integration.spec.ts</code><br><q>A5: estrellas, nivel y comentario inválidos → 422 por campo; DNI → recordatorio RN-02; nada se guarda</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-16" data-cu="CU-16" data-bloque="Ludotecas B2B" aria-labelledby="t-CU-16">
+<h3 id="t-CU-16">CU-16 · Registrar Institución Educativa</h3>
+<article class="caso" id="CP-16-A" data-cu="CU-16" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-16-A</span> Registrar una institución</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Cuenta verificada sin escuela (por ejemplo, comprador2).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>CUIT válido nuevo, nivel Primaria, gestión estatal.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /institucion/registrar y completar el formulario.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se crean la institución, sus niveles, el encargado activo y la plantilla base del PI.</li><li>Queda auditado.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/instituciones.integration.spec.ts</code><br><q>flujo principal: institución, niveles, encargado activo, plantilla base del PI y auditoría b2b</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">E2E</span> <code>apps/web/e2e/05-escuela.spec.ts</code><br><q>un docente registra su institución, queda como encargado y ve la ludoteca todavía inactiva</q></li></ul></div>
+</article>
+<article class="caso" id="CP-16-B" data-cu="CU-16" data-bloque="Ludotecas B2B" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-16-B</span> CUIT duplicado</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A5</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Existe la Escuela N.º 12 (seed).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>El CUIT de la Escuela N.º 12, escrito sin guiones.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Registrar otra institución con ese CUIT.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>409 con el mensaje del CU.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/instituciones.integration.spec.ts</code><br><q>A5: CUIT duplicado → 409 con el mensaje del CU, aunque venga escrito sin guiones</q></li></ul></div>
+</article>
+<article class="caso" id="CP-16-C" data-cu="CU-16" data-bloque="Ludotecas B2B" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-16-C</span> CUIT con dígito verificador incorrecto</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A3</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>—</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>30-71234560-0.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Cargar ese CUIT y enviar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se rechaza junto al campo.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">E2E</span> <code>apps/web/e2e/05-escuela.spec.ts</code><br><q>un CUIT con dígito verificador incorrecto se rechaza junto al campo</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/seed-demo.integration.spec.ts</code><br><q>los CUIT generados pasan la validación de ARCA (CU-16 A3)</q></li></ul></div>
+</article>
+<article class="caso" id="CP-16-D" data-cu="CU-16" data-bloque="Ludotecas B2B" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-16-D</span> Nivel no habilitado para B2B</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A7</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>—</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Nivel Superior / Adultos.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Elegir ese nivel y enviar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>422 con el mensaje del CU; no se escribe nada.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/instituciones.integration.spec.ts</code><br><q>A7 / RN-08: nivel no habilitado para B2B o inexistente → 422 con el mensaje del CU, sin escribir nada</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-17" data-cu="CU-17" data-bloque="Ludotecas B2B" aria-labelledby="t-CU-17">
+<h3 id="t-CU-17">CU-17 · Solicitar Cotización B2B</h3>
+<article class="caso" id="CP-17-A" data-cu="CU-17" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-17-A</span> Solicitar una cotización desde un paquete base</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargada.rosario@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Paquete «(Demo) Ludoteca Nivel Inicial».</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /institucion/cotizaciones/nueva.</li><li>Partir del paquete y enviar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Solo se ofrecen paquetes del nivel de la escuela, sin precios minoristas.</li><li>Como ya hay una solicitud en curso (seed), pide confirmar; confirmada, crea otra con número mayor.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/cotizaciones.integration.spec.ts</code><br><q>paquetes y catálogo solo de los niveles de la escuela, sin precios minoristas (RN-01)</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/cotizaciones.integration.spec.ts</code><br><q>A5: con una solicitud en curso pide confirmar; confirmada, genera otra con número mayor</q></li></ul></div>
+</article>
+<article class="caso" id="CP-17-B" data-cu="CU-17" data-bloque="Ludotecas B2B" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-17-B</span> Un docente no solicita cotizaciones</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A1</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con docente.caba1@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir /institucion/cotizaciones/nueva.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>403 con el mensaje del CU.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/cotizaciones.integration.spec.ts</code><br><q>A1: un docente de la escuela recibe 403 con el mensaje del CU; un ajeno, 404</q></li></ul></div>
+</article>
+<article class="caso" id="CP-17-C" data-cu="CU-17" data-bloque="Ludotecas B2B" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-17-C</span> Solicitud vacía o con datos inválidos</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A3</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargada.rosario.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Sin juegos; cantidad 0; juego repetido.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Enviar cada variante.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>422 por cada error.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/cotizaciones.integration.spec.ts</code><br><q>A3 / RN-17.2: solicitud vacía, cantidades o jornadas inválidas, sin ciclo o juego repetido → 422</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-18" data-cu="CU-18" data-bloque="Ludotecas B2B" aria-labelledby="t-CU-18">
+<h3 id="t-CU-18">CU-18 · Aprobar Presupuesto y Registrar Pago</h3>
+<article class="caso" id="CP-18-A" data-cu="CU-18" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-18-A</span> Aprobar el presupuesto y registrar la transferencia</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargado.mendoza@demo.acalud.test; presupuesto enviado (seed).</li><li>Para el PDF: ver la nota de limitación del seed.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Comprobante PNG o PDF de menos de 5 MB; casilla de comodato tildada.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /institucion/presupuestos.</li><li>Abrir el presupuesto vigente y aprobar con el comprobante.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>La cotización pasa a approved, se crea la suscripción pending_payment y el primer pago queda en revisión.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/aprobacion-presupuesto.integration.spec.ts</code><br><q>lista los presupuestos enviados y vigentes de la escuela</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/aprobacion-presupuesto.integration.spec.ts</code><br><q>transferencia: approved + suscripción pending_payment + primer pago pending_review con comprobante privado</q></li></ul></div>
+</article>
+<article class="caso" id="CP-18-B" data-cu="CU-18" data-bloque="Ludotecas B2B" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-18-B</span> Archivo o comodato inválidos</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A4</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Presupuesto enviado.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Sin tildar el comodato; archivo .txt; archivo de 6 MB.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Intentar aprobar con cada variante.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>422 y nada cambia.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/aprobacion-presupuesto.integration.spec.ts</code><br><q>A4: sin aceptar el comodato, sin archivo, con un archivo que no es PDF/JPG/PNG o de más de 5 MB → 422 sin cambios</q></li></ul></div>
+</article>
+<article class="caso" id="CP-18-C" data-cu="CU-18" data-bloque="Ludotecas B2B" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-18-C</span> Doble envío de la aprobación</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A5</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Presupuesto enviado.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Dos envíos simultáneos.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Aprobar dos veces a la vez.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se origina una sola suscripción.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/aprobacion-presupuesto.integration.spec.ts</code><br><q>A5 / RN-18.2: doble envío y envíos simultáneos originan UNA sola suscripción</q></li></ul></div>
+</article>
+<article class="caso" id="CP-18-D" data-cu="CU-18" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-18-D</span> Rechazar el presupuesto</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A3</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Presupuesto enviado.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Motivo opcional.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Elegir «Rechazar» e indicar el motivo.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Pasa a rejected sin suscripción; se audita y se avisa a Acalud.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/aprobacion-presupuesto.integration.spec.ts</code><br><q>sent → rejected sin suscripción; audita con el motivo y avisa a Acalud sin pisar las notas de Acalud</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-19" data-cu="CU-19" data-bloque="Ludotecas B2B" aria-labelledby="t-CU-19">
+<h3 id="t-CU-19">CU-19 · Solicitar Mantenimiento, Reposición o Jornada</h3>
+<article class="caso" id="CP-19-A" data-cu="CU-19" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-19-A</span> Pedir mantenimiento de un ejemplar</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargada.caba@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Un ejemplar en estantería de «Mapa Vivo de la Argentina».</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /institucion/ludoteca/servicios/nueva.</li><li>Elegir mantenimiento, el ejemplar y describir el problema.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se crea el ticket #N, el ejemplar queda incompleto y en la escuela; se avisa a Acalud.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/solicitudes-servicio.integration.spec.ts</code><br><q>mantenimiento: ticket #N, el ejemplar queda incompleto y en la escuela, audita, avisa a Acalud y acusa al Encargado</q></li></ul></div>
+</article>
+<article class="caso" id="CP-19-B" data-cu="CU-19" data-bloque="Ludotecas B2B" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-19-B</span> Ejemplar prestado</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A3</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargada.caba; ejemplar prestado a Sofía Ruiz (seed).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>El ejemplar prestado.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Pedir mantenimiento de ese ejemplar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>409 con el texto del CU.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/solicitudes-servicio.integration.spec.ts</code><br><q>A3: ejemplar prestado → 409 con el texto del CU</q></li></ul></div>
+</article>
+<article class="caso" id="CP-19-C" data-cu="CU-19" data-bloque="Ludotecas B2B" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-19-C</span> Segundo ticket sobre el mismo ejemplar</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A4</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Ya existe un ticket abierto sobre «Palabras Encadenadas» (seed).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Ese ejemplar.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Pedir otro ticket sobre él.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>409 con el número del ticket existente.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/solicitudes-servicio.integration.spec.ts</code><br><q>A4 / RN-19.3: segundo ticket sobre el mismo ejemplar → 409 con el número; dos a la vez → uno solo</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-20" data-cu="CU-20" data-bloque="Ludotecas B2B" aria-labelledby="t-CU-20">
+<h3 id="t-CU-20">CU-20 · Solicitar Cancelación de Suscripción</h3>
+<article class="caso" id="CP-20-A" data-cu="CU-20" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-20-A</span> Solicitar la baja de la suscripción</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Escuela activa sin préstamos abiertos (usar una escuela de prueba, no la de CABA, que tiene un préstamo).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Motivo, fecha de retiro, horario y contacto.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /institucion/suscripcion/cancelacion y completar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se crea el ticket de retiro con el acta al 100 % y los ejemplares quedan pendientes de retiro.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/cancelacion.integration.spec.ts</code><br><q>pasos 8–11: baja, ticket de retiro con el acta al 100 %, ejemplares pendientes de retiro, audita, avisa y acusa</q></li></ul></div>
+</article>
+<article class="caso" id="CP-20-B" data-cu="CU-20" data-bloque="Ludotecas B2B" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-20-B</span> Baja con un préstamo abierto</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A3</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargada.caba@demo.acalud.test (hay un préstamo a Sofía Ruiz).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir /institucion/suscripcion/cancelacion e intentar confirmar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>409 con el texto del CU; la vista lista el préstamo; nada cambia.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/cancelacion.integration.spec.ts</code><br><q>A3: préstamo abierto → 409 con el texto del CU y la vista lista el préstamo; nada cambia</q></li></ul></div>
+</article>
+<article class="caso" id="CP-20-C" data-cu="CU-20" data-bloque="Ludotecas B2B" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-20-C</span> Motivo «Otro» sin detalle</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Baja</span> <span>Flujo: A5</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>—</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Motivo «Otro» con 3 caracteres de detalle.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Enviar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Exige un detalle de al menos 10 caracteres.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Unitario</span> <code>apps/api/test/unit/cancelacion.spec.ts</code><br><q>&quot;Otro&quot; exige detalle de 10 caracteres; los demás motivos no</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-21" data-cu="CU-21" data-bloque="Ludotecas B2B" aria-labelledby="t-CU-21">
+<h3 id="t-CU-21">CU-21 · Gestionar Plantel Docente</h3>
+<article class="caso" id="CP-21-A" data-cu="CU-21" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-21-A</span> Invitar a un docente con cuenta</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargada.caba@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Correo: compradora3@demo.acalud.test.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /institucion/plantel e invitar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se crea la membresía invitada, se envía el correo y queda auditado.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/plantel.integration.spec.ts</code><br><q>cuenta existente: membresía invitada, correo, alerta interna y auditoría b2b</q></li></ul></div>
+</article>
+<article class="caso" id="CP-21-B" data-cu="CU-21" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-21-B</span> El docente acepta la invitación</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A3</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Invitación pendiente (CP-21-A).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Sesión con compradora3@demo.acalud.test.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /invitaciones y aceptar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>La membresía queda activa en la ludoteca.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/plantel.integration.spec.ts</code><br><q>ve la invitación al iniciar sesión, la acepta y queda activo en la ludoteca</q></li></ul></div>
+</article>
+<article class="caso" id="CP-21-C" data-cu="CU-21" data-bloque="Ludotecas B2B" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-21-C</span> Un docente no gestiona el plantel</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A1</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con docente.caba1@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir /institucion/plantel.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>403 con el mensaje del CU.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/plantel.integration.spec.ts</code><br><q>A1: un docente de la escuela recibe 403 con el mensaje del CU; un ajeno, 404</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-22" data-cu="CU-22" data-bloque="Ludotecas B2B" aria-labelledby="t-CU-22">
+<h3 id="t-CU-22">CU-22 · Consultar Catálogo y Disponibilidad de Ludoteca</h3>
+<article class="caso" id="CP-22-A" data-cu="CU-22" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-22-A</span> Ver la ludoteca con disponibilidad</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargada.caba@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Ludoteca de la Escuela N.º 12 (8 ejemplares, 1 prestado).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /institucion/ludoteca.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se ve la disponibilidad por juego, sin precios ni datos comerciales.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/ludoteca-catalogo.integration.spec.ts</code><br><q>disponibilidad en el momento por juego (RN-04) y sin datos comerciales (RN-01)</q></li></ul></div>
+</article>
+<article class="caso" id="CP-22-B" data-cu="CU-22" data-bloque="Ludotecas B2B" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-22-B</span> El docente no ve el detalle de los ejemplares</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: RN-22.2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con docente.caba1@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Ficha de «Fracciones en Juego».</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir la ficha desde la ludoteca.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Ve la ficha pedagógica sin los ejemplares; la Encargada sí los ve.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/ludoteca-catalogo.integration.spec.ts</code><br><q>el docente ve la ficha pedagógica sin los ejemplares; el encargado ve además el detalle con el préstamo</q></li></ul></div>
+</article>
+<article class="caso" id="CP-22-C" data-cu="CU-22" data-bloque="Ludotecas B2B" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-22-C</span> Ludoteca pendiente de pago</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargado.cordoba@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Instituto Los Algarrobos (pending_payment).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /institucion/ludoteca.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se informa que la ludoteca todavía no está activa.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/ludoteca-catalogo.integration.spec.ts</code><br><q>A2: sin suscripción, pendiente de pago o activa sin ejemplares todavía</q></li></ul></div>
+</article>
+<article class="caso" id="CP-22-D" data-cu="CU-22" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-22-D</span> Buscar una caja por su código</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A7 (APK)</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>APK o build móvil, sesión con encargada.caba.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Código de un ejemplar: ACA-DEMO-FRAC-0001.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir Escanear y cargar el código a mano.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Muestra el juego, el estado físico y las acciones posibles.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/ludoteca-catalogo.integration.spec.ts</code><br><q>encargado: juego, detalle físico y acciones según estado; sin distinguir mayúsculas y sin datos comerciales</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">E2E</span> <code>apps/web/e2e/movil/06-apk-movil.spec.ts</code><br><q>RFM-04 · sin cámara (navegador) la caja se busca por su código y muestra lo que se puede hacer</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-23" data-cu="CU-23" data-bloque="Ludotecas B2B" aria-labelledby="t-CU-23">
+<h3 id="t-CU-23">CU-23 · Registrar Préstamo Físico</h3>
+<article class="caso" id="CP-23-A" data-cu="CU-23" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-23-A</span> Registrar un préstamo</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargada.caba@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Ejemplar en estantería; docente Martín Gómez; curso 4.º B.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /institucion/ludoteca/prestamos y registrar el préstamo.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>El ejemplar pasa a prestado, se audita y se avisa al docente.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/ludoteca-prestamos.integration.spec.ts</code><br><q>registra el préstamo: on_loan, audita, avisa al docente y aparece en los abiertos y en el catálogo</q></li></ul></div>
+</article>
+<article class="caso" id="CP-23-B" data-cu="CU-23" data-bloque="Ludotecas B2B" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-23-B</span> Prestar un ejemplar incompleto</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Hay un ejemplar marcado incompleto (seed).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Ese ejemplar.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Elegirlo para prestar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Pide confirmación mostrando la última nota.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/ludoteca-prestamos.integration.spec.ts</code><br><q>A2: un ejemplar incompleto pide confirmación mostrando la última nota</q></li></ul></div>
+</article>
+<article class="caso" id="CP-23-C" data-cu="CU-23" data-bloque="Ludotecas B2B" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-23-C</span> Dos préstamos simultáneos del mismo ejemplar</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A3</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Ejemplar disponible.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Dos pedidos a la vez.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Registrar ambos en simultáneo.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Solo uno se registra; el otro recibe el mensaje del CU.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/ludoteca-prestamos.integration.spec.ts</code><br><q>A3 / RN-23.1: dos préstamos simultáneos del mismo ejemplar → uno solo; el otro recibe el mensaje del CU</q></li></ul></div>
+</article>
+<article class="caso" id="CP-23-D" data-cu="CU-23" data-bloque="Ludotecas B2B" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-23-D</span> Préstamo desde el escáner sin conexión</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A8 (APK)</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>APK con sesión de Encargada.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Modo avión.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Escanear una caja e intentar prestarla sin conexión.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>No se registra nada y se avisa que hace falta conexión.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">E2E</span> <code>apps/web/e2e/movil/06-apk-movil.spec.ts</code><br><q>RNFM-03 / CU-23 / CU-24 · desde el escáner se presta y se devuelve la caja, y sin conexión no se registra nada</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-24" data-cu="CU-24" data-bloque="Ludotecas B2B" aria-labelledby="t-CU-24">
+<h3 id="t-CU-24">CU-24 · Registrar Devolución Física</h3>
+<article class="caso" id="CP-24-A" data-cu="CU-24" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-24-A</span> Registrar la devolución íntegra</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargada.caba; préstamo abierto a Sofía Ruiz (seed).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Estado: íntegro.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>En préstamos, registrar la devolución.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se cierra el préstamo y el ejemplar vuelve a la estantería.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/ludoteca-prestamos.integration.spec.ts</code><br><q>íntegro: cierra el préstamo, vuelve a la estantería disponible y audita</q></li></ul></div>
+</article>
+<article class="caso" id="CP-24-B" data-cu="CU-24" data-bloque="Ludotecas B2B" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-24-B</span> Devolución dañada sin observaciones</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A4</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Préstamo abierto.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Estado: dañado; observaciones vacías.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Registrar la devolución.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>422 con el mensaje del CU (exige 10+ caracteres).</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/ludoteca-prestamos.integration.spec.ts</code><br><q>A4: incompleto o dañado sin observaciones de 10+ caracteres → 422 con el mensaje del CU</q></li></ul></div>
+</article>
+<article class="caso" id="CP-24-C" data-cu="CU-24" data-bloque="Ludotecas B2B" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-24-C</span> Doble envío de la devolución</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Baja</span> <span>Flujo: A3</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Préstamo ya devuelto.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Registrar otra vez la devolución.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>409 con la fecha de la devolución.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/ludoteca-prestamos.integration.spec.ts</code><br><q>A3: doble envío → 409 con la fecha</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-25" data-cu="CU-25" data-bloque="Ludotecas B2B" aria-labelledby="t-CU-25">
+<h3 id="t-CU-25">CU-25 · Parametrizar Cuestionario del PI</h3>
+<article class="caso" id="CP-25-A" data-cu="CU-25" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-25-A</span> Publicar una versión nueva del cuestionario</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargada.caba@demo.acalud.test (cuestionario v2 activo en el seed).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Un campo nuevo de opción múltiple con 3 opciones.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /institucion/ludoteca/cuestionario.</li><li>Agregar el campo y publicar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se publica la versión siguiente, la anterior queda conservada e inactiva y se audita.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/cuestionario-pi.integration.spec.ts</code><br><q>pasos 8–11: publica v2, desactiva la v1 (conservada), guarda campos en orden y audita; ya no ofrece sugeridas</q></li></ul></div>
+</article>
+<article class="caso" id="CP-25-B" data-cu="CU-25" data-bloque="Ludotecas B2B" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-25-B</span> Término prohibido (datos de menores)</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A4</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargada.caba.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Etiqueta de campo: «DNI del alumno».</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Intentar publicar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>422 con el mensaje del CU y el campo marcado; no se publica.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/cuestionario-pi.integration.spec.ts</code><br><q>A4: término prohibido → 422 con el mensaje del CU y el campo marcado; no publica</q></li></ul></div>
+</article>
+<article class="caso" id="CP-25-C" data-cu="CU-25" data-bloque="Ludotecas B2B" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-25-C</span> Publicación concurrente</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A7</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Dos sesiones de Encargado sobre la misma versión.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Publicar desde ambas a la vez.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Una gana y la otra recibe 409; queda una sola versión activa.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/cuestionario-pi.integration.spec.ts</code><br><q>A7: publicación concurrente sobre la misma base → una gana, la otra 409; queda una sola activa</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-26" data-cu="CU-26" data-bloque="Ludotecas B2B" aria-labelledby="t-CU-26">
+<h3 id="t-CU-26">CU-26 · Cargar Sesión Áulica</h3>
+<article class="caso" id="CP-26-A" data-cu="CU-26" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-26-A</span> Cargar una sesión áulica</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con docente.caba2@demo.acalud.test (préstamo vigente).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>25 alumnos, 40 minutos, satisfacción 4, fecha de hoy.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /institucion/ludoteca/sesiones/nueva y completar el núcleo y los campos del PI.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se guarda con la versión vigente del cuestionario, se audita y suma al préstamo.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/sesiones-aulicas.integration.spec.ts</code><br><q>pasos 5–9: guarda el núcleo y cada respuesta en su columna, audita y suma al préstamo (N:1)</q></li></ul></div>
+</article>
+<article class="caso" id="CP-26-B" data-cu="CU-26" data-bloque="Ludotecas B2B" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-26-B</span> Datos fuera de rango</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A3</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con docente.caba2.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>300 alumnos; fecha anterior al retiro del juego.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Enviar la sesión.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>422 con cada campo marcado.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/sesiones-aulicas.integration.spec.ts</code><br><q>A3: rangos del núcleo, fecha anterior al retiro y obligatorios del PI → 422 con cada campo</q></li></ul></div>
+</article>
+<article class="caso" id="CP-26-C" data-cu="CU-26" data-bloque="Ludotecas B2B" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-26-C</span> Docente sin préstamos</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A1</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con docente.caba1@demo.acalud.test (sin préstamo abierto).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir «Cargar sesión».</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>409 con el mensaje del CU.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/sesiones-aulicas.integration.spec.ts</code><br><q>A1: sin préstamos → 409 con el mensaje del CU; invitación pendiente → 403</q></li></ul></div>
+</article>
+<article class="caso" id="CP-26-D" data-cu="CU-26" data-bloque="Ludotecas B2B" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-26-D</span> Reintento tras un corte de señal</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A8 (APK)</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>APK con sesión de docente con préstamo.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Corte de red justo al guardar.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Guardar la sesión; se corta la respuesta; reintentar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>El reintento usa la misma Idempotency-Key y queda una sola sesión.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/sesiones-aulicas.integration.spec.ts</code><br><q>Idempotency-Key: dos envíos con la misma clave → una sola sesión</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">E2E</span> <code>apps/web/e2e/movil/06-apk-movil.spec.ts</code><br><q>CU-26 A8 · si se corta la señal al guardar la sesión, el reintento usa la misma clave y no la duplica</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-27" data-cu="CU-27" data-bloque="Ludotecas B2B" aria-labelledby="t-CU-27">
+<h3 id="t-CU-27">CU-27 · Ver Mis Sesiones</h3>
+<article class="caso" id="CP-27-A" data-cu="CU-27" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-27-A</span> Ver mis sesiones</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con docente.caba1@demo.acalud.test (sesiones del seed).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /mis-sesiones.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Solo las propias, de la más reciente a la más antigua, con resumen y versión.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/sesiones-aulicas.integration.spec.ts</code><br><q>pasos 1–3: solo las propias, de la más reciente a la más antigua, con resumen y versión</q></li></ul></div>
+</article>
+<article class="caso" id="CP-27-B" data-cu="CU-27" data-bloque="Ludotecas B2B" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-27-B</span> Fechas invertidas en el filtro</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Baja</span> <span>Flujo: A3</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>—</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Desde 30/11, hasta 01/11.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Aplicar el filtro.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>422 con el texto del CU.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/sesiones-aulicas.integration.spec.ts</code><br><q>paso 4 / A3: filtros recalculan el resumen; fechas invertidas → 422 con el texto del CU</q></li></ul></div>
+</article>
+<article class="caso" id="CP-27-C" data-cu="CU-27" data-bloque="Ludotecas B2B" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-27-C</span> La sesión de otro docente no se ve</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A1</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con docente.caba2.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Id de una sesión de Martín Gómez.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir esa sesión por URL.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>403 con el texto del CU.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/sesiones-aulicas.integration.spec.ts</code><br><q>A1: la sesión de otro docente → 403 con el texto del CU; inexistente → 404</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-28" data-cu="CU-28" data-bloque="Ludotecas B2B" aria-labelledby="t-CU-28">
+<h3 id="t-CU-28">CU-28 · Ver Dashboard y Reportes del PI</h3>
+<article class="caso" id="CP-28-A" data-cu="CU-28" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-28-A</span> Dashboard del PI con datos</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargada.caba@demo.acalud.test (12 sesiones en 8 semanas).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /institucion/dashboard.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>KPIs, gráficos, indicadores del PI y tabla del ciclo lectivo en curso.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/dashboard-pi.integration.spec.ts</code><br><q>pasos 2–4: KPIs, gráficos, indicadores del PI y tabla sobre el ciclo lectivo en curso</q></li></ul></div>
+</article>
+<article class="caso" id="CP-28-B" data-cu="CU-28" data-bloque="Ludotecas B2B" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-28-B</span> Un docente no ve el dashboard</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A1</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con docente.caba1.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir /institucion/dashboard.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>403 con el texto del CU.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/dashboard-pi.integration.spec.ts</code><br><q>A1: un docente → 403 con el texto del CU</q></li></ul></div>
+</article>
+<article class="caso" id="CP-28-C" data-cu="CU-28" data-bloque="Ludotecas B2B" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-28-C</span> Escuela sin suscripción</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Baja</span> <span>Flujo: A2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargada.rosario@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir el dashboard.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>KPIs en cero y sin filtro de suscripción.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/dashboard-pi.integration.spec.ts</code><br><q>A2: escuela sin suscripción → KPIs en cero y sin filtro</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-29" data-cu="CU-29" data-bloque="Ludotecas B2B" aria-labelledby="t-CU-29">
+<h3 id="t-CU-29">CU-29 · Exportar Reporte del PI</h3>
+<article class="caso" id="CP-29-A" data-cu="CU-29" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-29-A</span> Exportar el reporte en PDF y en Excel</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargada.caba@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Período por defecto.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /institucion/reportes.</li><li>Exportar en PDF y en Excel.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>PDF con membrete, KPIs iguales al dashboard y nombre estándar.</li><li>Excel con 4 hojas y celdas neutralizadas.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/exportar-reporte-pi.integration.spec.ts</code><br><q>PDF: membrete, KPIs iguales a CU-28, indicadores con n, leyenda, pie y nombre estándar; audita</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/exportar-reporte-pi.integration.spec.ts</code><br><q>Excel: 4 hojas (+ observaciones), columnas por field_key y celdas neutralizadas (RN-29.2)</q></li></ul></div>
+</article>
+<article class="caso" id="CP-29-B" data-cu="CU-29" data-bloque="Ludotecas B2B" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-29-B</span> Sin datos para el filtro</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargada.caba.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Un período de hace dos años.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Exportar con ese período.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>409 con el texto del CU; no se audita.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/exportar-reporte-pi.integration.spec.ts</code><br><q>A2: sin datos con los filtros → 409 con el texto del CU; no audita</q></li></ul></div>
+</article>
+<article class="caso" id="CP-29-C" data-cu="CU-29" data-bloque="Ludotecas B2B" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-29-C</span> Un docente no exporta</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A1</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con docente.caba1.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Intentar exportar por la API.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>403 con el texto del CU.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/exportar-reporte-pi.integration.spec.ts</code><br><q>A1: un docente no exporta → 403 con el texto del CU</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-30" data-cu="CU-30" data-bloque="Backoffice" aria-labelledby="t-CU-30">
+<h3 id="t-CU-30">CU-30 · Gestionar Catálogo, Editoriales y Descuentos</h3>
+<article class="caso" id="CP-30-A" data-cu="CU-30" data-bloque="Backoffice" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-30-A</span> Alta de un juego en el catálogo</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con admin@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>SKU DEMO-PRUEBA, editorial Lúdica del Sur, nivel Primaria.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /admin/productos y crear el juego.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se guarda con etiquetas pedagógicas, nace con stock 0 y se audita.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-catalogo.integration.spec.ts</code><br><q>guarda ficha completa, etiquetas pedagógicas, nace con stock 0 y audita product_created</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-catalogo.integration.spec.ts</code><br><q>RN-30.2: el stock no se carga desde el ABM (aunque lo manden)</q></li></ul></div>
+</article>
+<article class="caso" id="CP-30-B" data-cu="CU-30" data-bloque="Backoffice" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-30-B</span> SKU duplicado</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A6</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con admin.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>SKU DEMO-FRAC (ya existe).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Crear otro juego con ese SKU.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>409.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-catalogo.integration.spec.ts</code><br><q>A6: SKU duplicado → 409</q></li></ul></div>
+</article>
+<article class="caso" id="CP-30-C" data-cu="CU-30" data-bloque="Backoffice" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-30-C</span> Baja lógica y reactivación</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A5</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con admin.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>«Laboratorio de Mezclas» (inactivo en el seed).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Reactivarlo y volver a desactivarlo.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Nunca se borra; cada cambio queda auditado.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-catalogo.integration.spec.ts</code><br><q>A5: baja lógica (nunca borra) y reactivación</q></li></ul></div>
+</article>
+<article class="caso" id="CP-30-D" data-cu="CU-30" data-bloque="Backoffice" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-30-D</span> Solo el Administrador entra al ABM</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A1</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con compradora1.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir /admin/productos.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>403 (401 sin sesión).</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-catalogo.integration.spec.ts</code><br><q>sin sesión 401; con otro rol 403</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-31" data-cu="CU-31" data-bloque="Backoffice" aria-labelledby="t-CU-31">
+<h3 id="t-CU-31">CU-31 · Compras Mayoristas e Inventario Segregado</h3>
+<article class="caso" id="CP-31-A" data-cu="CU-31" data-bloque="Backoffice" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-31-A</span> Registrar y recibir un lote con comodato</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con admin@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Editorial Acalud Ediciones; 10 × Geometría Constructora (6 a stock B2C, 4 a comodato).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /admin/inventario y registrar la compra con recepción inmediata.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Suma stock B2C con kardex, crea los ejemplares con códigos correlativos y se audita.</li><li>Cada ejemplar tiene su etiqueta con QR y Code 128.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-inventario.integration.spec.ts</code><br><q>recepción inmediata: suma B2C con kardex, serializa el comodato con códigos correlativos y audita</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">E2E</span> <code>apps/web/e2e/04-backoffice.spec.ts</code><br><q>al recibir un lote con comodato, cada ejemplar tiene su etiqueta con QR, código de barras y el texto</q></li></ul></div>
+</article>
+<article class="caso" id="CP-31-B" data-cu="CU-31" data-bloque="Backoffice" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-31-B</span> Compra con datos inconsistentes</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A4</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con admin.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Distribución que no suma la cantidad; costo negativo; juego de otra editorial.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Registrar cada variante.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se rechaza indicando la diferencia exacta o el error.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-inventario.integration.spec.ts</code><br><q>A4: RN-10 con la diferencia exacta, juego repetido, de otra editorial, costo negativo, editorial inactiva o juego sin SKU</q></li></ul></div>
+</article>
+<article class="caso" id="CP-31-C" data-cu="CU-31" data-bloque="Backoffice" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-31-C</span> Un ejemplar asignado a una escuela no se mueve</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: RN-31.3</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Ejemplar de la Escuela N.º 12.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Intentar pasarlo a stock B2C o darlo de baja.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se rechaza.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-inventario.integration.spec.ts</code><br><q>RN-31.3: un ejemplar asignado a una escuela no se mueve ni se da de baja</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-32" data-cu="CU-32" data-bloque="Backoffice" aria-labelledby="t-CU-32">
+<h3 id="t-CU-32">CU-32 · Órdenes B2C y Despachos</h3>
+<article class="caso" id="CP-32-A" data-cu="CU-32" data-bloque="Backoffice" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-32-A</span> Ciclo de despacho de una orden</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A3 → A6</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con admin@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>ACA-DEMO-0008 (transferencia en revisión).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /admin/ordenes y abrir la orden.</li><li>Confirmar el pago, pasar a preparación, despachar con tracking y marcar entregada.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Cada paso cambia el estado y se audita.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-ordenes.integration.spec.ts</code><br><q>A3 → A5 → paso 9 → A6 → A5: transferencia confirmada, preparación, despacho con tracking, corrección y entrega</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">E2E</span> <code>apps/web/e2e/04-backoffice.spec.ts</code><br><q>el administrador encuentra la orden y confirma el pago; el comprador no entra al Backoffice (A1)</q></li></ul></div>
+</article>
+<article class="caso" id="CP-32-B" data-cu="CU-32" data-bloque="Backoffice" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-32-B</span> Saltar pasos del ciclo</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A7</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con admin.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>ACA-DEMO-0005 (pagada).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Intentar marcarla entregada sin despachar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>409.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-ordenes.integration.spec.ts</code><br><q>A7 / RN-32.1 / RN-32.3: saltar pasos, Mercado Pago a mano y doble despacho concurrente → 409</q></li></ul></div>
+</article>
+<article class="caso" id="CP-32-C" data-cu="CU-32" data-bloque="Backoffice" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-32-C</span> Cancelar una orden pagada</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A4</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con admin.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>ACA-DEMO-0005 (pagada); motivo.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Cancelar la orden con motivo.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se restituye el stock con sale_reversal y se avisa el reembolso; no se duplica.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-ordenes.integration.spec.ts</code><br><q>orden pagada: devuelve lo vendido con sale_reversal, avisa el reembolso; doble cancelación no duplica</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-33" data-cu="CU-33" data-bloque="Backoffice" aria-labelledby="t-CU-33">
+<h3 id="t-CU-33">CU-33 · Emitir Presupuesto Formal B2B (PDF)</h3>
+<article class="caso" id="CP-33-A" data-cu="CU-33" data-bloque="Backoffice" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-33-A</span> Emitir el presupuesto formal</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con admin@demo.acalud.test.</li><li>Cotización solicitada del Jardín N.º 45 (seed).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Precio mensual 62000, vigencia 30 días.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /admin/cotizaciones, abrir la del Jardín N.º 45 y emitir.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Pasa a sent con precio, vigencia y PDF privado; se avisa a la Encargada.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-cotizaciones.integration.spec.ts</code><br><q>pasa a sent con precio, vigencia, notas y PDF privado; sincroniza ítems, audita y avisa al Encargado</q></li></ul></div>
+</article>
+<article class="caso" id="CP-33-B" data-cu="CU-33" data-bloque="Backoffice" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-33-B</span> Flota insuficiente</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Cotización que pide más ejemplares de los que hay en depósito.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Emitir.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Advierte sin emitir; con confirmación, emite.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-cotizaciones.integration.spec.ts</code><br><q>A2: si la flota no alcanza advierte sin emitir; con confirmación, emite</q></li></ul></div>
+</article>
+<article class="caso" id="CP-33-C" data-cu="CU-33" data-bloque="Backoffice" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-33-C</span> Una cotización cerrada no se edita</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A5</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Cotización vencida del Jardín N.º 45 (seed).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Intentar emitirla.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>409; queda intacta.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-cotizaciones.integration.spec.ts</code><br><q>A5 / RN-33.4: aprobada, rechazada o vencida no se edita (409) y queda intacta</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-34" data-cu="CU-34" data-bloque="Backoffice" aria-labelledby="t-CU-34">
+<h3 id="t-CU-34">CU-34 · Suscripciones, Tickets y Acta de Recupero</h3>
+<article class="caso" id="CP-34-A" data-cu="CU-34" data-bloque="Backoffice" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-34-A</span> Activar una suscripción</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con admin@demo.acalud.test.</li><li>Instituto Los Algarrobos con pago en revisión (seed).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Ejemplares disponibles en depósito.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /admin/suscripciones, abrir la ficha, aprobar el pago y asignar la flota.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se aprueba el pago, se asigna la flota exacta, se activa y se avisa con el remito.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-suscripciones.integration.spec.ts</code><br><q>aprueba el pago con el período real, asigna la flota exacta, activa, audita y avisa con el remito</q></li></ul></div>
+</article>
+<article class="caso" id="CP-34-B" data-cu="CU-34" data-bloque="Backoffice" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-34-B</span> Flota insuficiente para activar</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Suscripción pendiente con más ejemplares de los disponibles.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Intentar activar.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Bloquea indicando cuántos faltan.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-suscripciones.integration.spec.ts</code><br><q>A2: si no alcanza la flota, bloquea indicando cuántos faltan</q></li></ul></div>
+</article>
+<article class="caso" id="CP-34-C" data-cu="CU-34" data-bloque="Backoffice" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-34-C</span> Retiro y acta de recupero</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A5</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Suscripción con baja solicitada.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Ejemplares: uno intacto, uno dañado, uno faltante.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Coordinar el retiro, verificar cada ejemplar y cerrar con el acta.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>La suscripción se cierra con el acta conciliada.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-recuperos.integration.spec.ts</code><br><q>flujo completo: coordinar → verificar cada ejemplar (intacto, dañado, faltante) → cerrar con acta</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-35" data-cu="CU-35" data-bloque="Backoffice" aria-labelledby="t-CU-35">
+<h3 id="t-CU-35">CU-35 · Moderar Reseñas</h3>
+<article class="caso" id="CP-35-A" data-cu="CU-35" data-bloque="Backoffice" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-35-A</span> Ocultar una reseña reportada</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con admin@demo.acalud.test.</li><li>Reseña reportada de comprador2 sobre Robotitos (seed).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Motivo de moderación.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /admin/resenas (las reportadas aparecen primero).</li><li>Abrir la reseña y ocultarla con motivo.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se oculta, se revoca el aval si lo tenía, se audita y se avisa al autor; no se toca el texto.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-resenas.integration.spec.ts</code><br><q>paso 3: reportadas primero, contadores, filtros por estado, fuente, juego y aval; A2 sin resultados</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-resenas.integration.spec.ts</code><br><q>pasos 6–10: ocultar con motivo revoca el aval, audita, avisa al autor y no toca texto ni puntaje (RN-06)</q></li></ul></div>
+</article>
+<article class="caso" id="CP-35-B" data-cu="CU-35" data-bloque="Backoffice" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-35-B</span> Aprobar una reportada y restituir una oculta</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A3</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con admin.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Reseña oculta de la Encargada de CABA (seed).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Restituir la reseña oculta.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Vuelve a publicada y queda auditado.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-resenas.integration.spec.ts</code><br><q>A3 / V29: aprobar una reportada (review_approved) y restituir una oculta (review_published)</q></li></ul></div>
+</article>
+<article class="caso" id="CP-35-C" data-cu="CU-35" data-bloque="Backoffice" data-tipo="negativo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-35-C</span> El aval solo va a reseñas B2B publicadas</h4>
+    <p class="meta"><span class="etq tipo-negativo">Negativo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: RN-35.1</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con admin.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Una reseña B2C publicada.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Intentar otorgarle el aval.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>No se ofrece ni se acepta.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Unitario</span> <code>apps/api/test/unit/moderacion-resena.spec.ts</code><br><q>RN-35.1: aval solo publicada + B2B + institución</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-resenas.integration.spec.ts</code><br><q>A4 / A5 / RN-35.1: aval solo a publicada B2B; revocar; concurrencia</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-36" data-cu="CU-36" data-bloque="Backoffice" aria-labelledby="t-CU-36">
+<h3 id="t-CU-36">CU-36 · Métricas Comerciales Internas</h3>
+<article class="caso" id="CP-36-A" data-cu="CU-36" data-bloque="Backoffice" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-36-A</span> Métricas de ventas y margen</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con admin@demo.acalud.test (8 órdenes demo).</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Últimos 90 días.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /admin/metricas y elegir el período.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Ingresos netos, descuentos y margen por editorial; solo cuentan las órdenes confirmadas.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-metricas.integration.spec.ts</code><br><q>pasos 3–4 / RN-36.1 / RN-36.2 / A3: ingresos netos, descuentos, margen real y estimado por editorial</q></li><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-metricas.integration.spec.ts</code><br><q>sin filtros: total con envío solo de órdenes confirmadas; pendientes y canceladas aparte</q></li></ul></div>
+</article>
+<article class="caso" id="CP-36-B" data-cu="CU-36" data-bloque="Backoffice" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-36-B</span> Sin costo cargado: N/D sin dividir por cero</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Baja</span> <span>Flujo: A2</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Juego sin costo de compra.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Ver su margen.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Muestra N/D.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Unitario</span> <code>apps/api/test/unit/metricas.spec.ts</code><br><q>A2: porcentaje N/D (null) cuando el denominador es cero</q></li></ul></div>
+</article>
+<article class="caso" id="CP-36-C" data-cu="CU-36" data-bloque="Backoffice" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-36-C</span> Exportar a Excel y CSV sin fórmulas</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A4</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con admin.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Exportar con los filtros activos.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Los archivos respetan los filtros, neutralizan fórmulas y quedan auditados.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/admin-metricas.integration.spec.ts</code><br><q>A4: Excel y CSV con los filtros activos, neutralizando fórmulas, y auditados</q></li></ul></div>
+</article>
+</section>
+<section class="cu" id="CU-37" data-cu="CU-37" data-bloque="Ludotecas B2B" aria-labelledby="t-CU-37">
+<h3 id="t-CU-37">CU-37 · Ver Cotizaciones, Suscripción y Pagos</h3>
+<article class="caso" id="CP-37-A" data-cu="CU-37" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-37-A</span> Ver la suscripción activa</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: Principal</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargada.caba@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Entrar a /institucion/suscripcion.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Se ven la suscripción, las cotizaciones y los pagos; se puede informar la renovación.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/suscripcion-ludoteca.integration.spec.ts</code><br><q>active: se puede informar la renovación hasta que haya un comprobante vigente para el próximo período</q></li></ul></div>
+</article>
+<article class="caso" id="CP-37-B" data-cu="CU-37" data-bloque="Ludotecas B2B" data-tipo="positivo" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-37-B</span> Comprobante rechazado con su motivo</h4>
+    <p class="meta"><span class="etq tipo-positivo">Positivo</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A5</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con encargado.cordoba@demo.acalud.test.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Pago rechazado: «falta la diferencia de IVA» (seed).</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir /institucion/suscripcion.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>El rechazo se muestra con su motivo y como reemplazable.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/suscripcion-ludoteca.integration.spec.ts</code><br><q>A5: un comprobante rechazado se muestra con su motivo y como reemplazable</q></li></ul></div>
+</article>
+<article class="caso" id="CP-37-C" data-cu="CU-37" data-bloque="Ludotecas B2B" data-tipo="seguridad" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-37-C</span> Un docente no ve la suscripción</h4>
+    <p class="meta"><span class="etq tipo-seguridad">Seguridad</span> <span class="etq prio">Prioridad Alta</span> <span>Flujo: A1</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Sesión con docente.caba1.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>—</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Abrir /institucion/suscripcion.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>403 con el mensaje.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/suscripcion-ludoteca.integration.spec.ts</code><br><q>A1 / RN-37.5: docente de la escuela → 403 con el mensaje; ajeno → 404</q></li></ul></div>
+</article>
+<article class="caso" id="CP-37-D" data-cu="CU-37" data-bloque="Ludotecas B2B" data-tipo="borde" data-estado="paso">
+  <header>
+    <h4><span class="id">CP-37-D</span> Doble envío del pago de renovación</h4>
+    <p class="meta"><span class="etq tipo-borde">Borde</span> <span class="etq prio">Prioridad Media</span> <span>Flujo: A4</span> <span class="etq e-paso">Pasó</span></p>
+  </header>
+  <div class="cuerpo">
+    <div><h5>Precondiciones</h5><ul><li>Suscripción activa.</li></ul></div>
+    <div><h5>Datos de prueba</h5><ul><li>Dos envíos simultáneos del comprobante.</li></ul></div>
+    <div><h5>Pasos</h5><ol><li>Informar la renovación dos veces a la vez.</li></ol></div>
+    <div><h5>Resultado esperado</h5><ul><li>Queda un solo comprobante del período.</li></ul></div>
+  </div>
+  
+  <div class="trazas"><h5>Trazabilidad y resultado obtenido</h5><ul><li><span class="etq t-passed">pasó</span> <span class="capa">Integración</span> <code>apps/api/test/integration/suscripcion-ludoteca.integration.spec.ts</code><br><q>A4 / RN-37.2: doble envío y envíos simultáneos dejan UN solo comprobante del período</q></li></ul></div>
+</article>
+</section>
+</main>
+
+<footer class="pie">
+  <p>Generado con <code>node docs/07-pruebas/generar.mjs</code> desde <code>docs/07-pruebas/casos-de-prueba.json</code>. No edites este HTML a mano: cambiá el JSON y volvé a generar.</p>
+</footer>
+</div>
+<script>
+(() => {
+  const raiz = document.documentElement;
+  const boton = document.getElementById('tema');
+  const oscuro = () => raiz.dataset.tema ? raiz.dataset.tema === 'oscuro' : matchMedia('(prefers-color-scheme: dark)').matches;
+  const rotular = () => { boton.textContent = oscuro() ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'; };
+  boton.hidden = false; rotular();
+  boton.addEventListener('click', () => { raiz.dataset.tema = oscuro() ? 'claro' : 'oscuro'; rotular(); });
+
+  const form = document.getElementById('filtros');
+  form.hidden = false;
+  const casos = [...document.querySelectorAll('.caso')];
+  const secciones = [...document.querySelectorAll('section.cu')];
+  const conteo = document.getElementById('conteo');
+  const valor = (id) => document.getElementById(id).value;
+  const aplicar = () => {
+    const f = { bloque: valor('f-bloque'), cu: valor('f-cu'), tipo: valor('f-tipo'), estado: valor('f-estado'), texto: valor('f-texto').trim().toLowerCase() };
+    let visibles = 0;
+    for (const c of casos) {
+      const ok = (!f.bloque || c.dataset.bloque === f.bloque) && (!f.cu || c.dataset.cu === f.cu) && (!f.tipo || c.dataset.tipo === f.tipo)
+        && (!f.estado || c.dataset.estado === f.estado) && (!f.texto || c.textContent.toLowerCase().includes(f.texto));
+      c.hidden = !ok; if (ok) visibles++;
+    }
+    for (const s of secciones) s.hidden = !s.querySelector('.caso:not([hidden])');
+    conteo.textContent = visibles === casos.length ? 'Se muestran los ' + casos.length + ' casos.' : 'Se muestran ' + visibles + ' de ' + casos.length + ' casos.';
+  };
+  form.addEventListener('input', aplicar);
+  form.addEventListener('reset', () => setTimeout(aplicar));
+  form.addEventListener('submit', (e) => e.preventDefault());
+  aplicar();
+})();
+</script>
+</body>
+</html>
