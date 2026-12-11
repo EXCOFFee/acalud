@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { PG_POOL } from '../db/pg.module';
+import { esDestinoReservado, MOTIVO_DESTINO_RESERVADO } from '../email/destino-reservado';
 import { EMAIL_PROVIDER, type EmailProvider } from '../email/email-provider.port';
 
 interface FilaOutbox {
@@ -30,6 +31,8 @@ const INTERVALO_MS = 10_000;
  * Worker del outbox (CU-E05), in-process (ADR-005: un solo servicio). Lee los emails
  * pendientes y los manda por el EmailProvider; idempotente por `id`. Reintenta hasta
  * MAX_INTENTOS; luego marca `fallido` (visible para reintento manual del Admin).
+ * V119: los destinos con dominio reservado (`.test`, `.example`…) se marcan `failed` sin llamar al
+ * proveedor y con los intentos agotados, para que no vuelvan a entrar al lote.
  */
 @Injectable()
 export class OutboxWorker implements OnApplicationBootstrap, OnModuleDestroy {
@@ -69,6 +72,15 @@ export class OutboxWorker implements OnApplicationBootstrap, OnModuleDestroy {
       );
 
       for (const fila of rows) {
+        if (esDestinoReservado(fila.recipient)) {
+          await this.pool.query(`UPDATE outbox_emails SET status = $2, attempts = $3, last_error = $4 WHERE id = $1`, [
+            fila.id,
+            ESTADO_FALLIDO,
+            MAX_INTENTOS,
+            MOTIVO_DESTINO_RESERVADO,
+          ]);
+          continue;
+        }
         try {
           // `id` es la clave de idempotencia ante el proveedor: la fila es el mensaje.
           await this.email.enviar({

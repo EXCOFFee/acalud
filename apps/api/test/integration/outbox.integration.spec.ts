@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { EmailFakeAdapter } from '../../src/platform/email/adapters/email-fake.adapter';
+import { EMAIL_PROVIDER } from '../../src/platform/email/email-provider.port';
 import { OutboxWorker } from '../../src/platform/outbox/outbox-worker';
 import { type CtxApp, levantarApp } from './helpers/app';
 
@@ -42,4 +44,21 @@ describe('CU-E05 · Worker de outbox', () => {
     expect(despues.rows[0]?.status).toBe('sent');
     expect(despues.rows[0]?.sent_at).not.toBeNull();
   });
+
+  it('V119: a un dominio reservado (.test) no lo manda; lo marca failed con el motivo y no lo reintenta', async () => {
+    const recipient = `${randomUUID()}@demo.acalud.test`;
+    const { rows } = await ctx.pg.query<{ id: string }>(
+      `INSERT INTO outbox_emails (template, recipient, subject, body) VALUES ('prueba', $1, 'Asunto', 'Cuerpo') RETURNING id`,
+      [recipient],
+    );
+    const worker = ctx.app.get(OutboxWorker);
+    const fake = ctx.app.get<EmailFakeAdapter>(EMAIL_PROVIDER);
+    await worker.procesar();
+    const fila = await ctx.pg.query(`SELECT status, attempts, last_error, sent_at FROM outbox_emails WHERE id = $1`, [rows[0]!.id]);
+    expect(fila.rows[0]).toMatchObject({ status: 'failed', attempts: 6, sent_at: null, last_error: expect.stringContaining('RFC 2606') });
+    expect(fake.enviados.some((e) => e.destinatario === recipient)).toBe(false);
+    await worker.procesar();
+    expect((await ctx.pg.query(`SELECT attempts FROM outbox_emails WHERE id = $1`, [rows[0]!.id])).rows[0].attempts).toBe(6);
+  });
 });
+
