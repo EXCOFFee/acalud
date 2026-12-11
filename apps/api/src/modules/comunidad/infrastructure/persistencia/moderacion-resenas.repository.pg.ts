@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { renderizar } from '../../../../platform/outbox/plantillas';
 import type { EstadoModeracion, FuenteVerificacion } from '../../domain/moderacion-resena';
+import { ACCION_AUTO_OCULTA } from '../../domain/resena-publica';
 import type {
   ContadoresResenas,
   FiltroResenas,
@@ -13,19 +14,29 @@ import type {
 
 const EXTRACTO = 140;
 
+/**
+ * V118: la reseña sigue pendiente mientras el último evento de su auditoría sea el ocultamiento automático.
+ * Usa el índice ix_auditoria_sujeto (entity_type, entity_id).
+ */
+const REVISION_PENDIENTE = (r: string) =>
+  `COALESCE((SELECT a.action = '${ACCION_AUTO_OCULTA}' FROM audit_log a
+              WHERE a.entity_type = 'reviews' AND a.entity_id = ${r}.id
+              ORDER BY a.created_at DESC, a.id DESC LIMIT 1), false)`;
+
 export class ModeracionResenasRepositoryPg implements ModeracionResenasRepository {
   constructor(private readonly db: PoolClient) {}
 
   async contadores(): Promise<ContadoresResenas> {
-    const r = await this.db.query<{ f: number; p: number; h: number; a: number }>(
+    const r = await this.db.query<{ f: number; p: number; h: number; a: number; m: number }>(
       `SELECT count(*) FILTER (WHERE moderation_status = 'flagged')::int AS f,
               count(*) FILTER (WHERE moderation_status = 'published')::int AS p,
               count(*) FILTER (WHERE moderation_status = 'hidden')::int AS h,
-              count(*) FILTER (WHERE is_institutional_badge)::int AS a
-         FROM reviews`,
+              count(*) FILTER (WHERE is_institutional_badge)::int AS a,
+              count(*) FILTER (WHERE moderation_status = 'hidden' AND ${REVISION_PENDIENTE('r')})::int AS m
+         FROM reviews r`,
     );
     const x = r.rows[0]!;
-    return { reportadas: x.f, publicadas: x.p, ocultas: x.h, conAval: x.a };
+    return { reportadas: x.f, publicadas: x.p, ocultas: x.h, conAval: x.a, revisionMenores: x.m };
   }
 
   async listar(f: FiltroResenas): Promise<{ datos: ResenaFila[]; total: number }> {
@@ -58,12 +69,16 @@ export class ModeracionResenasRepositoryPg implements ModeracionResenasRepositor
       comment: string;
       moderation_status: EstadoModeracion;
       is_institutional_badge: boolean;
+      pendiente: boolean;
     }>(
-      // Paso 3 / RNF-01: las reportadas primero.
-      `SELECT r.id, r.review_number, r.created_at, p.name AS juego, e.name AS editorial, COALESCE(u.full_name, u.email) AS autor,
-              r.verification_source, l.name AS nivel, r.rating, r.comment, r.moderation_status, r.is_institutional_badge
-         ${from} WHERE ${where}
-        ORDER BY (r.moderation_status = 'flagged') DESC, r.created_at DESC, r.id
+      // Paso 3 / RNF-01: primero las ocultadas por datos de menores sin revisar (V118), después las reportadas.
+      `SELECT * FROM (
+         SELECT r.id, r.review_number, r.created_at, p.name AS juego, e.name AS editorial, COALESCE(u.full_name, u.email) AS autor,
+                r.verification_source, l.name AS nivel, r.rating, r.comment, r.moderation_status, r.is_institutional_badge,
+                (r.moderation_status = 'hidden' AND ${REVISION_PENDIENTE('r')}) AS pendiente
+           ${from} WHERE ${where}
+       ) q
+        ORDER BY q.pendiente DESC, (q.moderation_status = 'flagged') DESC, q.created_at DESC, q.id
         LIMIT $${args.length - 1} OFFSET $${args.length}`,
       args,
     );
@@ -82,6 +97,7 @@ export class ModeracionResenasRepositoryPg implements ModeracionResenasRepositor
         extracto: x.comment.length > EXTRACTO ? `${x.comment.slice(0, EXTRACTO).trimEnd()}…` : x.comment,
         estado: x.moderation_status,
         aval: x.is_institutional_badge,
+        revisionPendiente: x.pendiente,
       })),
     };
   }
@@ -108,12 +124,14 @@ export class ModeracionResenasRepositoryPg implements ModeracionResenasRepositor
       sub_status: string | null;
       moderation_status: EstadoModeracion;
       is_institutional_badge: boolean;
+      pendiente: boolean;
     }>(
       `SELECT r.id, r.review_number, r.created_at, r.updated_at, p.name AS juego, e.name AS editorial, r.rating, l.name AS nivel, r.comment,
               u.full_name, u.email, r.verification_source, r.order_id, o.order_number, o.status::text AS order_status,
               r.institution_id, i.legal_name,
               (SELECT s.status FROM subscriptions s WHERE s.institution_id = r.institution_id ORDER BY s.created_at DESC LIMIT 1) AS sub_status,
-              r.moderation_status, r.is_institutional_badge
+              r.moderation_status, r.is_institutional_badge,
+              (r.moderation_status = 'hidden' AND ${REVISION_PENDIENTE('r')}) AS pendiente
          FROM reviews r
          JOIN products p ON p.id = r.product_id
          JOIN users u ON u.id = r.user_id
@@ -148,6 +166,7 @@ export class ModeracionResenasRepositoryPg implements ModeracionResenasRepositor
       institucion: x.institution_id && x.legal_name ? { id: x.institution_id, nombre: x.legal_name, estadoSuscripcion: x.sub_status } : null,
       estado: x.moderation_status,
       aval: x.is_institutional_badge,
+      revisionPendiente: x.pendiente,
       historial: h.rows.map((e) => ({ accion: e.action, fecha: e.created_at, actor: e.actor, datos: e.new_values ?? {} })),
     };
   }
@@ -162,8 +181,10 @@ export class ModeracionResenasRepositoryPg implements ModeracionResenasRepositor
       is_institutional_badge: boolean;
       juego: string;
       email: string;
+      pendiente: boolean;
     }>(
-      `SELECT r.id, r.review_number, r.moderation_status, r.verification_source, r.institution_id, r.is_institutional_badge, p.name AS juego, u.email
+      `SELECT r.id, r.review_number, r.moderation_status, r.verification_source, r.institution_id, r.is_institutional_badge, p.name AS juego, u.email,
+              (r.moderation_status = 'hidden' AND ${REVISION_PENDIENTE('r')}) AS pendiente
          FROM reviews r JOIN products p ON p.id = r.product_id JOIN users u ON u.id = r.user_id
         WHERE r.id = $1
           FOR UPDATE OF r`,
@@ -178,6 +199,7 @@ export class ModeracionResenasRepositoryPg implements ModeracionResenasRepositor
           fuente: x.verification_source,
           institucionId: x.institution_id,
           aval: x.is_institutional_badge,
+          revisionPendiente: x.pendiente,
           juego: x.juego,
           autorEmail: x.email,
         }

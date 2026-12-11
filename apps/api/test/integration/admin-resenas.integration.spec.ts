@@ -144,3 +144,45 @@ describe('CU-35 · moderación', () => {
     expect((await fila(r.id)).moderation_status).toBe('published');
   });
 });
+
+describe('V118 · ocultadas por datos de menores', () => {
+  async function reportarMenores(id: string) {
+    const lector = await b2b.cuenta();
+    const r = await ctx.request.post(`/api/v1/resenas/${id}/reportes`).set(bearer(lector.token)).send({ motivo: 'datos_menores', detalle: 'Nombra a un alumno.' });
+    expect(r.status).toBe(201);
+  }
+
+  it('van primero en la bandeja con su contador; el admin confirma el ocultamiento con motivo y avisa al autor', async () => {
+    const rep = await resena({ estado: 'flagged' });
+    const menores = await resena();
+    const antes = (await api('get', '', { tamanio: 1 })).body.contadores.revision_menores as number;
+    await reportarMenores(menores.id);
+
+    const b = await api('get', '', { tamanio: 100 });
+    expect(b.body.contadores.revision_menores).toBe(antes + 1);
+    const ids = b.body.datos.map((x: { id: string }) => x.id);
+    expect(ids.indexOf(menores.id)).toBeLessThan(ids.indexOf(rep.id));
+    expect(b.body.datos.find((x: { id: string }) => x.id === menores.id)).toMatchObject({ estado: 'hidden', revision_pendiente: true });
+    expect(b.body.datos.find((x: { id: string }) => x.id === rep.id)).toMatchObject({ revision_pendiente: false });
+
+    const f = await api('get', `/${menores.id}`);
+    expect(f.body).toMatchObject({ estado: 'hidden', revision_pendiente: true, acciones: ['restituir', 'ocultar'] });
+    expect(f.body.historial.map((h: { accion: string }) => h.accion)).toEqual(['review_auto_hidden_minor_data']);
+
+    const ok = await api('post', `/${menores.id}/ocultamiento`, { motivo: 'Menciona el nombre y el diagnóstico de un alumno (RN-02).' });
+    expect(ok.body).toEqual({ numero: menores.numero, estado: 'hidden' });
+    expect((await api('get', `/${menores.id}`)).body).toMatchObject({ revision_pendiente: false, acciones: ['restituir'] });
+    const mail = await ctx.pg.query(`SELECT 1 FROM outbox_emails WHERE template = 'resena_ocultada' AND recipient = $1`, [menores.autor.email]);
+    expect(mail.rows).toHaveLength(1);
+    expect((await api('post', `/${menores.id}/ocultamiento`, { motivo: 'Otra vez el mismo motivo' })).status).toBe(409);
+  });
+
+  it('restituir una ocultada por datos de menores la vuelve a publicar y cierra la revisión', async () => {
+    const r = await resena({ fuente: 'b2b_ludoteca', aval: true });
+    await reportarMenores(r.id);
+    expect(await fila(r.id)).toMatchObject({ moderation_status: 'hidden', is_institutional_badge: false });
+    expect((await api('post', `/${r.id}/publicacion`)).status).toBe(200);
+    expect((await fila(r.id)).moderation_status).toBe('published');
+    expect((await api('get', `/${r.id}`)).body.revision_pendiente).toBe(false);
+  });
+});

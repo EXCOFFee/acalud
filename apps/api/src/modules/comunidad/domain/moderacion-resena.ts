@@ -28,12 +28,22 @@ export function avalElegible(r: { estado: EstadoModeracion; fuente: FuenteVerifi
   return r.estado === 'published' && r.fuente === 'b2b_ludoteca' && r.institucionId !== null;
 }
 
-/** Paso 5 / A3 / A4: acciones habilitadas según el estado. */
-export function accionesPermitidas(r: { estado: EstadoModeracion; fuente: FuenteVerificacion; institucionId: string | null; aval: boolean }): AccionResena[] {
+/**
+ * Paso 5 / A3 / A4: acciones habilitadas según el estado.
+ * V118: una reseña ocultada automáticamente por datos de menores sigue pendiente de revisión; el admin la
+ * restituye o confirma el ocultamiento con motivo (que es cuando se avisa al autor).
+ */
+export function accionesPermitidas(r: {
+  estado: EstadoModeracion;
+  fuente: FuenteVerificacion;
+  institucionId: string | null;
+  aval: boolean;
+  revisionPendiente?: boolean;
+}): AccionResena[] {
   const a: AccionResena[] = [];
   if (r.estado === 'flagged') a.push('aprobar');
   if (r.estado === 'hidden') a.push('restituir');
-  if (r.estado !== 'hidden') a.push('ocultar');
+  if (r.estado !== 'hidden' || r.revisionPendiente === true) a.push('ocultar');
   if (!r.aval && avalElegible(r)) a.push('otorgar_aval');
   // V7: un reporte no le quita el aval; se puede revocar mientras no esté oculta.
   if (r.aval && r.estado !== 'hidden') a.push('revocar_aval');

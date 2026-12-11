@@ -15,6 +15,10 @@ describe('CU-35 · acciones por estado', () => {
   });
   it('oculta: solo restituir', () => {
     expect(accionesPermitidas({ estado: 'hidden', ...b2b, aval: false })).toEqual(['restituir']);
+    expect(accionesPermitidas({ estado: 'hidden', ...b2b, aval: false, revisionPendiente: false })).toEqual(['restituir']);
+  });
+  it('V118: oculta por datos de menores sin revisar: restituir o confirmar el ocultamiento', () => {
+    expect(accionesPermitidas({ estado: 'hidden', ...b2c, aval: false, revisionPendiente: true })).toEqual(['restituir', 'ocultar']);
   });
 });
 

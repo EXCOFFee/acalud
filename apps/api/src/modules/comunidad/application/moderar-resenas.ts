@@ -32,7 +32,10 @@ export class VerResenaAdmin {
   async ejecutar(id: string): Promise<ResenaDetalle & { acciones: AccionResena[] }> {
     const d = await this.uow.transaccion((repo) => repo.detalle(id));
     if (d === null) throw new ResenaNoEncontrada();
-    return { ...d, acciones: accionesPermitidas({ estado: d.estado, fuente: d.fuente, institucionId: d.institucion?.id ?? null, aval: d.aval }) };
+    return {
+      ...d,
+      acciones: accionesPermitidas({ estado: d.estado, fuente: d.fuente, institucionId: d.institucion?.id ?? null, aval: d.aval, revisionPendiente: d.revisionPendiente }),
+    };
   }
 }
 
@@ -53,7 +56,10 @@ export class PublicarResena {
   }
 }
 
-/** CU-35 pasos 6–10 (A6) · Ocultar con motivo; revoca el aval (RN-35.1) y avisa al autor. */
+/**
+ * CU-35 pasos 6–10 (A6) · Ocultar con motivo; revoca el aval (RN-35.1) y avisa al autor.
+ * V118: también confirma el ocultamiento automático por datos de menores (la reseña ya está oculta).
+ */
 export class OcultarResena {
   constructor(private readonly uow: UnidadDeTrabajoModeracion) {}
 
@@ -63,7 +69,7 @@ export class OcultarResena {
     const motivo = input.motivo.trim();
     return this.uow.transaccion(async (repo) => {
       const r = await bloquear(repo, input.id);
-      if (r.estado === 'hidden') throw new ModeracionNoAplicable();
+      if (r.estado === 'hidden' && !r.revisionPendiente) throw new ModeracionNoAplicable();
       await repo.cambiarEstado(r.id, 'hidden');
       await repo.auditar({
         accion: 'review_hidden',

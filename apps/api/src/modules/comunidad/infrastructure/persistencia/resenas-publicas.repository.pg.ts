@@ -42,9 +42,9 @@ export class ResenasPublicasRepositoryPg implements ResenasPublicasRepository {
 class ReportesRepositoryPg implements ReportesRepository {
   constructor(private readonly db: PoolClient) {}
 
-  async bloquearVisible(resenaId: string): Promise<{ estado: 'published' | 'flagged' } | null> {
-    const r = await this.db.query<{ estado: 'published' | 'flagged' }>(
-      `SELECT r.moderation_status AS estado FROM reviews r
+  async bloquearVisible(resenaId: string): Promise<{ estado: 'published' | 'flagged'; aval: boolean } | null> {
+    const r = await this.db.query<{ estado: 'published' | 'flagged'; aval: boolean }>(
+      `SELECT r.moderation_status AS estado, r.is_institutional_badge AS aval FROM reviews r
         WHERE r.id = $1 AND r.moderation_status IN ('published', 'flagged') AND ${JUEGO_ACTIVO.replace('%s', 'r.product_id')}
         FOR UPDATE OF r`,
       [resenaId],
@@ -61,15 +61,29 @@ class ReportesRepositoryPg implements ReportesRepository {
     await this.db.query(`UPDATE reviews SET moderation_status = 'flagged' WHERE id = $1`, [resenaId]);
   }
 
-  async auditar(e: { resenaId: string; actorId: string; antes: string; motivo: MotivoReporte; detalle: string | null }): Promise<void> {
+  async ocultarPorReporte(resenaId: string): Promise<void> {
+    // V118: mismo criterio que la moderación (RN-35.1): oculta y revoca el aval en un solo UPDATE.
+    await this.db.query(`UPDATE reviews SET moderation_status = 'hidden', is_institutional_badge = false WHERE id = $1`, [resenaId]);
+  }
+
+  async auditar(e: {
+    accion: 'review_flagged' | 'review_auto_hidden_minor_data';
+    resenaId: string;
+    actorId: string;
+    antes: { estado: string; aval: boolean };
+    despues: { estado: string; aval: boolean };
+    motivo: MotivoReporte;
+    detalle: string | null;
+  }): Promise<void> {
     await this.db.query(
       `INSERT INTO audit_log (action, entity_type, entity_id, actor_user_id, old_values, new_values, module)
-       VALUES ('review_flagged', 'reviews', $1, $2, $3::jsonb, $4::jsonb, 'b2c')`,
+       VALUES ($1, 'reviews', $2, $3, $4::jsonb, $5::jsonb, 'b2c')`,
       [
+        e.accion,
         e.resenaId,
         e.actorId,
-        JSON.stringify({ moderation_status: e.antes }),
-        JSON.stringify({ moderation_status: 'flagged', motivo: e.motivo, detalle: e.detalle }),
+        JSON.stringify({ moderation_status: e.antes.estado, aval: e.antes.aval }),
+        JSON.stringify({ moderation_status: e.despues.estado, aval: e.despues.aval, motivo: e.motivo, detalle: e.detalle }),
       ],
     );
   }

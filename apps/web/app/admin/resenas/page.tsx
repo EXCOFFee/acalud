@@ -6,7 +6,7 @@ import { Alerta, Boton, Campo, EstadoCarga, EstadoError, Insignia, Paginacion, S
 import { SiteNav } from '@/components/site-nav';
 import { api, ApiError, type ContadoresResenas, type EditorialAdmin, type EstadoModeracion, type FuenteVerificacion, type ResenaAdminFila } from '@/lib/api';
 import { fechaHora } from '@/lib/cotizaciones';
-import { ESTADOS_RESENA, FUENTES } from './estados';
+import { ESTADOS_RESENA, ETIQUETA_REVISION_MENORES, FUENTES } from './estados';
 import { FichaResena } from './ficha';
 
 const TAMANIO = 20;
@@ -15,6 +15,7 @@ type Filtro = typeof VACIO;
 
 /** Paso 3: contadores rápidos; cada uno aplica su filtro. */
 const ATAJOS: { clave: keyof ContadoresResenas; etiqueta: string; filtro: Partial<Filtro> }[] = [
+  { clave: 'revision_menores', etiqueta: 'Ocultas por datos de menores', filtro: { estado: 'hidden' } },
   { clave: 'reportadas', etiqueta: 'Pendientes de revisión', filtro: { estado: 'flagged' } },
   { clave: 'publicadas', etiqueta: 'Publicadas', filtro: { estado: 'published' } },
   { clave: 'ocultas', etiqueta: 'Ocultas', filtro: { estado: 'hidden' } },
@@ -121,6 +122,7 @@ export default function AdminResenasPage() {
       render: (r) => (
         <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '0.3rem' }}>
           <Insignia variante={ESTADOS_RESENA[r.estado].variante}>{ESTADOS_RESENA[r.estado].etiqueta}</Insignia>
+          {r.revision_pendiente ? <Insignia variante="marca">{ETIQUETA_REVISION_MENORES}</Insignia> : null}
           {r.aval ? <Insignia variante="marca">Aval Institucional</Insignia> : null}
         </span>
       ),

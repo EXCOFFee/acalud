@@ -9,6 +9,9 @@ export const ESTADOS_RESENA: Record<EstadoModeracion, { etiqueta: string; varian
   hidden: { etiqueta: 'Oculta', variante: 'off' },
 };
 
+/** V118: etiqueta de las ocultadas automáticamente que esperan revisión. */
+export const ETIQUETA_REVISION_MENORES = 'Datos de menores · revisar';
+
 /** Fuente de verificación (RN-06). */
 export const FUENTES: Record<FuenteVerificacion, string> = {
   b2c_order: 'Compra particular (B2C)',
@@ -20,6 +23,8 @@ export const HITOS_RESENA: Record<string, string> = {
   review_approved: 'Aprobada',
   review_published: 'Restituida',
   review_hidden: 'Ocultada',
+  review_flagged: 'Reportada',
+  review_auto_hidden_minor_data: 'Ocultada automáticamente: reporte de datos de menores',
   review_institutional_badge_updated: 'Aval institucional actualizado',
 };
 

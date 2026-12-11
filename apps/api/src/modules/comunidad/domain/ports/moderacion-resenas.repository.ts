@@ -17,6 +17,8 @@ export interface ContadoresResenas {
   publicadas: number;
   ocultas: number;
   conAval: number;
+  /** V118: ocultadas automáticamente por datos de menores que todavía nadie revisó. */
+  revisionMenores: number;
 }
 
 export interface ResenaFila {
@@ -32,6 +34,8 @@ export interface ResenaFila {
   extracto: string;
   estado: EstadoModeracion;
   aval: boolean;
+  /** V118: oculta por un reporte de datos de menores, esperando la decisión de un admin. */
+  revisionPendiente: boolean;
 }
 
 export interface ResenaDetalle {
@@ -52,6 +56,7 @@ export interface ResenaDetalle {
   institucion: { id: string; nombre: string; estadoSuscripcion: string | null } | null;
   estado: EstadoModeracion;
   aval: boolean;
+  revisionPendiente: boolean;
   historial: { accion: string; fecha: Date; actor: string | null; datos: Record<string, unknown> }[];
 }
 
@@ -62,6 +67,7 @@ export interface ResenaBloqueada {
   fuente: FuenteVerificacion;
   institucionId: string | null;
   aval: boolean;
+  revisionPendiente: boolean;
   juego: string;
   autorEmail: string;
 }

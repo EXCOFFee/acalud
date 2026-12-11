@@ -93,13 +93,14 @@ describe('CU-07 · casos de uso del catálogo', () => {
 });
 
 describe('CU-07 · A5 reportar reseña', () => {
-  function uow(estado: 'published' | 'flagged' | null, yaReportada = false) {
+  function uow(estado: 'published' | 'flagged' | null, yaReportada = false, aval = false) {
     const hechos: string[] = [];
     const r: ReportesRepository = {
-      bloquearVisible: async () => (estado === null ? null : { estado }),
+      bloquearVisible: async () => (estado === null ? null : { estado, aval }),
       registrarReporte: async () => (hechos.push('reporte'), !yaReportada),
       marcarReportada: async () => void hechos.push('flagged'),
-      auditar: async (e) => void hechos.push(`audit:${e.motivo}:${e.detalle ?? '-'}`),
+      ocultarPorReporte: async () => void hechos.push('hidden'),
+      auditar: async (e) => void hechos.push(e.accion === 'review_flagged' ? `audit:${e.motivo}:${e.detalle ?? '-'}` : `${e.accion}:${e.antes.aval}->${e.despues.aval}`),
     };
     const u: UnidadDeTrabajoReportes = { transaccion: (fn) => fn(r) };
     return { u, hechos };
@@ -118,6 +119,15 @@ describe('CU-07 · A5 reportar reseña', () => {
     const flag = uow('flagged');
     await new ReportarResena(flag.u).ejecutar({ resenaId: 'r', usuarioId: 'u', motivo: 'ofensivo', detalle: 'insulta' });
     expect(flag.hechos).toEqual(['reporte', 'audit:ofensivo:insulta']);
+  });
+
+  it('V118: datos de menores oculta en el acto (también si ya estaba reportada o tenía aval) y audita la acción automática', async () => {
+    const pub = uow('published', false, true);
+    await new ReportarResena(pub.u).ejecutar({ resenaId: 'r', usuarioId: 'u', motivo: 'datos_menores', detalle: undefined });
+    expect(pub.hechos).toEqual(['reporte', 'hidden', 'review_auto_hidden_minor_data:true->false']);
+    const flag = uow('flagged');
+    await new ReportarResena(flag.u).ejecutar({ resenaId: 'r', usuarioId: 'u', motivo: 'datos_menores', detalle: 'nombra a un alumno' });
+    expect(flag.hechos).toEqual(['reporte', 'hidden', 'review_auto_hidden_minor_data:false->false']);
   });
 
   it('no visible → 404; mismo usuario otra vez → duplicado (V7); "Otro" vacío no toca la base', async () => {

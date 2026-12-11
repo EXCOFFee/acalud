@@ -947,6 +947,8 @@ export interface ContadoresResenas {
   publicadas: number;
   ocultas: number;
   con_aval: number;
+  /** V118: ocultas por un reporte de datos de menores que todavía nadie revisó. */
+  revision_menores: number;
 }
 export interface ResenaAdminFila {
   id: string;
@@ -961,6 +963,7 @@ export interface ResenaAdminFila {
   extracto: string;
   estado: EstadoModeracion;
   aval: boolean;
+  revision_pendiente: boolean;
 }
 export interface FichaResenaAdmin {
   id: string;
@@ -978,6 +981,7 @@ export interface FichaResenaAdmin {
   institucion: { id: string; nombre: string; estado_suscripcion: string | null } | null;
   estado: EstadoModeracion;
   aval: boolean;
+  revision_pendiente: boolean;
   historial: { accion: string; fecha: string; actor: string | null; datos: Record<string, unknown> }[];
   acciones: AccionResena[];
 }

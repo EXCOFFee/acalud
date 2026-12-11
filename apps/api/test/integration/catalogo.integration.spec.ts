@@ -275,7 +275,7 @@ describe('CU-07 · reseñas (paso 7) y reporte (A5)', () => {
   });
 
   it('A5: reportar pasa la reseña a flagged, sigue visible, audita el motivo y admite un reporte por usuario', async () => {
-    const r = await reportar(resena.compra, { motivo: 'datos_menores', detalle: 'Nombra a un alumno.' }, lector.token);
+    const r = await reportar(resena.compra, { motivo: 'ofensivo', detalle: 'Insulta a otra docente.' }, lector.token);
     expect(r.status).toBe(201);
     expect(r.body.mensaje).toBe('Gracias por avisarnos. Un administrador va a revisar la reseña.');
     expect((await ctx.pg.query(`SELECT moderation_status FROM reviews WHERE id = $1`, [resena.compra])).rows[0].moderation_status).toBe('flagged');
@@ -285,8 +285,8 @@ describe('CU-07 · reseñas (paso 7) y reporte (A5)', () => {
         action: 'review_flagged',
         module: 'b2c',
         actor_user_id: lector.id,
-        old_values: { moderation_status: 'published' },
-        new_values: { moderation_status: 'flagged', motivo: 'datos_menores', detalle: 'Nombra a un alumno.' },
+        old_values: { moderation_status: 'published', aval: false },
+        new_values: { moderation_status: 'flagged', aval: false, motivo: 'ofensivo', detalle: 'Insulta a otra docente.' },
       },
     ]);
     const lista = await get(`/juegos/${id.A}/resenas`).set(bearer(lector.token));
@@ -313,5 +313,27 @@ describe('CU-07 · reseñas (paso 7) y reporte (A5)', () => {
     expect(sinDetalle.status).toBe(422);
     expect(sinDetalle.body.errores).toEqual([{ campo: 'detalle', mensaje: 'Contanos brevemente qué problema tiene la reseña.' }]);
     expect((await ctx.pg.query(`SELECT moderation_status FROM reviews WHERE id = $1`, [resena.aval])).rows[0].moderation_status).toBe('published');
+  });
+
+  it('V118: un reporte por datos de menores la oculta al instante, revoca el aval y audita la acción automática', async () => {
+    const r = await reportar(resena.aval, { motivo: 'datos_menores', detalle: 'Nombra a un alumno con su diagnóstico.' }, lector.token);
+    expect(r.status).toBe(201);
+    const fila = await ctx.pg.query(`SELECT moderation_status, is_institutional_badge FROM reviews WHERE id = $1`, [resena.aval]);
+    expect(fila.rows[0]).toEqual({ moderation_status: 'hidden', is_institutional_badge: false });
+    const audit = await ctx.pg.query(`SELECT action, module, actor_user_id, old_values, new_values FROM audit_log WHERE entity_id = $1`, [resena.aval]);
+    expect(audit.rows).toEqual([
+      {
+        action: 'review_auto_hidden_minor_data',
+        module: 'b2c',
+        actor_user_id: lector.id,
+        old_values: { moderation_status: 'published', aval: true },
+        new_values: { moderation_status: 'hidden', aval: false, motivo: 'datos_menores', detalle: 'Nombra a un alumno con su diagnóstico.' },
+      },
+    ]);
+    const lista = await get(`/juegos/${id.A}/resenas`);
+    expect(ids(lista.body)).not.toContain(resena.aval);
+    // Ya no está visible: otro reporte responde 404 como cualquier reseña oculta.
+    const otro = await b2b.cuenta();
+    expect((await reportar(resena.aval, { motivo: 'spam' }, otro.token)).status).toBe(404);
   });
 });

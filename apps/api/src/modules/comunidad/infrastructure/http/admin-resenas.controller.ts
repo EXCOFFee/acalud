@@ -65,7 +65,13 @@ export class AdminResenasController {
       tamanio: q.tamanio,
     });
     return {
-      contadores: { reportadas: r.contadores.reportadas, publicadas: r.contadores.publicadas, ocultas: r.contadores.ocultas, con_aval: r.contadores.conAval },
+      contadores: {
+        reportadas: r.contadores.reportadas,
+        publicadas: r.contadores.publicadas,
+        ocultas: r.contadores.ocultas,
+        con_aval: r.contadores.conAval,
+        revision_menores: r.contadores.revisionMenores,
+      },
       datos: r.datos.map((x) => ({
         id: x.id,
         numero: x.numero,
@@ -79,6 +85,7 @@ export class AdminResenasController {
         extracto: x.extracto,
         estado: x.estado,
         aval: x.aval,
+        revision_pendiente: x.revisionPendiente,
       })),
       paginacion: { pagina: q.pagina, tamanio: q.tamanio, total: r.total },
       atajos_motivo: ATAJOS_MOTIVO,
@@ -106,6 +113,7 @@ export class AdminResenasController {
         institucion: d.institucion && { id: d.institucion.id, nombre: d.institucion.nombre, estado_suscripcion: d.institucion.estadoSuscripcion },
         estado: d.estado,
         aval: d.aval,
+        revision_pendiente: d.revisionPendiente,
         historial: d.historial.map((h) => ({ accion: h.accion, fecha: h.fecha.toISOString(), actor: h.actor, datos: h.datos })),
         acciones: d.acciones,
       };

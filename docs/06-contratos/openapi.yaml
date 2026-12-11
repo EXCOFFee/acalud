@@ -865,6 +865,8 @@ paths:
       description: >
         La reseña pasa a `flagged` y sigue visible hasta que el Administrador decide (V7, CU-35).
         Un reporte por usuario. El motivo (V40) queda en la auditoría `review_flagged` (módulo b2c).
+        V118: con motivo `datos_menores` la reseña se oculta en el acto (hidden, sin aval) y se audita
+        `review_auto_hidden_minor_data`; queda pendiente de revisión en la bandeja del Administrador.
       operationId: reportarResena
       parameters:
         - name: resena_id
@@ -5272,17 +5274,18 @@ paths:
                 properties:
                   contadores:
                     type: object
-                    required: [reportadas, publicadas, ocultas, con_aval]
+                    required: [reportadas, publicadas, ocultas, con_aval, revision_menores]
                     properties:
                       reportadas: { type: integer }
                       publicadas: { type: integer }
                       ocultas: { type: integer }
                       con_aval: { type: integer }
+                      revision_menores: { type: integer, description: 'V118: ocultas por datos de menores sin revisar.' }
                   datos:
                     type: array
                     items:
                       type: object
-                      required: [id, numero, fecha, juego, editorial, autor, fuente, nivel, calificacion, extracto, estado, aval]
+                      required: [id, numero, fecha, juego, editorial, autor, fuente, nivel, calificacion, extracto, estado, aval, revision_pendiente]
                       properties:
                         id: { type: string, format: uuid }
                         numero: { type: integer, description: 'Número correlativo (decisión V27)' }
@@ -5296,6 +5299,7 @@ paths:
                         extracto: { type: string }
                         estado: { type: string, enum: [flagged, published, hidden] }
                         aval: { type: boolean }
+                        revision_pendiente: { type: boolean, description: 'V118: oculta por un reporte de datos de menores, sin revisar. Van primero.' }
                   paginacion:
                     type: object
                     required: [pagina, tamanio, total]
@@ -5324,7 +5328,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [id, numero, creada, editada, juego, editorial, calificacion, nivel, comentario, autor, fuente, orden, institucion, estado, aval, historial, acciones]
+                required: [id, numero, creada, editada, juego, editorial, calificacion, nivel, comentario, autor, fuente, orden, institucion, estado, aval, revision_pendiente, historial, acciones]
                 properties:
                   id: { type: string, format: uuid }
                   numero: { type: integer }
@@ -5358,6 +5362,7 @@ paths:
                       estado_suscripcion: { type: [string, 'null'] }
                   estado: { type: string, enum: [flagged, published, hidden] }
                   aval: { type: boolean }
+                  revision_pendiente: { type: boolean }
                   historial:
                     type: array
                     items:
@@ -5419,7 +5424,8 @@ paths:
       description: >
         Exige un motivo de 10 a 500 caracteres. Pasa la reseña a hidden y revoca el aval en el mismo
         UPDATE (RN-35.1), sin tocar texto ni puntaje (RN-06). Audita review_hidden con el motivo en el
-        módulo backoffice y avisa al autor por correo (resena_ocultada).
+        módulo backoffice y avisa al autor por correo (resena_ocultada). V118: también confirma el
+        ocultamiento automático por datos de menores (la reseña ya está hidden y revision_pendiente).
       operationId: ocultarResenaAdmin
       parameters:
         - { name: resena_id, in: path, required: true, schema: { type: string, format: uuid } }

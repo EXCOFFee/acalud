@@ -15,6 +15,14 @@ export const MOTIVOS_REPORTE: Record<MotivoReporte, string> = {
   otro: 'Otro',
 };
 
+/**
+ * V118 · RN-02 (Ley 25.326 y Ley 26.061): si alguien avisa que la reseña expone datos de un menor, el daño
+ * de dejarla visible es mayor que el de ocultarla por error. Se oculta al instante y queda pendiente de revisión
+ * hasta que un admin la restituya o confirme el ocultamiento (CU-35).
+ */
+export const ocultaAlReportar = (motivo: MotivoReporte): boolean => motivo === 'datos_menores';
+export const ACCION_AUTO_OCULTA = 'review_auto_hidden_minor_data';
+
 export const DETALLE_MAX = 300;
 export const MENSAJE_DETALLE_OBLIGATORIO = 'Contanos brevemente qué problema tiene la reseña.';
 export const MENSAJE_REPORTE_DUPLICADO = 'Ya reportaste esta reseña. Un administrador la va a revisar.';

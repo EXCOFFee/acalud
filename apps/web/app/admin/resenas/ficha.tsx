@@ -4,7 +4,7 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { Alerta, Boton, Dialogo, EstadoCarga, Insignia } from '@/components/ui';
 import { api, ApiError, type FichaResenaAdmin } from '@/lib/api';
 import { fechaHora } from '@/lib/cotizaciones';
-import { ESTADOS_RESENA, FUENTES, HITOS_RESENA, MENSAJE_MOTIVO_CORTO, MOTIVO_MAX, MOTIVO_MIN } from './estados';
+import { ESTADOS_RESENA, ETIQUETA_REVISION_MENORES, FUENTES, HITOS_RESENA, MENSAJE_MOTIVO_CORTO, MOTIVO_MAX, MOTIVO_MIN } from './estados';
 
 type Modal = 'publicar' | 'ocultar' | 'aval' | null;
 
@@ -120,6 +120,7 @@ export function FichaResena({ id, atajos, onCerrar, onCambio }: { id: string; at
             <dt>Estado</dt>
             <dd style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
               <Insignia variante={ESTADOS_RESENA[f.estado].variante}>{ESTADOS_RESENA[f.estado].etiqueta}</Insignia>
+              {f.revision_pendiente ? <Insignia variante="marca">{ETIQUETA_REVISION_MENORES}</Insignia> : null}
               {f.aval ? <Insignia variante="marca">Aval Institucional</Insignia> : null}
             </dd>
             <dt>Juego</dt>
@@ -174,7 +175,7 @@ export function FichaResena({ id, atajos, onCerrar, onCambio }: { id: string; at
             ) : null}
             {puede('ocultar') ? (
               <Boton variante="peligro" onClick={() => abrir('ocultar')}>
-                Ocultar Reseña
+                {f.revision_pendiente ? 'Confirmar ocultamiento' : 'Ocultar Reseña'}
               </Boton>
             ) : null}
           </div>
@@ -227,8 +228,11 @@ export function FichaResena({ id, atajos, onCerrar, onCambio }: { id: string; at
       </Dialogo>
 
       {/* Pasos 6–8 / A6: ocultar con motivo obligatorio; los atajos completan el texto (V28). */}
-      <Dialogo abierto={modal === 'ocultar'} onCerrar={() => setModal(null)} titulo="Ocultar la reseña">
+      <Dialogo abierto={modal === 'ocultar'} onCerrar={() => setModal(null)} titulo={f?.revision_pendiente ? 'Confirmar el ocultamiento' : 'Ocultar la reseña'}>
         <form noValidate onSubmit={(e) => void ocultar(e)}>
+          {f?.revision_pendiente ? (
+            <p>La reseña ya está oculta porque alguien reportó datos de menores. Al confirmar queda registrado tu motivo y le avisamos al autor. Si el reporte no corresponde, cerrá este diálogo y usá Restituir.</p>
+          ) : null}
           <p>Deja de verse en el catálogo público y de contar en la calificación del juego{f?.aval ? '; también se revoca su Aval Institucional' : ''}. Le avisamos al autor con el motivo. El texto y el puntaje no se modifican.</p>
           {atajos.length > 0 ? (
             <fieldset style={{ border: 0, padding: 0, margin: '0 0 0.8rem' }}>
