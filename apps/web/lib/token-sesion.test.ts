@@ -8,19 +8,27 @@ const keystore = new Map<string, string>();
 const falla = { get: false, set: false };
 
 vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => nativo.valor } }));
-vi.mock('@aparajita/capacitor-secure-storage', () => ({
-  SecureStorage: {
-    get: vi.fn(async (k: string) => {
+vi.mock('@aparajita/capacitor-secure-storage', () => {
+  const metodos: Record<string, (...a: never[]) => Promise<unknown>> = {
+    get: async (k: string) => {
       if (falla.get) throw new Error('clave del Keystore inválida');
       return keystore.get(k) ?? null;
-    }),
-    set: vi.fn(async (k: string, v: string) => {
+    },
+    set: async (k: string, v: string) => {
       if (falla.set) throw new Error('Keystore no disponible');
       keystore.set(k, v);
-    }),
-    remove: vi.fn(async (k: string) => keystore.delete(k)),
-  },
-}));
+    },
+    remove: async (k: string) => keystore.delete(k),
+  };
+  // V125: como el `registerPlugin` real de Capacitor, el plugin es un Proxy que devuelve un método
+  // para CUALQUIER propiedad, también `then`. Un `then` así nunca llama a resolve: si el código
+  // devuelve el plugin desde una función async, la promesa queda colgada para siempre.
+  const SecureStorage = new Proxy(
+    {},
+    { get: (_, prop: string) => metodos[prop] ?? (async () => Promise.reject(new Error(`SecureStorage.${prop}() no implementado`))) },
+  );
+  return { SecureStorage };
+});
 
 const local = new Map<string, string>();
 vi.stubGlobal('localStorage', {

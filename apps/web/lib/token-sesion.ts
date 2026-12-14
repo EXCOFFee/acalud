@@ -29,9 +29,25 @@ export const usaBearer = (): boolean => ES_MOVIL || esNativo();
 let enMemoria: string | null = null;
 let carga: Promise<string | null> | null = null;
 
-async function almacen() {
+interface Almacen {
+  get(clave: string): Promise<unknown>;
+  set(clave: string, valor: string): Promise<void>;
+  remove(clave: string): Promise<unknown>;
+}
+
+/**
+ * V125 · Nunca devolver el plugin mismo desde una función async: `registerPlugin` de Capacitor
+ * entrega un Proxy que responde a CUALQUIER propiedad, también a `then`. Al resolver la promesa,
+ * JavaScript ve ese `then`, lo llama y espera un resolve que nunca llega: la APK quedaba colgada en
+ * «Cargando tus escuelas…» antes de mandar el primer pedido. Se devuelve un objeto común.
+ */
+async function almacen(): Promise<Almacen> {
   const { SecureStorage } = await import('@aparajita/capacitor-secure-storage');
-  return SecureStorage;
+  return {
+    get: (clave) => SecureStorage.get(clave),
+    set: (clave, valor) => SecureStorage.set(clave, valor),
+    remove: (clave) => SecureStorage.remove(clave),
+  };
 }
 
 function borrarDeLocalStorage(): void {
