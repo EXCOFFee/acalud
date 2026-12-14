@@ -40,6 +40,8 @@ const TARJETA = `p.id, p.name AS nombre, p.image_url AS imagen_url,
   e.id AS editorial_id, e.name AS editorial_nombre, e.slug AS editorial_slug,
   (SELECT coalesce(json_agg(l.name ORDER BY l.display_order), '[]'::json)
      FROM product_levels pl JOIN levels l ON l.id = pl.level_id WHERE pl.product_id = p.id) AS niveles,
+  (SELECT coalesce(json_agg(m.name ORDER BY m.name), '[]'::json)
+     FROM product_subjects pm JOIN subjects m ON m.id = pm.subject_id WHERE pm.product_id = p.id) AS materias,
   (SELECT coalesce(json_agg(s.name ORDER BY s.name), '[]'::json)
      FROM product_soft_skills ps JOIN soft_skills s ON s.id = ps.soft_skill_id WHERE ps.product_id = p.id) AS habilidades,
   p.min_age AS edad_min, p.max_age AS edad_max, p.min_players AS jugadores_min, p.max_players AS jugadores_max,
@@ -64,6 +66,7 @@ interface FilaTarjeta {
   editorial_nombre: string | null;
   editorial_slug: string | null;
   niveles: string[];
+  materias: string[];
   habilidades: string[];
   edad_min: number | null;
   edad_max: number | null;
@@ -85,6 +88,7 @@ function tarjeta(f: FilaTarjeta): JuegoResumen {
     imagen_url: f.imagen_url,
     editorial: f.editorial_id === null ? null : { id: f.editorial_id, nombre: f.editorial_nombre ?? '', slug: f.editorial_slug },
     niveles: f.niveles,
+    materias: f.materias,
     habilidades: f.habilidades,
     edad_min: f.edad_min,
     edad_max: f.edad_max,

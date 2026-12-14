@@ -6722,7 +6722,7 @@ components:
 
     JuegoResumen:
       type: object
-      required: [id, nombre, imagen_url, editorial, niveles, habilidades, edad_min, edad_max, jugadores_min, jugadores_max, duracion_minutos, calificacion, precio, descuento_volumen, con_stock]
+      required: [id, nombre, imagen_url, editorial, niveles, materias, habilidades, edad_min, edad_max, jugadores_min, jugadores_max, duracion_minutos, calificacion, precio, descuento_volumen, con_stock]
       properties:
         id: { type: string, format: uuid }
         nombre: { type: string }
@@ -6737,6 +6737,7 @@ components:
                 nombre: { type: string }
                 slug: { type: [string, 'null'] }
         niveles: { type: array, items: { type: string } }
+        materias: { type: array, items: { type: string }, description: 'V126: materias del juego (la web dibuja la tapa con la primera)' }
         habilidades: { type: array, items: { type: string } }
         edad_min: { type: [integer, 'null'] }
         edad_max: { type: [integer, 'null'] }

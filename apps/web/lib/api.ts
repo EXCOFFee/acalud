@@ -203,6 +203,8 @@ export interface JuegoResumen {
   imagen_url: string | null;
   editorial: { id: string; nombre: string; slug: string | null } | null;
   niveles: string[];
+  /** V126: con la primera se elige el dibujo de la tapa. */
+  materias: string[];
   habilidades: string[];
   edad_min: number | null;
   edad_max: number | null;

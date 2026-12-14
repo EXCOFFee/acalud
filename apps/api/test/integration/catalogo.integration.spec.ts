@@ -99,6 +99,7 @@ describe('CU-07 · listado (pasos 2–5)', () => {
       imagen_url: null,
       editorial: { id: id.E1, nombre: 'Editorial Zeta', slug: 'editorial-zeta' },
       niveles: ['Primaria', 'Secundaria'],
+      materias: ['Matemática'], // V126: la web dibuja la tapa según la materia
       habilidades: ['Pensamiento crítico'],
       edad_min: 8,
       edad_max: 12,

@@ -57,6 +57,8 @@ export interface JuegoResumen {
   imagen_url: string | null;
   editorial: EditorialResumen | null;
   niveles: string[];
+  /** V126: la tarjeta dibuja su tapa según la materia. */
+  materias: string[];
   habilidades: string[];
   edad_min: number | null;
   edad_max: number | null;
