@@ -45,7 +45,53 @@ async function web() {
   await png(componer({ fondo: VIOLETA, escala: 0.66 }), 180, join(raiz, 'app', 'apple-icon.png'));
 }
 
-const accion = { web };
+/** Densidades de Android: factor sobre 1 dp. */
+const DENSIDADES = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
+
+/** Splash: fondo violeta a sangre y el logo blanco centrado, al 30 % del lado corto. */
+const splash = (ancho, alto) => {
+  const lado = Math.min(ancho, alto) * 0.3;
+  const x = (ancho - lado) / 2;
+  const y = (alto - lado) / 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ancho} ${alto}"><rect width="${ancho}" height="${alto}" fill="${VIOLETA}"/><path transform="translate(${x} ${y}) scale(${lado / 100})" fill="${BLANCO}" fill-rule="evenodd" d="${trazo}"/></svg>`;
+};
+
+/** Mismos tamaños que dejó Capacitor: genérico, vertical y horizontal por densidad. */
+const SPLASHES = {
+  drawable: [480, 320],
+  'drawable-port-mdpi': [320, 480],
+  'drawable-port-hdpi': [480, 800],
+  'drawable-port-xhdpi': [720, 1280],
+  'drawable-port-xxhdpi': [960, 1600],
+  'drawable-port-xxxhdpi': [1280, 1920],
+  'drawable-land-mdpi': [480, 320],
+  'drawable-land-hdpi': [800, 480],
+  'drawable-land-xhdpi': [1280, 720],
+  'drawable-land-xxhdpi': [1600, 960],
+  'drawable-land-xxxhdpi': [1920, 1280],
+};
+
+async function android() {
+  const res = join(raiz, 'android', 'app', 'src', 'main', 'res');
+  const circulo = componer({ escala: 0.62 }).replace('<path', `<circle cx="50" cy="50" r="50" fill="${VIOLETA}"/><path`);
+  for (const [densidad, f] of Object.entries(DENSIDADES)) {
+    const dir = join(res, `mipmap-${densidad}`);
+    // Ícono adaptativo (Android 8+): capa delantera de 108 dp con el logo dentro de la zona
+    // segura de 66 dp; el fondo violeta lo pone @color/ic_launcher_background.
+    await png(componer({ escala: 0.5 }), 108 * f, join(dir, 'ic_launcher_foreground.png'));
+    // Android 7 o anterior: ícono cuadrado redondeado y versión redonda, de 48 dp.
+    await png(componer({ fondo: VIOLETA, radio: 18, escala: 0.7 }), 48 * f, join(dir, 'ic_launcher.png'));
+    await png(circulo, 48 * f, join(dir, 'ic_launcher_round.png'));
+  }
+  for (const [carpeta, [ancho, alto]] of Object.entries(SPLASHES)) {
+    await sharp(Buffer.from(splash(ancho, alto)))
+      .resize(ancho, alto)
+      .png({ compressionLevel: 9 })
+      .toFile(join(res, carpeta, 'splash.png'));
+  }
+}
+
+const accion = { web, android };
 const pedidos = process.argv.slice(2);
 for (const nombre of pedidos.length ? pedidos : Object.keys(accion)) {
   if (!accion[nombre]) throw new Error(`Destino desconocido: ${nombre}`);
