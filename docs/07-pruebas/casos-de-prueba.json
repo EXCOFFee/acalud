@@ -1,7 +1,7 @@
 {
   "titulo": "Acalud — Casos de prueba de los 37 casos de uso v2",
-  "version": "V121",
-  "fecha": "2026-12-11",
+  "version": "V124",
+  "fecha": "2026-12-14",
   "norma": "Estructura de caso según ISO/IEC/IEEE 29119-3 (antes IEEE 829): identificador, objetivo, precondiciones, datos de prueba, pasos, resultado esperado, trazabilidad y resultado obtenido.",
   "entorno": {
     "web": "https://acalud-web.vercel.app",
@@ -329,6 +329,15 @@
       "pasos": ["Abrir ambas fichas y bajar a Reseñas."],
       "esperado": ["La reseña con aval aparece primera.", "La reseña oculta no se muestra."],
       "trazas": [["catalogo", "RN-07.2 + V7: publicadas y reportadas, primero el Aval Institucional y después las más recientes; nunca las ocultas"]]
+    },
+    {
+      "id": "CP-07-E", "cu": "CU-07", "flujo": "A5 · V118", "tipo": "seguridad", "prioridad": "Alta",
+      "titulo": "Un reporte por datos de menores oculta la reseña al instante",
+      "pre": ["Sesión con comprador2@demo.acalud.test.", "Una reseña publicada de otro usuario (por ejemplo, la de «Mapa Vivo de la Argentina», que tiene Aval Institucional)."],
+      "datos": ["Motivo del reporte: «Expone datos de menores»."],
+      "pasos": ["Abrir la ficha del juego y bajar a Reseñas.", "Reportar la reseña eligiendo el motivo «Expone datos de menores»."],
+      "esperado": ["La reseña deja de verse en la ficha en ese momento, sin esperar al admin.", "Si tenía Aval Institucional, lo pierde.", "Queda auditada como acción automática y pasa a la bandeja del admin (CP-35-D)."],
+      "trazas": [["catalogo", "V118: un reporte por datos de menores la oculta al instante, revoca el aval y audita la acción automática"]]
     },
     {
       "id": "CP-08-A", "cu": "CU-08", "flujo": "Principal", "tipo": "positivo", "prioridad": "Media",
@@ -1149,6 +1158,24 @@
       "pasos": ["Intentar otorgarle el aval."],
       "esperado": ["No se ofrece ni se acepta."],
       "trazas": [["uModeracion", "RN-35.1: aval solo publicada + B2B + institución"], ["adminResenas", "A4 / A5 / RN-35.1: aval solo a publicada B2B; revocar; concurrencia"]]
+    },
+    {
+      "id": "CP-35-D", "cu": "CU-35", "flujo": "V118", "tipo": "positivo", "prioridad": "Alta",
+      "titulo": "Confirmar el ocultamiento de una reseña con datos de menores",
+      "pre": ["Sesión con admin@demo.acalud.test.", "Una reseña ocultada por un reporte de datos de menores (hacer antes CP-07-E)."],
+      "datos": ["Motivo de moderación."],
+      "pasos": ["Entrar a /admin/resenas.", "Abrir la reseña del grupo «Ocultas por datos de menores» y confirmar el ocultamiento con motivo."],
+      "esperado": ["Ese grupo aparece primero en la bandeja, con su contador.", "La reseña queda oculta en forma definitiva, se audita y se avisa al autor."],
+      "trazas": [["adminResenas", "van primero en la bandeja con su contador; el admin confirma el ocultamiento con motivo y avisa al autor"]]
+    },
+    {
+      "id": "CP-35-E", "cu": "CU-35", "flujo": "V118", "tipo": "positivo", "prioridad": "Media",
+      "titulo": "Restituir una reseña ocultada por un reporte infundado",
+      "pre": ["Sesión con admin@demo.acalud.test.", "Una reseña ocultada por un reporte de datos de menores que no tenía datos de menores."],
+      "datos": ["—"],
+      "pasos": ["Entrar a /admin/resenas, abrir la reseña y restituirla."],
+      "esperado": ["Vuelve a publicada, se cierra la revisión y sale del grupo «Ocultas por datos de menores»."],
+      "trazas": [["adminResenas", "restituir una ocultada por datos de menores la vuelve a publicar y cierra la revisión"]]
     },
     {
       "id": "CP-36-A", "cu": "CU-36", "flujo": "Principal", "tipo": "positivo", "prioridad": "Media",
