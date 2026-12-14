@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Boton, EstadoCarga, EstadoError, EstadoVacio, IconoFavorito, Insignia, Tabs, useToast } from '@/components/ui';
 import { FAVORITO_ELIMINADO, FAVORITO_ERROR } from '@/components/favorito-boton';
 import { precioARS, SiteNav } from '@/components/site-nav';
-import { TileProducto } from '@/components/tile-producto';
+import { TapaJuego } from '@/components/tapa-juego';
 import { juegosTexto, ROTULO_ALIADA, ROTULO_PROPIA } from '@/app/editoriales/formato';
 import { api, ApiError, type FavoritoResumen } from '@/lib/api';
 import { agregarAlCarrito as agregarJuego, interpretarFallo } from '@/lib/carrito';
@@ -111,7 +111,7 @@ export default function FavoritosPage() {
               <img className="fav-item__img" src={f.imagen_url} alt="" loading="lazy" />
             ) : (
               <div className="thumb fav-item__img">
-                <TileProducto semilla={f.item_id} />
+                <TapaJuego semilla={f.item_id} />
               </div>
             )}
             <div className="fav-item__cuerpo">
@@ -153,7 +153,7 @@ export default function FavoritosPage() {
               <img className="fav-item__img fav-item__img--logo" src={f.imagen_url} alt={`Logotipo de ${f.titulo}`} loading="lazy" />
             ) : (
               <div className="thumb fav-item__img">
-                <TileProducto semilla={f.item_id} />
+                <TapaJuego semilla={f.item_id} />
               </div>
             )}
             <div className="fav-item__cuerpo">

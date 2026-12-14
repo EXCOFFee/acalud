@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { BotonFavorito } from '@/components/favorito-boton';
 import { precioARS } from '@/components/site-nav';
-import { TileProducto } from '@/components/tile-producto';
+import { TapaJuego } from '@/components/tapa-juego';
 import { promedioTexto, rango, resenasTexto, SIN_STOCK } from '@/app/catalogo/formato';
 import type { JuegoResumen } from '@/lib/api';
 
@@ -46,7 +46,7 @@ export function TarjetaJuego({
         <img className="tarjeta-juego__img" src={juego.imagen_url} alt="" loading="lazy" />
       ) : (
         <div className="thumb tarjeta-juego__img">
-          <TileProducto semilla={juego.id} />
+          <TapaJuego semilla={juego.id} materias={juego.materias} />
         </div>
       )}
       <header className="tarjeta-juego__cabecera">

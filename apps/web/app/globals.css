@@ -919,6 +919,17 @@ a {
   height: 100%;
   object-fit: cover;
 }
+/* V127: la tapa ilustrada va siempre en 16:10, su proporción (en 4:3 o 1:1 se cortaban la pista y los
+   puntos). `div.` le gana a `.ficha .thumb` y `.carrito__img`, que fijan otra proporción para las fotos. */
+div.thumb:has(> .tapa-juego) {
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+}
+.thumb > .tapa-juego {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 .juego .thumb {
   aspect-ratio: 16 / 10;
 }

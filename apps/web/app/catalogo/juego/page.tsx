@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Alerta, Boton, Dialogo, EstadoCarga, EstadoError, Insignia, useToast } from '@/components/ui';
 import { BotonFavorito } from '@/components/favorito-boton';
 import { CotizadorEnvio } from '@/components/cotizador-envio';
-import { TileProducto } from '@/components/tile-producto';
+import { TapaJuego } from '@/components/tapa-juego';
 import { Estrellas, TarjetaJuego } from '@/components/tarjeta-juego';
 import { FormularioResena } from '@/components/formulario-resena';
 import { precioARS, SiteNav } from '@/components/site-nav';
@@ -257,7 +257,7 @@ export default function FichaJuegoPage() {
                 </div>
               ) : (
                 <div className="thumb">
-                  <TileProducto semilla={juego.id} />
+                  <TapaJuego semilla={juego.id} materias={juego.materias.map((m) => m.nombre)} />
                 </div>
               )}
 

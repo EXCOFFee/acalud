@@ -6,7 +6,7 @@ import { Alerta, Boton, EstadoCarga, EstadoError, EstadoVacio, IconoCarrito, Ins
 import { BotonFavorito } from '@/components/favorito-boton';
 import { CotizadorEnvio } from '@/components/cotizador-envio';
 import { precioARS, SiteNav } from '@/components/site-nav';
-import { TileProducto } from '@/components/tile-producto';
+import { TapaJuego } from '@/components/tapa-juego';
 import { api, type CarritoView, type FavoritoResumen, type LineaCarrito, type OpcionEnvio } from '@/lib/api';
 import {
   type FalloCarrito,
@@ -152,7 +152,7 @@ export default function CarritoPage() {
                       <img className="carrito__img" src={l.imagen_url} alt="" loading="lazy" />
                     ) : (
                       <div className="thumb carrito__img">
-                        <TileProducto semilla={l.juego_id} />
+                        <TapaJuego semilla={l.juego_id} />
                       </div>
                     )}
 
