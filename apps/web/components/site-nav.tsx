@@ -23,6 +23,7 @@ import {
   limpiarMemoriaDePestana,
   tomarAvisoSalida,
 } from '@/lib/sesion-local';
+import { LogoAcalud } from '@/components/marca';
 
 /** Texto de la etiqueta del carrito: con unidades, también para lectores de pantalla (CU-10 paso 9). */
 function etiquetaCarrito(cantidad: number): string {
@@ -248,7 +249,7 @@ export function SiteNav() {
             <IconoAtras size={22} />
           </button>
           <Link className="marca" href="/" style={{ textDecoration: 'none' }}>
-            <span className="marca__ficha" aria-hidden="true" />
+            <LogoAcalud />
             Acalud
           </Link>
         </div>

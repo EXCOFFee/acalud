@@ -3,6 +3,7 @@ import { PistaTablero } from '@/components/pista-tablero';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { IrA } from '@/components/guarda-movil';
 import { ES_MOVIL, INICIO_MOVIL } from '@/lib/plataforma';
+import { LogoAcalud } from '@/components/marca';
 
 export default function Home() {
   // ADR-006 (V99): la APK no tiene portada de la tienda; arranca en el inicio del Módulo B.
@@ -11,7 +12,7 @@ export default function Home() {
     <>
       <header className="nav">
         <span className="marca">
-          <span className="marca__ficha" aria-hidden="true" />
+          <LogoAcalud />
           Acalud
         </span>
         <div className="nav__acciones">

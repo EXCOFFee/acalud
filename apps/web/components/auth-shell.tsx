@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { IconoAtras } from '@/components/ui';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { LogoAcalud } from '@/components/marca';
 
 interface AuthShellProps {
   titulo: string;
@@ -41,7 +42,7 @@ export function AuthShell({ titulo, bajada, children, pie }: AuthShellProps) {
               justifyContent: 'center',
               background: 'transparent',
               border: 'none',
-              color: 'var(--superficie)',
+              color: 'currentColor',
               cursor: 'pointer',
               padding: '0.4rem',
             }}
@@ -60,7 +61,7 @@ export function AuthShell({ titulo, bajada, children, pie }: AuthShellProps) {
           ))}
         </div>
         <Link href="/" className="marca">
-          <span className="marca__ficha" aria-hidden="true" />
+          <LogoAcalud />
           Acalud
         </Link>
         <div className="auth__lema">
