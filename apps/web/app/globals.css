@@ -3523,26 +3523,78 @@ main:focus {
   display: inline-block;
   padding: 0.5rem 0.2rem;
 }
-/* V131: en la web el pie suma la marca y los enlaces del sitio, arriba de los legales. */
+/* V131: en la web el pie suma la marca y los enlaces del sitio, arriba de los legales.
+   V134: columnas con subtítulo (Tienda, Escuelas, Contacto) y redes con íconos. */
 .pie-legal__sitio {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1.5rem 2rem;
   max-inline-size: 68rem;
   margin: 0 auto 1rem;
-  padding-block-end: 1rem;
+  padding-block: 0.5rem 1.5rem;
   border-block-end: 1px solid var(--borde);
   font-size: 0.95rem;
+  text-align: start;
 }
-.pie-legal .pie-legal__sitio nav {
-  margin: 0;
+@media (min-width: 900px) {
+  .pie-legal__sitio {
+    grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+  }
+}
+.pie-legal__marca p {
+  margin: 0.35rem 0 0.6rem;
+  max-inline-size: 26ch;
 }
 .pie-legal a.marca {
   display: inline-flex;
   padding: 0.3rem 0;
   font-size: 1.15rem;
+}
+.pie-legal .pie-legal__columna {
+  display: block;
+  margin: 0;
+}
+.pie-legal__columna h2 {
+  margin: 0 0 0.35rem;
+  font-size: 0.95rem;
+  color: var(--tinta);
+}
+.pie-legal__columna ul,
+.pie-legal__redes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pie-legal__columna li {
+  padding-block: 0.1rem;
+}
+.pie-legal__columna li:not(:has(a)) {
+  padding-block: 0.5rem;
+}
+.pie-legal .pie-legal__columna a {
+  padding-inline: 0;
+  overflow-wrap: anywhere;
+}
+.pie-legal__redes {
+  display: flex;
+  gap: 0.25rem;
+  margin-inline-start: -0.6rem;
+}
+.pie-legal .pie-legal__redes a {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  padding: 0;
+  border-radius: 999px;
+  color: var(--tinta-suave);
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+.pie-legal .pie-legal__redes a:hover {
+  color: var(--tinta);
+  background-color: var(--superficie-2);
 }
 
 /* ============================ V131 · Portada ============================ */

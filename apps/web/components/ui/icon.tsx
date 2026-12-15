@@ -416,3 +416,51 @@ export function PipsDado({
     </span>
   );
 }
+
+/* V134: redes y contacto del pie. Glifos simples con el mismo trazo del set (no son los logos oficiales). */
+export function IconoInstagram(props: IconoProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="4" y="4" width="16" height="16" rx="4.5" />
+      <circle cx="12" cy="12" r="3.6" />
+      <circle cx="16.6" cy="7.4" r="0.9" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function IconoLinkedin(props: IconoProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <path d="M8.5 10.5v5.5" />
+      <circle cx="8.5" cy="7.8" r="0.9" fill="currentColor" stroke="none" />
+      <path d="M12 16v-5.5M12 13a2.5 2.5 0 0 1 5 0v3" />
+    </svg>
+  );
+}
+
+export function IconoYoutube(props: IconoProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="3" y="6" width="18" height="12" rx="3.5" />
+      <path d="m10.5 9.5 4 2.5-4 2.5z" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function IconoCorreo(props: IconoProps) {
+  return (
+    <svg {...base(props)}>
+      <rect x="3.5" y="5.5" width="17" height="13" rx="2.5" />
+      <path d="m4.5 7 7.5 6 7.5-6" />
+    </svg>
+  );
+}
+
+export function IconoTelefono(props: IconoProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M6.5 4h3l1.5 4-2 1.3a10 10 0 0 0 5.7 5.7l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A16 16 0 0 1 4.5 6.2 2 2 0 0 1 6.5 4Z" />
+    </svg>
+  );
+}
