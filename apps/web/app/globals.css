@@ -3507,7 +3507,7 @@ main:focus {
 }
 .pie-legal {
   border-top: 1px solid var(--borde);
-  padding: 1.2rem 1rem 1.6rem;
+  padding: 1.6rem clamp(1rem, 4vw, 2.5rem) 1.6rem;
   text-align: center;
   color: var(--tinta-suave);
   font-size: 0.85rem;
@@ -3522,6 +3522,259 @@ main:focus {
 .pie-legal a {
   display: inline-block;
   padding: 0.5rem 0.2rem;
+}
+/* V131: en la web el pie suma la marca y los enlaces del sitio, arriba de los legales. */
+.pie-legal__sitio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1.5rem;
+  max-inline-size: 68rem;
+  margin: 0 auto 1rem;
+  padding-block-end: 1rem;
+  border-block-end: 1px solid var(--borde);
+  font-size: 0.95rem;
+}
+.pie-legal .pie-legal__sitio nav {
+  margin: 0;
+}
+.pie-legal a.marca {
+  display: inline-flex;
+  padding: 0.3rem 0;
+  font-size: 1.15rem;
+}
+
+/* ============================ V131 · Portada ============================ */
+.portada > .contenedor,
+.portada__escuelas > .contenedor {
+  padding-block: 0;
+}
+.portada > .portada__hero {
+  display: grid;
+  gap: clamp(2rem, 5vw, 3.5rem);
+  align-items: center;
+  padding-block: clamp(2.25rem, 7vh, 4.75rem) clamp(0.5rem, 2vh, 1.5rem);
+}
+@media (min-width: 900px) {
+  .portada > .portada__hero {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  }
+}
+.portada__texto h1 {
+  font-size: clamp(2.3rem, 6vw, 3.6rem);
+  max-inline-size: 15ch;
+  margin: 0;
+  text-wrap: balance;
+}
+.portada__frase {
+  font-size: 1.1rem;
+  color: var(--tinta-suave);
+  max-inline-size: 46ch;
+  margin: 0.9rem 0 0;
+}
+.portada__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  margin-top: 1.6rem;
+}
+/* Tres cajas de juego apoyadas sobre la mesa: decorativo, y quietas si se pide menos movimiento. */
+.portada__collage {
+  position: relative;
+  inline-size: min(100%, 30rem);
+  aspect-ratio: 6 / 5;
+  justify-self: center;
+}
+.portada__caja {
+  position: absolute;
+  inline-size: 64%;
+  border-radius: var(--r-lg);
+  box-shadow: var(--sombra);
+}
+.portada__caja:nth-child(1) {
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  rotate: -5deg;
+}
+.portada__caja:nth-child(2) {
+  inset-block-start: 24%;
+  inset-inline-end: 0;
+  rotate: 4deg;
+  z-index: 1;
+}
+.portada__caja:nth-child(3) {
+  inset-block-end: 2%;
+  inset-inline-start: 10%;
+  rotate: -1.5deg;
+  z-index: 2;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .portada__caja {
+    animation: caja-apoyada 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .portada__caja:nth-child(2) {
+    animation-delay: 0.08s;
+  }
+  .portada__caja:nth-child(3) {
+    animation-delay: 0.16s;
+  }
+}
+@keyframes caja-apoyada {
+  from {
+    opacity: 0;
+    translate: 0 -0.9rem;
+  }
+}
+.portada__pista .pista {
+  margin-top: clamp(1.5rem, 4vw, 2.5rem);
+}
+.portada__seccion {
+  margin-top: clamp(3rem, 7vw, 4.5rem);
+}
+.portada__seccion h2,
+.portada__escuelas h2 {
+  font-size: clamp(1.45rem, 3vw, 1.9rem);
+  margin: 0;
+}
+.portada__cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+}
+.destacados__grid {
+  list-style: none;
+  padding: 0;
+  margin: 1.2rem 0 0;
+  display: grid;
+  gap: 1.1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+}
+.destacado {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--r);
+  transition:
+    border-color 0.15s ease-out,
+    box-shadow 0.2s ease-out,
+    translate 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.destacado__tapa {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+.destacado__cuerpo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  flex: 1;
+  min-block-size: 6.4rem; /* lo mismo que ocupa una tarjeta real: no salta al llegar los datos */
+  padding: 0.8rem 1rem 1rem;
+}
+.destacado__nombre {
+  font-size: 1rem;
+  margin: 0;
+}
+.destacado .juego__meta {
+  margin: 0;
+}
+.destacado a.card-link {
+  color: var(--tinta);
+  text-decoration: none;
+}
+.destacado a.card-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.destacado a.card-link:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.destacado:has(a.card-link:focus-visible) {
+  outline: 2px solid var(--marca);
+  outline-offset: 2px;
+}
+.destacado:has(a.card-link:hover) {
+  border-color: var(--marca);
+  box-shadow: var(--sombra);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .destacado:has(a.card-link:hover) {
+    translate: 0 -2px;
+  }
+}
+.destacado__precio {
+  margin: auto 0 0;
+  padding-top: 0.4rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.destacado--cargando .destacado__tapa {
+  background: var(--superficie-2);
+}
+.destacado__linea {
+  display: block;
+  block-size: 0.85rem;
+  inline-size: 80%;
+  border-radius: 999px;
+  background: var(--superficie-2);
+}
+.destacado__linea--corta {
+  inline-size: 45%;
+  margin-top: 0.4rem;
+}
+.destacados__aviso {
+  margin-top: 1.2rem;
+  padding: 1.5rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--r);
+  background: var(--superficie);
+}
+.destacados__aviso p {
+  margin: 0 0 0.4rem;
+}
+.portada__escuelas {
+  margin-top: clamp(3rem, 7vw, 4.5rem);
+  padding-block: clamp(2.5rem, 6vw, 4rem);
+  background: color-mix(in srgb, var(--marca) 7%, var(--bg));
+  border-block: 1px solid var(--borde);
+}
+.portada__beneficios {
+  list-style: none;
+  padding: 0;
+  margin: 1.5rem 0 1.8rem;
+  display: grid;
+  gap: 1.5rem 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+.portada__beneficios h3 {
+  font-size: 1.05rem;
+  margin: 0.7rem 0 0.3rem;
+}
+.portada__beneficios p {
+  margin: 0;
+  color: var(--tinta-suave);
+  max-inline-size: 38ch;
+}
+.portada__icono {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.9rem;
+  block-size: 2.9rem;
+  border-radius: var(--r-sm);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  color: var(--marca);
 }
 
 /* RFM-01 / RFM-10 (V101) · inicio de la APK. Objetivos de 48dp o más (RNFM-01), una columna a 360px. */
