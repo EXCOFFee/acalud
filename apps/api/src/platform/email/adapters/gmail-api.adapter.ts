@@ -54,6 +54,7 @@ export class GmailApiAdapter implements EmailProvider {
       `From: ${this.from}\r\n` +
       `To: ${email.destinatario}\r\n` +
       `Subject: ${asunto}\r\n` +
+      (email.responder_a ? `Reply-To: ${email.responder_a}\r\n` : '') +
       `MIME-Version: 1.0\r\n` +
       `Content-Type: text/html; charset=UTF-8\r\n` +
       `Content-Transfer-Encoding: base64\r\n\r\n` +

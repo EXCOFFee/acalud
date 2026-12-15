@@ -1,7 +1,7 @@
-import { Module } from '@nestjs/common';
+import { Logger, Module, type OnModuleInit } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { PG_POOL } from '../../../platform/db/pg.module';
-import { destinoContacto, EnviarContacto } from '../application/enviar-contacto';
+import { avisoDestinoContacto, destinoContacto, EnviarContacto } from '../application/enviar-contacto';
 import { OUTBOX_CONTACTO, type OutboxContactoPort } from '../domain/ports/outbox.port';
 import { ContactoController } from './http/contacto.controller';
 import { OutboxContactoRepositoryPg } from './persistencia/outbox-contacto.repository.pg';
@@ -18,4 +18,9 @@ import { OutboxContactoRepositoryPg } from './persistencia/outbox-contacto.repos
     },
   ],
 })
-export class ContactoModule {}
+export class ContactoModule implements OnModuleInit {
+  onModuleInit(): void {
+    const aviso = avisoDestinoContacto(process.env);
+    if (aviso !== null && process.env.NODE_ENV !== 'test') new Logger('Contacto').warn(aviso);
+  }
+}

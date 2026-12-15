@@ -38,6 +38,10 @@ export const configBase = {
         ACALUD_LIMITE_RECUPERACION_POR_IP: '100000',
         ACALUD_LIMITE_RECUPERACION_POR_CORREO: '100000',
         ACALUD_RECUPERACION_PISO_MS: '0',
+        // V140: el destino del contacto queda fijo (el E2E lo busca acá aunque haya EMAIL_FROM en el entorno)
+        // y el tope por IP no corta las corridas repetidas en la misma máquina.
+        CONTACTO_DESTINO: 'contacto@acalud.test',
+        ACALUD_LIMITE_CONTACTO_POR_HORA: '100000',
         // Datos bancarios de mentira: habilitan la transferencia en el checkout.
         ACALUD_CBU: '0000003100000000000001',
         ACALUD_ALIAS: 'acalud.e2e.pruebas',

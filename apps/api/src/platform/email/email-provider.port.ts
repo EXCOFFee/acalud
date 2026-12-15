@@ -8,6 +8,8 @@ export interface EmailAEnviar {
   readonly destinatario: string;
   readonly asunto: string;
   readonly cuerpo: string;
+  /** Dirección para «Responder» (V140, formulario de contacto); ya validada con `responderASeguro`. */
+  readonly responder_a?: string;
 }
 
 export interface ResultadoEnvio {

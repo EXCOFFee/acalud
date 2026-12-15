@@ -541,7 +541,10 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
       const motivo = escaparHtml(String(payload['motivo'] ?? ''));
       const mensaje = escaparHtml(String(payload['mensaje'] ?? '')).replace(/\r?\n/g, '<br>');
       return {
-        asunto: enLinea(`Contacto web: ${String(payload['motivo'] ?? '')} — ${String(payload['nombre'] ?? '')}`).slice(0, 150),
+        // Se corta por puntos de código, no por unidades UTF-16: un emoji en el borde no queda partido (V140).
+        asunto: Array.from(enLinea(`Contacto web: ${String(payload['motivo'] ?? '')} — ${String(payload['nombre'] ?? '')}`))
+          .slice(0, 150)
+          .join(''),
         html: base(
           `<h1 style="font-size:22px;margin:0 0 12px;">Nuevo mensaje desde la web</h1>
            <p style="margin:0 0 4px;"><strong>Motivo:</strong> ${motivo}</p>

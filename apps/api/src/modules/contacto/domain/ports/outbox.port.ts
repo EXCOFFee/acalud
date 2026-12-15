@@ -2,6 +2,8 @@
 export interface EmailContactoEncolado {
   tipo: 'contacto_recibido';
   destinatario: string;
+  /** Correo del visitante: el email sale con Reply-To para contestarle directo (V140). */
+  responderA?: string;
   payload: Record<string, unknown>;
 }
 

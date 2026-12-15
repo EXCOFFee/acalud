@@ -34,6 +34,7 @@ export class SmtpAdapter implements EmailProvider {
       to: email.destinatario,
       subject: email.asunto,
       html: email.cuerpo,
+      ...(email.responder_a ? { replyTo: email.responder_a } : {}),
     });
     return { email_id: email.email_id, enviado: true, proveedor: 'smtp' };
   }

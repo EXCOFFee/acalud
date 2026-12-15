@@ -1,6 +1,6 @@
 import { expect, test } from './ayudas/test';
 import { sinViolacionesGraves } from './ayudas/a11y';
-import { ultimoCorreo } from './ayudas/db';
+import { sql, ultimoCorreo } from './ayudas/db';
 
 test.describe('V134 · portada y pie institucional', () => {
   test('el pie tiene columnas con subtítulo, contacto y redes que abren en otra pestaña', async ({ page }) => {
@@ -65,6 +65,10 @@ test.describe('V134 · portada y pie institucional', () => {
     expect(cuerpo).toContain(marca);
     expect(cuerpo).toContain('&lt;b&gt;sumar&lt;/b&gt;');
     expect(cuerpo).toContain('Mi escuela quiere sumarse');
+    // V140: «Responder» le contesta al visitante.
+    expect(
+      sql(`SELECT reply_to FROM outbox_emails WHERE template = 'contacto_recibido' AND body LIKE '%${marca}%' ORDER BY created_at DESC LIMIT 1`),
+    ).toBe('docente.contacto@escuela.test');
     await sinViolacionesGraves(page, '/#contacto');
   });
 
@@ -86,7 +90,24 @@ test.describe('V134 · portada y pie institucional', () => {
     );
     await sinViolacionesGraves(page, '/catalogo (390 px)');
 
+    // V140: los avisos se apilan por encima de la barra, no encima de sus pestañas.
+    const avisos = await page.getByRole('region', { name: 'Notificaciones' }).boundingBox();
+    const caja = await page.getByRole('navigation', { name: 'Secciones de la tienda' }).boundingBox();
+    expect(avisos && caja && avisos.y + avisos.height <= caja.y).toBe(true);
+
     await page.setViewportSize({ width: 1280, height: 800 });
     await expect(page.getByRole('navigation', { name: 'Secciones de la tienda' })).toBeHidden();
+  });
+
+  test('V140 · sin sesión confirmada, Cuenta lleva a Ingresar y nunca a una pantalla privada', async ({ page }) => {
+    // La respuesta de la sesión se demora: mientras tanto el link ya tiene que apuntar a /login.
+    await page.route('**/api/v1/me', async (ruta) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await ruta.continue();
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    const cuenta = page.getByRole('navigation', { name: 'Secciones de la tienda' }).getByRole('link', { name: 'Cuenta' });
+    await expect(cuenta).toHaveAttribute('href', '/login');
   });
 });

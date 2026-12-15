@@ -15,6 +15,11 @@ export function limiteDeTasa(opciones: {
   clave?: (req: Request) => string | null;
   /** Texto del 429; por defecto uno genérico. */
   detalle?: string;
+  /**
+   * V140 · Si es true, el tope se revisa antes pero el pedido se cuenta recién cuando la respuesta
+   * sale bien (< 400): un formulario rechazado por datos inválidos no gasta el cupo de la IP.
+   */
+  soloExitos?: boolean;
 }): CanActivate {
   const contadores = new Map<string, { desde: number; cuenta: number }>();
 
@@ -32,22 +37,33 @@ export function limiteDeTasa(opciones: {
         for (const [k, v] of contadores) if (ahora - v.desde >= opciones.ventanaMs) contadores.delete(k);
       }
 
+      const sumar = (): void => {
+        const momento = Date.now();
+        const v = contadores.get(clave);
+        if (v === undefined || momento - v.desde >= opciones.ventanaMs) contadores.set(clave, { desde: momento, cuenta: 1 });
+        else v.cuenta += 1;
+      };
+
       const actual = contadores.get(clave);
-      if (actual === undefined || ahora - actual.desde >= opciones.ventanaMs) {
-        contadores.set(clave, { desde: ahora, cuenta: 1 });
+      const vigente = actual !== undefined && ahora - actual.desde < opciones.ventanaMs;
+      if (!vigente || actual.cuenta < max) {
+        if (opciones.soloExitos) {
+          const res = contexto.switchToHttp().getResponse<Response>();
+          res.once('finish', () => {
+            if (res.statusCode < 400) sumar();
+          });
+        } else {
+          sumar();
+        }
         return true;
       }
-      actual.cuenta += 1;
-      if (actual.cuenta > max) {
-        // RFC 9110 §10.2.3: segundos hasta que se abre la ventana siguiente, para que el cliente no reintente a ciegas.
-        const segundos = Math.max(1, Math.ceil((actual.desde + opciones.ventanaMs - ahora) / 1000));
-        contexto.switchToHttp().getResponse<Response>().setHeader('Retry-After', String(segundos));
-        throw new HttpException(
-          { title: 'Demasiados intentos', detail: opciones.detalle ?? 'Hiciste demasiados intentos seguidos. Probá de nuevo en un rato.' },
-          429,
-        );
-      }
-      return true;
+      // RFC 9110 §10.2.3: segundos hasta que se abre la ventana siguiente, para que el cliente no reintente a ciegas.
+      const segundos = Math.max(1, Math.ceil((actual.desde + opciones.ventanaMs - ahora) / 1000));
+      contexto.switchToHttp().getResponse<Response>().setHeader('Retry-After', String(segundos));
+      throw new HttpException(
+        { title: 'Demasiados intentos', detail: opciones.detalle ?? 'Hiciste demasiados intentos seguidos. Probá de nuevo en un rato.' },
+        429,
+      );
     },
   };
 }

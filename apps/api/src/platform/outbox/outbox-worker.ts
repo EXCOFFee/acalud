@@ -7,6 +7,7 @@ import {
 import type { Pool } from 'pg';
 import { PG_POOL } from '../db/pg.module';
 import { esDestinoReservado, MOTIVO_DESTINO_RESERVADO } from '../email/destino-reservado';
+import { responderASeguro } from '../email/responder-a';
 import { EMAIL_PROVIDER, type EmailProvider } from '../email/email-provider.port';
 
 interface FilaOutbox {
@@ -14,6 +15,7 @@ interface FilaOutbox {
   recipient: string;
   subject: string;
   body: string;
+  reply_to: string | null;
   attempts: number;
 }
 
@@ -63,7 +65,7 @@ export class OutboxWorker implements OnApplicationBootstrap, OnModuleDestroy {
     let enviados = 0;
     try {
       const { rows } = await this.pool.query<FilaOutbox>(
-        `SELECT id, recipient, subject, body, attempts
+        `SELECT id, recipient, subject, body, reply_to, attempts
            FROM outbox_emails
           WHERE status <> $3 AND attempts < $1
           ORDER BY created_at
@@ -83,11 +85,13 @@ export class OutboxWorker implements OnApplicationBootstrap, OnModuleDestroy {
         }
         try {
           // `id` es la clave de idempotencia ante el proveedor: la fila es el mensaje.
+          const responderA = responderASeguro(fila.reply_to);
           await this.email.enviar({
             email_id: fila.id,
             destinatario: fila.recipient,
             asunto: fila.subject,
             cuerpo: fila.body,
+            ...(responderA ? { responder_a: responderA } : {}),
           });
           await this.pool.query(
             `UPDATE outbox_emails

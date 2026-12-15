@@ -19,7 +19,8 @@ export function BarraTienda({ ruta, enCarrito, logueado }: Props) {
     { href: '/', etiqueta: 'Inicio', Icono: IconoInicio, actual: ruta === '/' },
     { href: '/catalogo', etiqueta: 'Catálogo', Icono: IconoDado, actual: ruta === '/catalogo' || ruta.startsWith('/catalogo/') },
     { href: '/carrito', etiqueta: 'Carrito', Icono: IconoCarrito, actual: ruta === '/carrito' },
-    { href: logueado === false ? '/login' : '/cuenta', etiqueta: 'Cuenta', Icono: IconoUsuarios, actual: enCuenta },
+    // Mientras la sesión no está confirmada se va a /login (que redirige si ya hay sesión), nunca a una pantalla privada (V140).
+    { href: logueado === true ? '/cuenta' : '/login', etiqueta: 'Cuenta', Icono: IconoUsuarios, actual: enCuenta },
   ];
 
   return (

@@ -91,7 +91,14 @@ export function FormularioContacto() {
 
   return (
     <form ref={formulario} className="contacto__formulario" onSubmit={(e) => void enviar(e)} noValidate>
-      <div aria-live="polite">{enviado ? <Alerta tipo="ok">{enviado}</Alerta> : null}</div>
+      {/* La región viva existe desde el principio (así el lector la escucha al cambiar) y la alerta va sin rol propio: se anuncia una sola vez (V140). */}
+      <div role="status">
+        {enviado ? (
+          <Alerta tipo="ok" vivo={false}>
+            {enviado}
+          </Alerta>
+        ) : null}
+      </div>
       {general ? <Alerta tipo="error">{general}</Alerta> : null}
       <div className="contacto__fila">
         <Campo

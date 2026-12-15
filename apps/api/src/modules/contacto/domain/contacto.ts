@@ -48,7 +48,8 @@ export function validarContacto(d: Record<string, unknown>): ResultadoValidacion
   if (correo.length > LIMITES_CONTACTO.correo || !EMAIL_FORMATO.test(correo)) {
     errores.push({ campo: 'correo', mensaje: 'Escribí un correo válido, por ejemplo nombre@escuela.edu.ar.' });
   }
-  if (!(motivo in MOTIVOS_CONTACTO)) {
+  // `in` también encuentra lo heredado (`toString`, `__proto__`): solo valen las claves propias (V140).
+  if (!Object.hasOwn(MOTIVOS_CONTACTO, motivo)) {
     errores.push({ campo: 'motivo', mensaje: 'Elegí el motivo de tu mensaje.' });
   }
   if (mensaje.length < LIMITES_CONTACTO.mensajeMin || mensaje.length > LIMITES_CONTACTO.mensaje) {

@@ -22,6 +22,7 @@ export class ResendAdapter implements EmailProvider {
         to: email.destinatario,
         subject: email.asunto,
         html: email.cuerpo,
+        ...(email.responder_a ? { reply_to: email.responder_a } : {}),
       }),
     });
     if (!res.ok) {

@@ -4252,6 +4252,12 @@ body:has(.barra-inferior) {
 body:has(.barra-inferior) .toasts {
   bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
 }
+/* V140 · En la web del celular la barra de la tienda (V138) ocupa el mismo lugar: los avisos suben igual. */
+@media (max-width: 47.99rem) {
+  body:has(.barra-tienda) .toasts {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
 
 /* V132 · 404 en español: una tapa con el dado, el título y dos salidas. */
 .no-encontrada {

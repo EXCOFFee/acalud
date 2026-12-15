@@ -1,8 +1,19 @@
+import { EventEmitter } from 'node:events';
+import type { ExecutionContext, HttpException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { esBot, validarContacto } from '../../src/modules/contacto/domain/contacto';
-import { DatosContactoInvalidos, destinoContacto, EnviarContacto } from '../../src/modules/contacto/application/enviar-contacto';
+import {
+  avisoDestinoContacto,
+  DatosContactoInvalidos,
+  destinoContacto,
+  EnviarContacto,
+} from '../../src/modules/contacto/application/enviar-contacto';
 import type { EmailContactoEncolado } from '../../src/modules/contacto/domain/ports/outbox.port';
 import { renderizar } from '../../src/platform/outbox/plantillas';
+import { OutboxWorker } from '../../src/platform/outbox/outbox-worker';
+import { EmailFakeAdapter } from '../../src/platform/email/adapters/email-fake.adapter';
+import { responderASeguro } from '../../src/platform/email/responder-a';
+import { limiteDeTasa } from '../../src/platform/http/limite-de-tasa.guard';
 
 const VALIDO = { nombre: ' Ana Gómez ', correo: 'Ana@Escuela.edu.ar', motivo: 'escuela', mensaje: 'Queremos sumar la ludoteca.' };
 
@@ -80,5 +91,78 @@ describe('V136 · formulario de contacto', () => {
     expect(p!.html).toContain('&lt;script&gt;');
     expect(p!.html).toContain('Hola<br>');
     expect(p!.asunto).not.toMatch(/[\r\n]/);
+  });
+});
+
+describe('V140 · correcciones del code review', () => {
+  it('rechaza como motivo las propiedades heredadas de Object', () => {
+    for (const motivo of ['toString', 'constructor', '__proto__', 'hasOwnProperty']) {
+      const r = validarContacto({ ...VALIDO, motivo });
+      expect(r.ok, motivo).toBe(false);
+      if (!r.ok) expect(r.errores.map((e) => e.campo)).toEqual(['motivo']);
+    }
+  });
+
+  it('encola el email con el correo del visitante como Reply-To', async () => {
+    const outbox = outboxEnMemoria();
+    await new EnviarContacto(outbox, 'equipo@acalud.com.ar').ejecutar(VALIDO);
+    expect(outbox.encolados[0]?.responderA).toBe('ana@escuela.edu.ar');
+  });
+
+  it('el worker manda el Reply-To solo si es una dirección simple', async () => {
+    const filas = [
+      { id: '1', recipient: 'equipo@acalud.com.ar', subject: 's', body: 'b', reply_to: 'ana@escuela.edu.ar', attempts: 0 },
+      { id: '2', recipient: 'equipo@acalud.com.ar', subject: 's', body: 'b', reply_to: 'x@y.com\r\nBcc: z@w.com', attempts: 0 },
+      { id: '3', recipient: 'equipo@acalud.com.ar', subject: 's', body: 'b', reply_to: null, attempts: 0 },
+    ];
+    const pool = { query: async (sql: string) => ({ rows: sql.trim().startsWith('SELECT') ? filas : [] }) };
+    const email = new EmailFakeAdapter();
+    await new OutboxWorker(pool as never, email).procesar();
+    expect(email.enviados.map((e) => e.responder_a)).toEqual(['ana@escuela.edu.ar', undefined, undefined]);
+  });
+
+  it('responderASeguro descarta listas, nombres visibles y saltos de línea', () => {
+    expect(responderASeguro('ana@escuela.edu.ar')).toBe('ana@escuela.edu.ar');
+    for (const malo of ['a@b.com, c@d.com', 'Ana <a@b.com>', 'a@b.com\nBcc: c@d.com', 'sin-arroba', '', null, undefined]) {
+      expect(responderASeguro(malo), String(malo)).toBeUndefined();
+    }
+  });
+
+  it('avisa al arrancar si falta CONTACTO_DESTINO, y señala las casillas no-reply', () => {
+    expect(avisoDestinoContacto({ CONTACTO_DESTINO: 'equipo@acalud.com.ar' })).toBeNull();
+    const aviso = avisoDestinoContacto({ EMAIL_FROM: 'Acalud <no-reply@acalud.com.ar>' });
+    expect(aviso).toContain('no-reply@acalud.com.ar');
+    expect(aviso).toContain('nadie lee');
+  });
+
+  it('el asunto se corta por puntos de código: un emoji en el borde no queda partido', () => {
+    const p = renderizar('contacto_recibido', { nombre: 'a'.repeat(200) + '😀', motivo: 'Consulta general', correo: 'a@b.com', mensaje: 'x' });
+    const ultimo = p!.asunto.codePointAt(p!.asunto.length - 1)!;
+    expect(ultimo >= 0xd800 && ultimo <= 0xdfff).toBe(false);
+    const conEmoji = renderizar('contacto_recibido', { nombre: '😀'.repeat(200), motivo: 'M', correo: 'a@b.com', mensaje: 'x' });
+    expect(Array.from(conEmoji!.asunto)).toHaveLength(150);
+    expect(conEmoji!.asunto).not.toMatch(/[\uD800-\uDBFF]$/);
+  });
+
+  it('con soloExitos, los pedidos rechazados (4xx) no gastan el cupo y los aceptados sí', () => {
+    process.env.ACALUD_LIMITE_PRUEBA_V140 = '2';
+    const guard = limiteDeTasa({ nombre: 'prueba-v140', variableMax: 'ACALUD_LIMITE_PRUEBA_V140', maxPorDefecto: 2, ventanaMs: 60_000, soloExitos: true });
+    const pedido = (estado: number): void => {
+      const res = Object.assign(new EventEmitter(), { statusCode: estado, setHeader: () => undefined });
+      const ctx = { switchToHttp: () => ({ getRequest: () => ({ ip: '10.0.0.1' }), getResponse: () => res }) } as unknown as ExecutionContext;
+      guard.canActivate(ctx);
+      res.emit('finish');
+    };
+    for (let i = 0; i < 5; i++) pedido(422); // cinco rechazos: no cuentan
+    pedido(202);
+    pedido(202); // dos aceptados: llegan al tope
+    let estado: number | undefined;
+    try {
+      pedido(202);
+    } catch (e) {
+      estado = (e as HttpException).getStatus();
+    }
+    expect(estado).toBe(429);
+    delete process.env.ACALUD_LIMITE_PRUEBA_V140;
   });
 });

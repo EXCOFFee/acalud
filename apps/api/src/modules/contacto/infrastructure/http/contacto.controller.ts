@@ -18,11 +18,16 @@ const contactoSchema = z.object({
 });
 type ContactoInput = z.infer<typeof contactoSchema>;
 
-/** Tope de mensajes por IP y hora (ajustable con ACALUD_LIMITE_CONTACTO_POR_HORA): contiene el spam. */
+/**
+ * Tope de mensajes aceptados por IP y hora (ajustable con ACALUD_LIMITE_CONTACTO_POR_HORA): contiene el
+ * spam. V140: 20 y no 5, porque una escuela entera sale por la misma IP; y solo cuentan los envíos que
+ * salen bien (un 422 por datos inválidos no gasta el cupo).
+ */
 const limiteContacto = limiteDeTasa({
   nombre: 'contacto',
   variableMax: 'ACALUD_LIMITE_CONTACTO_POR_HORA',
-  maxPorDefecto: 5,
+  maxPorDefecto: 20,
+  soloExitos: true,
   ventanaMs: 60 * 60 * 1000,
   detalle: 'Enviaste varios mensajes seguidos. Probá de nuevo en un rato o escribinos por correo.',
 });
