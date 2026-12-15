@@ -141,9 +141,8 @@ export default function CatalogoPage() {
   return (
     <>
       <SiteNav />
-      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2.5rem' }}>
-        <p className="eyebrow">Catálogo</p>
-        <h1 style={{ fontSize: 'clamp(1.9rem, 5vw, 2.8rem)', margin: '0.3rem 0 0.2rem' }}>Juegos para el aula</h1>
+      <main id="contenido" tabIndex={-1} className="contenedor contenedor--catalogo" style={{ paddingTop: '2.5rem' }}>
+        <h1 style={{ fontSize: 'clamp(1.9rem, 5vw, 2.8rem)', margin: '0 0 0.4rem' }}>Juegos para el aula</h1>
         <p style={{ color: 'var(--tinta-suave)', maxWidth: '60ch', margin: 0 }}>
           Juegos de mesa de Acalud y de editoriales argentinas, elegidos por su valor pedagógico. Filtrá por nivel, materia y
           habilidades.

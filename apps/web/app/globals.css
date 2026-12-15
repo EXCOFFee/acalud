@@ -997,7 +997,8 @@ a {
 
 .catalogo-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  /* V129: 3 columnas en escritorio, 2 en tablet y 1 en celular, sin cortes fijos: las da el ancho. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
   gap: 1.1rem;
   margin-top: 1.5rem;
 }
@@ -3052,6 +3053,11 @@ main:focus {
 /* Carrito y checkout llevan lista + resumen de 22rem lado a lado: necesitan más ancho que el contenedor base. */
 .contenedor.contenedor--ancho {
   max-width: 68rem;
+}
+/* V129: el catálogo lleva los filtros al costado y una grilla de tarjetas; con 46rem entraba una
+   sola tarjeta por fila. */
+.contenedor.contenedor--catalogo {
+  max-width: 76rem;
 }
 .checkout--angosto {
   max-width: 40rem;
