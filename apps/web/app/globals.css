@@ -241,8 +241,9 @@ a {
   position: relative;
   display: inline-flex;
   align-items: center;
+  gap: 0.45rem;
   min-block-size: 2.75rem;
-  padding: 0 0.8rem;
+  padding: 0 0.7rem;
   border-radius: var(--r-sm);
   color: var(--tinta-suave);
   font-weight: 600;
@@ -254,6 +255,10 @@ a {
 .nav__link:hover {
   color: var(--tinta);
   background: var(--superficie-2);
+}
+.nav__link svg,
+.nav__movil-link svg {
+  flex: none;
 }
 /* La página actual: texto pleno y una ficha ámbar debajo, como la casilla donde está tu pieza.
    No depende solo del color (WCAG 1.4.1) y `--acento` da más de 3:1 contra el fondo en los dos temas. */
@@ -339,8 +344,8 @@ a {
   display: none;
 }
 
-/* Debajo de ~880px, 7 links + marca ya no entran en una fila: se colapsa a hamburguesa. */
-@media (max-width: 880px) {
+/* Debajo de ~1180px los links con ícono (V137), la sesión y la marca ya no entran en una fila: se colapsa a hamburguesa. */
+@media (max-width: 1180px) {
   .nav__enlaces,
   .nav__sesion {
     display: none;
@@ -357,6 +362,9 @@ a {
     background: var(--superficie);
   }
   .nav__movil-link {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
     padding: 0.75rem 0.6rem;
     border-radius: var(--r-sm);
     color: var(--tinta);

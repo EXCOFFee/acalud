@@ -3,7 +3,21 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Alerta, Boton, Dialogo, IconoCerrar, IconoMenu, IconoAtras } from '@/components/ui';
+import {
+  Alerta,
+  Boton,
+  Dialogo,
+  IconoAtras,
+  IconoCarrito,
+  IconoCerrar,
+  IconoCorreo,
+  IconoDado,
+  IconoInicio,
+  IconoLibro,
+  IconoMenu,
+  IconoNotas,
+  IconoUsuarios,
+} from '@/components/ui';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { type AjusteCarrito, api, CLAVE_AJUSTES_CARRITO, EVENTO_PERFIL } from '@/lib/api';
 import { cantidadEnCarrito } from '@/lib/carrito';
@@ -30,17 +44,20 @@ function etiquetaCarrito(cantidad: number): string {
   return cantidad > 0 ? `Carrito (${cantidad})` : 'Carrito';
 }
 
-const LINKS = ES_MOVIL
+/** V137: cada link lleva su ícono (pedido de la reunión del 14/12); en la APK, los mismos de la barra inferior. */
+const LINKS: ReadonlyArray<{ href: string; etiqueta: string; Icono: typeof IconoDado }> = ES_MOVIL
   ? // APK (ADR-006, V99): solo el Módulo B; ni tienda ni carrito.
     [
-      { href: INICIO_MOVIL, etiqueta: 'Inicio' },
-      { href: '/institucion/ludoteca', etiqueta: 'Ludoteca' },
-      { href: '/mis-sesiones', etiqueta: 'Mis sesiones' },
+      { href: INICIO_MOVIL, etiqueta: 'Inicio', Icono: IconoInicio },
+      { href: '/institucion/ludoteca', etiqueta: 'Ludoteca', Icono: IconoDado },
+      { href: '/mis-sesiones', etiqueta: 'Mis sesiones', Icono: IconoNotas },
     ]
   : [
-      { href: '/catalogo', etiqueta: 'Catálogo' },
-      { href: '/editoriales', etiqueta: 'Editoriales' },
-      { href: '/carrito', etiqueta: 'Carrito' },
+      { href: '/catalogo', etiqueta: 'Catálogo', Icono: IconoDado },
+      { href: '/editoriales', etiqueta: 'Editoriales', Icono: IconoLibro },
+      { href: '/#quienes-somos', etiqueta: 'Nosotros', Icono: IconoUsuarios },
+      { href: '/#contacto', etiqueta: 'Contacto', Icono: IconoCorreo },
+      { href: '/carrito', etiqueta: 'Carrito', Icono: IconoCarrito },
     ];
 
 /**
@@ -256,6 +273,7 @@ export function SiteNav() {
         <nav className="nav__enlaces" aria-label="Principal">
           {LINKS.map((l) => (
             <Link key={l.href} className="nav__link" href={l.href} aria-current={actual(l.href)}>
+              <l.Icono size={18} />
               {l.href === '/carrito' ? etiquetaCarrito(enCarrito) : l.etiqueta}
             </Link>
           ))}
@@ -317,7 +335,15 @@ export function SiteNav() {
       {movilAbierto ? (
         <nav id="nav-movil" className="nav__movil" aria-label="Principal (mobile)">
           {LINKS.map((l) => (
-            <Link key={l.href} className="nav__movil-link" href={l.href} aria-current={actual(l.href)}>
+            <Link
+              key={l.href}
+              className="nav__movil-link"
+              href={l.href}
+              aria-current={actual(l.href)}
+              // V137: los anclas de la portada (#contacto) no cambian la ruta; el menú se cierra igual.
+              onClick={() => setMovilAbierto(false)}
+            >
+              <l.Icono size={18} />
               {l.href === '/carrito' ? etiquetaCarrito(enCarrito) : l.etiqueta}
             </Link>
           ))}
