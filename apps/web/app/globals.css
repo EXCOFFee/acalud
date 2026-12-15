@@ -3538,7 +3538,7 @@ main:focus {
 }
 @media (min-width: 900px) {
   .pie-legal__sitio {
-    grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1.3fr) repeat(4, minmax(0, 1fr));
   }
 }
 .pie-legal__marca p {
@@ -3808,7 +3808,7 @@ main:focus {
   gap: 1.5rem 2rem;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
 }
-.portada__beneficios h3 {
+.portada__beneficios h4 {
   font-size: 1.05rem;
   margin: 0.7rem 0 0.3rem;
 }
@@ -3816,6 +3816,94 @@ main:focus {
   margin: 0;
   color: var(--tinta-suave);
   max-inline-size: 38ch;
+}
+
+/* V135 · secciones institucionales de la portada (reunión del 14/12). Las anclas no quedan bajo la barra fija. */
+.portada [id='quienes-somos'],
+.portada [id='servicios'],
+.portada [id='caracteristicas'],
+.portada [id='contacto'] {
+  scroll-margin-top: 5rem;
+}
+.portada__nosotros {
+  display: grid;
+  gap: 1.5rem clamp(2rem, 6vw, 4.5rem);
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .portada__nosotros {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  }
+}
+.portada__nosotros-texto p {
+  margin: 0.8rem 0 0;
+  font-size: 1.1rem;
+  line-height: 1.6;
+  max-inline-size: 46ch;
+}
+.portada__nosotros-lista,
+.portada__ficha {
+  margin: 0;
+}
+.portada__nosotros-lista > div {
+  padding-block: 0.9rem;
+  border-block-start: 1px solid var(--borde);
+}
+.portada__nosotros-lista > div:first-child {
+  border-block-start: 0;
+  padding-block-start: 0.2rem;
+}
+.portada__nosotros-lista dt,
+.portada__ficha dt {
+  font-weight: 600;
+}
+.portada__nosotros-lista dd,
+.portada__ficha dd {
+  margin: 0.2rem 0 0;
+  color: var(--tinta-suave);
+}
+.portada__grupo + .portada__grupo {
+  margin-top: 0.6rem;
+}
+.portada__grupo h3 {
+  margin: 1.4rem 0 0;
+  font-size: 1.1rem;
+}
+.portada__beneficios li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.portada__enlace {
+  display: inline-block;
+  margin-top: 0.4rem;
+  padding-block: 0.6rem;
+  font-weight: 600;
+}
+.portada__escuelas .portada__beneficios {
+  margin-block: 1rem 0.4rem;
+}
+.portada__ficha {
+  margin-top: 1.2rem;
+  border-block-start: 1px solid var(--borde);
+}
+.portada__ficha > div {
+  display: grid;
+  gap: 0.2rem 2rem;
+  padding-block: 0.9rem;
+  border-block-end: 1px solid var(--borde);
+}
+@media (min-width: 700px) {
+  .portada__ficha > div {
+    grid-template-columns: minmax(10rem, 0.35fr) minmax(0, 1fr);
+    align-items: baseline;
+  }
+  .portada__ficha dd {
+    margin: 0;
+  }
+}
+.portada__caracteristicas {
+  margin-bottom: clamp(3rem, 7vw, 4.5rem);
 }
 .portada__icono {
   display: inline-flex;

@@ -13,6 +13,15 @@ const ICONO_RED: Record<RedSocial, typeof IconoInstagram> = {
 /** V134: columnas del pie de la web, cada una con su subtítulo (pedido de la reunión del 14/12). */
 const COLUMNAS = [
   {
+    id: 'pie-acalud',
+    titulo: 'Acalud',
+    links: [
+      { href: '/#quienes-somos', texto: 'Quiénes somos' },
+      { href: '/#servicios', texto: 'Servicios' },
+      { href: '/#caracteristicas', texto: 'Características' },
+    ],
+  },
+  {
     id: 'pie-tienda',
     titulo: 'Tienda',
     links: [

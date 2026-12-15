@@ -19,4 +19,22 @@ test.describe('V134 · portada y pie institucional', () => {
     }
     await sinViolacionesGraves(page, '/');
   });
+
+  test('V135 · la portada tiene Quiénes somos, Servicios y Características, y el pie lleva a cada sección', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    for (const [id, titulo] of [
+      ['quienes-somos', 'Quiénes somos'],
+      ['servicios', 'Servicios'],
+      ['caracteristicas', 'Características'],
+    ]) {
+      await expect(page.locator(`section#${id}`).getByRole('heading', { level: 2, name: titulo })).toBeVisible();
+      await expect(page.getByRole('contentinfo').getByRole('link', { name: titulo })).toHaveAttribute(
+        'href',
+        `/#${id}`,
+      );
+    }
+    await expect(page.locator('#servicios').getByRole('link', { name: 'Registrar mi institución' })).toBeVisible();
+  });
 });
