@@ -13,6 +13,10 @@ export async function comprarPorTransferencia(page: Page, juego: string, unidade
   await page.goto('/catalogo');
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await axe('/catalogo');
+  // La base de E2E se reutiliza y el backoffice suma juegos en cada corrida: se busca por nombre
+  // para no depender de que el juego siga en la primera página.
+  await page.getByRole('searchbox', { name: /Buscar por título/ }).fill(juego);
+  await page.getByRole('button', { name: 'Aplicar Filtros' }).click();
   await page.getByRole('link', { name: new RegExp(juego) }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: juego })).toBeVisible();
   await axe('/catalogo/juego');

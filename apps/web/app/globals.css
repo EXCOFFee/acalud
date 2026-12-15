@@ -4078,6 +4078,61 @@ main:focus {
   font-weight: 700;
 }
 
+/* V138 · barra inferior de la web en el celular (reunión del 14/12). Comparte la grilla y los enlaces
+   de la barra de la APK; fuera de pantallas chicas no existe, así que no reserva espacio en escritorio. */
+.barra-tienda {
+  display: none;
+}
+@media (max-width: 47.99rem) {
+  .barra-tienda {
+    display: block;
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: 50;
+    background: var(--superficie);
+    border-top: 1px solid var(--borde);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+  html:has(.barra-tienda) {
+    scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  }
+  body:has(.barra-tienda) {
+    padding-bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+  }
+  /* Sin hamburguesa: Editoriales, Nosotros y Contacto quedan en el pie; la sesión, arriba (CU-003 RN-001). */
+  .nav--tienda .nav__hamburguesa,
+  .nav--tienda ~ .nav__movil {
+    display: none;
+  }
+  .nav--tienda .nav__sesion {
+    display: flex;
+  }
+  .nav--tienda .nav__sesion .nav__link {
+    display: none;
+  }
+}
+.barra-tienda__icono {
+  position: relative;
+  display: inline-flex;
+}
+.barra-tienda__contador {
+  position: absolute;
+  inset-block-start: -0.1rem;
+  inset-inline-end: 0.35rem;
+  min-inline-size: 1.15rem;
+  block-size: 1.15rem;
+  padding-inline: 0.25rem;
+  border-radius: 999px;
+  background: var(--marca);
+  color: var(--sobre-marca);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.15rem;
+  text-align: center;
+}
+
 /* RFM-01 (V101) · barra inferior de la APK: destinos al alcance del pulgar, fuera de la barra del sistema. */
 .barra-inferior {
   position: fixed;

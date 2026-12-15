@@ -18,6 +18,7 @@ import {
   IconoNotas,
   IconoUsuarios,
 } from '@/components/ui';
+import { BarraTienda } from '@/components/barra-tienda';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { type AjusteCarrito, api, CLAVE_AJUSTES_CARRITO, EVENTO_PERFIL } from '@/lib/api';
 import { cantidadEnCarrito } from '@/lib/carrito';
@@ -257,7 +258,8 @@ export function SiteNav() {
       <a className="saltar-contenido" href="#contenido">
         Saltar al contenido
       </a>
-      <header className="nav">
+      {/* V138: `nav--tienda` = web; en el celular cambia la hamburguesa por la barra inferior. */}
+      <header className={ES_MOVIL ? 'nav' : 'nav nav--tienda'}>
         <div className="nav__inicio">
           {ES_MOVIL ? ( // V128: en la web el navegador ya tiene «Atrás»; en la APK se mantiene
             <button type="button" className="nav__volver" onClick={() => router.back()} aria-label="Volver">
@@ -368,6 +370,8 @@ export function SiteNav() {
       >
         <p>Si cerrás sesión ahora, se van a perder los cambios que no guardaste.</p>
       </Dialogo>
+
+      {ES_MOVIL ? null : <BarraTienda ruta={pathname} enCarrito={enCarrito} logueado={logueado} />}
     </>
   );
 }

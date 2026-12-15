@@ -25,11 +25,12 @@ test.describe('V134 · portada y pie institucional', () => {
     page,
   }) => {
     await page.goto('/');
-    for (const [id, titulo] of [
+    const secciones: ReadonlyArray<readonly [string, string]> = [
       ['quienes-somos', 'Quiénes somos'],
       ['servicios', 'Servicios'],
       ['caracteristicas', 'Características'],
-    ]) {
+    ];
+    for (const [id, titulo] of secciones) {
       await expect(page.locator(`section#${id}`).getByRole('heading', { level: 2, name: titulo })).toBeVisible();
       await expect(page.getByRole('contentinfo').getByRole('link', { name: titulo })).toHaveAttribute(
         'href',
@@ -65,5 +66,27 @@ test.describe('V134 · portada y pie institucional', () => {
     expect(cuerpo).toContain('&lt;b&gt;sumar&lt;/b&gt;');
     expect(cuerpo).toContain('Mi escuela quiere sumarse');
     await sinViolacionesGraves(page, '/#contacto');
+  });
+
+  test('V138 · en el celular la web usa la barra inferior con íconos en lugar de la hamburguesa', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    const barra = page.getByRole('navigation', { name: 'Secciones de la tienda' });
+    await expect(barra).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Abrir menú' })).toBeHidden();
+    // CU-003 RN-001: sin hamburguesa, la acción de sesión sigue en la barra de arriba.
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Ingresar' })).toBeVisible();
+    await expect(barra.getByRole('link', { name: 'Inicio' })).toHaveAttribute('aria-current', 'page');
+
+    await barra.getByRole('link', { name: 'Catálogo' }).click();
+    await expect(page).toHaveURL(/\/catalogo$/);
+    await expect(page.getByRole('navigation', { name: 'Secciones de la tienda' }).getByRole('link', { name: 'Catálogo' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await sinViolacionesGraves(page, '/catalogo (390 px)');
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(page.getByRole('navigation', { name: 'Secciones de la tienda' })).toBeHidden();
   });
 });
