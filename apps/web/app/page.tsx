@@ -1,33 +1,16 @@
 import Link from 'next/link';
 import { PistaTablero } from '@/components/pista-tablero';
-import { ThemeToggle } from '@/components/theme-toggle';
+import { SiteNav } from '@/components/site-nav';
 import { IrA } from '@/components/guarda-movil';
 import { ES_MOVIL, INICIO_MOVIL } from '@/lib/plataforma';
-import { LogoAcalud } from '@/components/marca';
 
 export default function Home() {
   // ADR-006 (V99): la APK no tiene portada de la tienda; arranca en el inicio del Módulo B.
   if (ES_MOVIL) return <IrA destino={INICIO_MOVIL} />;
   return (
     <>
-      <header className="nav">
-        <span className="marca">
-          <LogoAcalud />
-          Acalud
-        </span>
-        <div className="nav__acciones">
-          <ThemeToggle />
-          <Link className="boton boton--fantasma" href="/catalogo">
-            Catálogo
-          </Link>
-          <Link className="boton boton--fantasma" href="/login">
-            Ingresar
-          </Link>
-          <Link className="boton boton--primario" href="/registro">
-            Crear cuenta
-          </Link>
-        </div>
-      </header>
+      {/* V128: la misma barra que el resto del sitio (antes la portada tenía la suya). */}
+      <SiteNav />
 
       <main id="contenido" tabIndex={-1} className="contenedor" style={{ maxWidth: '58rem', paddingTop: 'clamp(2.5rem, 8vh, 5.5rem)' }}>
         <h1 style={{ fontSize: 'clamp(2.3rem, 6vw, 3.6rem)', maxWidth: '17ch' }}>
@@ -43,9 +26,6 @@ export default function Home() {
           </Link>
           <Link className="boton boton--fantasma" href="/registro">
             Crear cuenta
-          </Link>
-          <Link className="boton boton--fantasma nav__movil-solo" href="/login">
-            Ingresar
           </Link>
         </div>
 

@@ -206,14 +206,25 @@ export function SiteNav() {
     }
   }
 
+  /** V128: la página actual se marca con `aria-current` (la ficha ámbar del CSS); las internas cuentan. */
+  const actual = (href: string): 'page' | undefined =>
+    pathname === href || pathname.startsWith(`${href}/`) ? 'page' : undefined;
+
+  // V128: un solo botón destacado. Sin sesión es «Ingresar»; con sesión, la cuenta es un link más y
+  // «Cerrar sesión» queda como fantasma, para que no compita con las acciones de la página.
   const accionSesion = logueado ? (
     <>
       {ES_MOVIL ? null : ( // la cuenta B2C (perfil, pedidos, favoritos) es de la web
-        <Link className="boton boton--fantasma" href="/cuenta" aria-label={nombreVisible ? `${nombreVisible} (Mi cuenta)` : undefined}>
+        <Link
+          className="nav__link"
+          href="/cuenta"
+          aria-current={actual('/cuenta')}
+          aria-label={nombreVisible ? `${nombreVisible} (Mi cuenta)` : undefined}
+        >
           {nombreVisible ? <span className="nav__nombre">{nombreVisible}</span> : 'Mi cuenta'}
         </Link>
       )}
-      <Boton variante="primario" onClick={pedirSalida} cargando={saliendo}>
+      <Boton variante="fantasma" onClick={pedirSalida} cargando={saliendo}>
         Cerrar sesión
       </Boton>
     </>
@@ -230,51 +241,39 @@ export function SiteNav() {
         Saltar al contenido
       </a>
       <header className="nav">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem' }}>
-          <button
-            type="button"
-            onClick={() => router.back()}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              color: 'var(--tinta-suave)',
-              padding: '0.2rem',
-            }}
-            aria-label="Volver"
-          >
-            <IconoAtras size={22} />
-          </button>
-          <Link className="marca" href="/" style={{ textDecoration: 'none' }}>
+        <div className="nav__inicio">
+          {ES_MOVIL ? ( // V128: en la web el navegador ya tiene «Atrás»; en la APK se mantiene
+            <button type="button" className="nav__volver" onClick={() => router.back()} aria-label="Volver">
+              <IconoAtras size={22} />
+            </button>
+          ) : null}
+          <Link className="marca" href="/">
             <LogoAcalud />
             Acalud
           </Link>
         </div>
 
-        <nav className="nav__acciones" aria-label="Principal">
+        <nav className="nav__enlaces" aria-label="Principal">
           {LINKS.map((l) => (
-            <Link key={l.href} className="boton boton--fantasma" href={l.href}>
+            <Link key={l.href} className="nav__link" href={l.href} aria-current={actual(l.href)}>
               {l.href === '/carrito' ? etiquetaCarrito(enCarrito) : l.etiqueta}
             </Link>
           ))}
-          {accionSesion}
         </nav>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+        <div className="nav__fin">
+          <div className="nav__sesion">{accionSesion}</div>
           <ThemeToggle />
           <button
             type="button"
             className="nav__hamburguesa"
-          aria-expanded={movilAbierto}
-          aria-controls="nav-movil"
-          aria-label={movilAbierto ? 'Cerrar menú' : 'Abrir menú'}
-          onClick={() => setMovilAbierto((v) => !v)}
-        >
-          {movilAbierto ? <IconoCerrar /> : <IconoMenu />}
-        </button>
+            aria-expanded={movilAbierto}
+            aria-controls="nav-movil"
+            aria-label={movilAbierto ? 'Cerrar menú' : 'Abrir menú'}
+            onClick={() => setMovilAbierto((v) => !v)}
+          >
+            {movilAbierto ? <IconoCerrar /> : <IconoMenu />}
+          </button>
         </div>
       </header>
 
@@ -318,7 +317,7 @@ export function SiteNav() {
       {movilAbierto ? (
         <nav id="nav-movil" className="nav__movil" aria-label="Principal (mobile)">
           {LINKS.map((l) => (
-            <Link key={l.href} className="nav__movil-link" href={l.href}>
+            <Link key={l.href} className="nav__movil-link" href={l.href} aria-current={actual(l.href)}>
               {l.href === '/carrito' ? etiquetaCarrito(enCarrito) : l.etiqueta}
             </Link>
           ))}

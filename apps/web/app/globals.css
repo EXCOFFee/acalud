@@ -42,6 +42,9 @@
   --sombra: 0 1px 2px rgba(28, 27, 27, 0.05), 0 8px 24px -12px rgba(103, 0, 146, 0.18);
   --sombra-suave: 0 1px 2px rgba(28, 27, 27, 0.06);
   --anillo: 0 0 0 3px var(--superficie), 0 0 0 5px var(--marca);
+  /* V128: canto de los botones «ficha» (la cara de abajo de la pieza) y su sombra. */
+  --canto: #4a0069;
+  --canto-sombra: rgba(74, 0, 105, 0.35);
 }
 
 :root[data-theme='dark'] {
@@ -69,6 +72,8 @@
   --sombra: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 30px -14px rgba(0, 0, 0, 0.6);
   --sombra-suave: 0 1px 2px rgba(0, 0, 0, 0.3);
   --anillo: 0 0 0 3px var(--superficie), 0 0 0 5px var(--marca);
+  --canto: #a86bc4;
+  --canto-sombra: rgba(0, 0, 0, 0.55);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -96,6 +101,8 @@
     --sombra: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 30px -14px rgba(0, 0, 0, 0.6);
     --sombra-suave: 0 1px 2px rgba(0, 0, 0, 0.3);
     --anillo: 0 0 0 3px var(--superficie), 0 0 0 5px var(--marca);
+    --canto: #a86bc4;
+    --canto-sombra: rgba(0, 0, 0, 0.55);
   }
 }
 
@@ -111,6 +118,8 @@ html {
      página pasa a ser más alta que la ventana aparece la barra, el ancho útil baja ~15 px y todo el
      contenido centrado se corre (0,24 de CLS en el catálogo de escritorio). */
   scrollbar-gutter: stable;
+  /* V128: la barra queda fija arriba; lo enfocado o enlazado no queda debajo (WCAG 2.4.11). */
+  scroll-padding-block-start: 5rem;
 }
 
 body {
@@ -185,24 +194,113 @@ a {
 
 /* ---------- Nav ---------- */
 .nav {
+  /* V128: el mismo esquema en todas las páginas: marca, links de texto, un solo botón destacado y el
+     tema. Fija arriba, sobre el fondo de la página y con una línea fina que la separa del contenido. */
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 40;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 1rem;
-  padding: 1.1rem clamp(1rem, 4vw, 2.5rem);
+  min-block-size: 4.25rem;
+  padding: 0.6rem clamp(1rem, 4vw, 2.5rem);
+  background: var(--bg);
+  border-block-end: 1px solid var(--borde);
+}
+.nav__inicio {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex: none;
+}
+.nav__volver {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--tinta-suave);
+  cursor: pointer;
+}
+.nav__volver:hover {
+  color: var(--tinta);
+  background: var(--superficie-2);
+}
+.nav__enlaces {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  flex: 1;
+  margin-inline-start: 1.25rem;
+}
+.nav__link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding: 0 0.8rem;
+  border-radius: var(--r-sm);
+  color: var(--tinta-suave);
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    color 0.15s ease-out,
+    background-color 0.15s ease-out;
+}
+.nav__link:hover {
+  color: var(--tinta);
+  background: var(--superficie-2);
+}
+/* La página actual: texto pleno y una ficha ámbar debajo, como la casilla donde está tu pieza.
+   No depende solo del color (WCAG 1.4.1) y `--acento` da más de 3:1 contra el fondo en los dos temas. */
+.nav__link[aria-current='page'] {
+  color: var(--tinta);
+}
+.nav__link[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  inset-block-end: 0.2rem;
+  inset-inline-start: 50%;
+  inline-size: 1.4rem;
+  block-size: 0.3rem;
+  border-radius: 999px;
+  background: var(--acento);
+  translate: -50% 0;
+}
+@media (forced-colors: active) {
+  .nav__link[aria-current='page']::after {
+    background: CanvasText;
+  }
+}
+.nav__fin {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+.nav__sesion {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 .theme-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 2.75rem; /* V128: mismo alto que los links de la barra */
+  height: 2.75rem;
   border-radius: var(--r-sm);
   background: transparent;
   border: 1px solid transparent;
   color: var(--tinta-suave);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition:
+    color 0.2s ease-out,
+    background-color 0.2s ease-out;
   padding: 0;
 }
 .theme-toggle:hover,
@@ -218,13 +316,6 @@ a {
 }
 .theme-toggle__icon--dark {
   transform: rotate(360deg);
-}
-.nav__acciones {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-  justify-content: flex-end;
 }
 .nav__hamburguesa {
   display: none;
@@ -247,19 +338,14 @@ a {
 .nav__movil {
   display: none;
 }
-.nav__movil-solo {
-  display: none;
-}
 
 /* Debajo de ~880px, 7 links + marca ya no entran en una fila: se colapsa a hamburguesa. */
 @media (max-width: 880px) {
-  .nav__acciones {
+  .nav__enlaces,
+  .nav__sesion {
     display: none;
   }
   .nav__hamburguesa {
-    display: inline-flex;
-  }
-  .nav__movil-solo {
     display: inline-flex;
   }
   .nav__movil {
@@ -280,6 +366,10 @@ a {
   .nav__movil-link:hover,
   .nav__movil-link:focus-visible {
     background: var(--superficie-2);
+  }
+  .nav__movil-link[aria-current='page'] {
+    background: var(--superficie-2);
+    box-shadow: inset 0 0 0 1px var(--borde);
   }
   .nav__movil-sesion {
     display: flex;
@@ -310,23 +400,40 @@ a {
   cursor: pointer;
   touch-action: manipulation; /* sin delay de doble-tap-para-zoom en mobile */
   transition:
-    transform 0.12s ease,
-    background 0.15s ease,
-    border-color 0.15s ease;
-}
-.boton:active {
-  transform: translateY(1px);
+    translate 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 0.15s ease-out,
+    border-color 0.15s ease-out,
+    color 0.15s ease-out;
 }
 .boton:disabled {
   opacity: 0.6;
   cursor: progress;
 }
+/* V128 · botón «ficha»: una pieza de juego con canto. Al pasar el mouse se levanta un poco y al
+   apretarla se hunde. Con «reducir movimiento» no se desplaza: solo cambia la sombra. */
 .boton--primario {
   background: var(--marca);
   color: var(--sobre-marca);
+  box-shadow:
+    0 3px 0 var(--canto),
+    0 6px 14px -6px var(--canto-sombra);
 }
 .boton--primario:hover:not(:disabled) {
   background: var(--marca-fuerte);
+  box-shadow:
+    0 4px 0 var(--canto),
+    0 10px 18px -8px var(--canto-sombra);
+}
+.boton--primario:active:not(:disabled) {
+  box-shadow:
+    0 1px 0 var(--canto),
+    0 2px 4px -2px var(--canto-sombra);
+}
+.boton--primario:focus-visible {
+  box-shadow:
+    var(--anillo),
+    0 3px 0 var(--canto);
 }
 .boton--fantasma {
   background: transparent;
@@ -334,8 +441,21 @@ a {
   border-color: var(--borde);
 }
 .boton--fantasma:hover:not(:disabled) {
+  background: var(--superficie-2);
   border-color: var(--marca);
   color: var(--marca);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .boton--primario:hover:not(:disabled) {
+    translate: 0 -1px;
+  }
+  .boton--primario:active:not(:disabled) {
+    translate: 0 2px;
+  }
+  .boton--fantasma:active:not(:disabled),
+  .boton--peligro:active:not(:disabled) {
+    translate: 0 1px;
+  }
 }
 .boton--bloque {
   width: 100%;
