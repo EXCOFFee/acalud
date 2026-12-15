@@ -34,6 +34,9 @@ export {
   IconoSol,
   IconoUrna,
   IconoUsuarios,
+  IconoEdad,
+  IconoReloj,
+  IconoPesa,
   PipsDado,
 } from './icon';
 export { Dato, Tarjeta } from './card';

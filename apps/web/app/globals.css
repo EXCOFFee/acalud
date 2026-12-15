@@ -1110,13 +1110,21 @@ div.thumb:has(> .tapa-juego) {
 /* Ficha del juego */
 .ficha {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  grid-template-columns: 1fr;
   gap: 1.8rem;
   margin-top: 1.4rem;
 }
-@media (max-width: 760px) {
+/* V130: la tapa es protagonista: columna más ancha y fija mientras se lee el bloque de compra,
+   así no queda un hueco debajo. */
+@media (min-width: 761px) {
   .ficha {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: clamp(1.8rem, 4vw, 3rem);
+    align-items: start;
+  }
+  .ficha > .thumb {
+    position: sticky;
+    inset-block-start: 5.5rem;
   }
 }
 .ficha .thumb {
@@ -2516,6 +2524,30 @@ main:focus {
 .ficha__descuento {
   font-size: 0.9rem;
 }
+.ficha__editorial {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+/* V130: el bloque de compra, en una sola superficie y en el orden en que se decide. */
+.ficha__compra-bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1.1rem;
+  padding: clamp(1rem, 3vw, 1.4rem);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--r-lg);
+}
+.ficha__compra-bloque > p {
+  margin: 0;
+}
+.ficha__compra-bloque .ficha__envio {
+  margin-top: 0.25rem;
+  padding-top: 0.25rem;
+  border-block-start: 1px solid var(--borde);
+}
 .ficha__compra {
   display: flex;
   flex-wrap: wrap;
@@ -2534,6 +2566,39 @@ main:focus {
   min-height: 2.75rem;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  list-style: none;
+  border-radius: var(--r-sm);
+}
+.ficha__envio summary::-webkit-details-marker {
+  display: none;
+}
+/* V130: un chevrón dibujado con borde (no un carácter) que gira al abrir. */
+.ficha__envio summary::after {
+  content: '';
+  flex: none;
+  inline-size: 0.55rem;
+  block-size: 0.55rem;
+  margin-inline-end: 0.35rem;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  rotate: 45deg;
+  translate: 0 -0.15rem;
+}
+.ficha__envio[open] summary::after {
+  rotate: -135deg;
+  translate: 0 0.15rem;
+}
+.ficha__envio summary:hover {
+  color: var(--marca);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ficha__envio summary::after {
+    transition:
+      rotate 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+      translate 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
 }
 .ficha__envio-fila {
   display: flex;
@@ -2576,6 +2641,24 @@ main:focus {
 }
 .ficha-tecnica {
   grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+}
+/* V130: cada dato técnico en su casilla, con ícono. */
+.ficha-tecnica__dato {
+  display: grid;
+  gap: 0.3rem;
+  padding: 0.85rem 1rem;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--r);
+}
+.ficha-tecnica__dato dt {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+.ficha-tecnica__icono {
+  display: inline-flex;
+  color: var(--marca);
 }
 .ficha-etiquetas dt,
 .ficha-tecnica dt {

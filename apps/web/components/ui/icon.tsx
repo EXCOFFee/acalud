@@ -157,6 +157,36 @@ export function IconoUsuarios(props: IconoProps) {
   );
 }
 
+/** V130: edad recomendada (una persona con una marca de altura, como en la caja de un juego). */
+export function IconoEdad(props: IconoProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="10" cy="6" r="2.5" />
+      <path d="M10 9.5v6.5M6.5 12h7M10 16l-2.5 4.5M10 16l2.5 4.5M18 4v16M16.5 8H18M16.5 12H18M16.5 16H18" />
+    </svg>
+  );
+}
+
+/** V130: duración estimada de una partida. */
+export function IconoReloj(props: IconoProps) {
+  return (
+    <svg {...base(props)}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </svg>
+  );
+}
+
+/** V130: peso de la caja. */
+export function IconoPesa(props: IconoProps) {
+  return (
+    <svg {...base(props)}>
+      <path d="M9 8.5a3 3 0 1 1 6 0" />
+      <path d="M6.6 8.5h10.8l2.1 11H4.5z" />
+    </svg>
+  );
+}
+
 export function IconoGraficoBarras(props: IconoProps) {
   return (
     <svg {...base(props)}>

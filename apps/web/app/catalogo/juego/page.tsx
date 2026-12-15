@@ -1,9 +1,22 @@
 'use client';
 
-import { useCallback, useEffect, useId, useState } from 'react';
+import { type ComponentType, useCallback, useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Alerta, Boton, Dialogo, EstadoCarga, EstadoError, Insignia, useToast } from '@/components/ui';
+import {
+  Alerta,
+  Boton,
+  Dialogo,
+  EstadoCarga,
+  EstadoError,
+  IconoEdad,
+  IconoPaquete,
+  IconoPesa,
+  IconoReloj,
+  IconoUsuarios,
+  Insignia,
+  useToast,
+} from '@/components/ui';
 import { BotonFavorito } from '@/components/favorito-boton';
 import { CotizadorEnvio } from '@/components/cotizador-envio';
 import { TapaJuego } from '@/components/tapa-juego';
@@ -199,13 +212,18 @@ export default function FichaJuegoPage() {
     }
   }
 
-  const datosTecnicos: [string, string | null][] = juego
+  // V130: cada dato técnico lleva su ícono (decorativo: el rótulo ya dice qué es).
+  const datosTecnicos: [string, string | null, ComponentType<{ size?: number }>][] = juego
     ? [
-        ['Edad', rango(juego.edad_min, juego.edad_max, 'años')],
-        ['Jugadores', rango(juego.jugadores_min, juego.jugadores_max, 'jugadores')],
-        ['Duración estimada', juego.duracion_minutos !== null ? `${juego.duracion_minutos} minutos` : null],
-        ['Peso', juego.peso_gramos !== null ? `${juego.peso_gramos.toLocaleString('es-AR')} g` : null],
-        ['Dimensiones', juego.dimensiones_cm ? `${juego.dimensiones_cm.largo} × ${juego.dimensiones_cm.ancho} × ${juego.dimensiones_cm.alto} cm` : null],
+        ['Edad', rango(juego.edad_min, juego.edad_max, 'años'), IconoEdad],
+        ['Jugadores', rango(juego.jugadores_min, juego.jugadores_max, 'jugadores'), IconoUsuarios],
+        ['Duración estimada', juego.duracion_minutos !== null ? `${juego.duracion_minutos} minutos` : null, IconoReloj],
+        ['Peso', juego.peso_gramos !== null ? `${juego.peso_gramos.toLocaleString('es-AR')} g` : null, IconoPesa],
+        [
+          'Dimensiones',
+          juego.dimensiones_cm ? `${juego.dimensiones_cm.largo} × ${juego.dimensiones_cm.ancho} × ${juego.dimensiones_cm.alto} cm` : null,
+          IconoPaquete,
+        ],
       ]
     : [];
   const maxDistribucion = juego ? Math.max(1, ...juego.calificacion.distribucion.map((d) => d.cantidad)) : 1;
@@ -213,7 +231,7 @@ export default function FichaJuegoPage() {
   return (
     <>
       <SiteNav />
-      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2rem' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor contenedor--ancho" style={{ paddingTop: '2rem' }}>
         <Link href="/catalogo" style={{ fontSize: '0.9rem' }}>
           ← Volver al catálogo
         </Link>
@@ -263,7 +281,7 @@ export default function FichaJuegoPage() {
 
               <div>
                 {juego.editorial ? (
-                  <p className="eyebrow" style={{ margin: 0 }}>
+                  <p className="ficha__editorial">
                     <Link href={`/editoriales?id=${juego.editorial.id}`}>{juego.editorial.nombre}</Link>
                   </p>
                 ) : null}
@@ -278,61 +296,64 @@ export default function FichaJuegoPage() {
                   </a>
                 </p>
 
-                <p className="ficha__precio">{precioARS(juego.precio)}</p>
-                {juego.descuento_volumen ? (
-                  <p className="ficha__descuento">
-                    <Insignia variante="marca">Descuento por volumen</Insignia> Llevando {juego.descuento_volumen.cantidad_minima} o más unidades, cada una
-                    tiene {juego.descuento_volumen.descuento_pct}% de descuento.
+                {/* V130: el bloque de compra, en orden: precio, descuento, stock, cantidad y envío. */}
+                <div className="ficha__compra-bloque">
+                  <p className="ficha__precio">{precioARS(juego.precio)}</p>
+                  {juego.descuento_volumen ? (
+                    <p className="ficha__descuento">
+                      <Insignia variante="marca">Descuento por volumen</Insignia> Llevando {juego.descuento_volumen.cantidad_minima} o más unidades, cada una
+                      tiene {juego.descuento_volumen.descuento_pct}% de descuento.
+                    </p>
+                  ) : null}
+
+                  <p>
+                    {juego.stock > 0 ? (
+                      <Insignia variante="ok">Disponible · {juego.stock === 1 ? 'queda 1 unidad' : `${juego.stock} unidades`}</Insignia>
+                    ) : (
+                      <Insignia variante="off">{SIN_STOCK}</Insignia>
+                    )}
                   </p>
-                ) : null}
 
-                <p style={{ margin: '0.6rem 0' }}>
-                  {juego.stock > 0 ? (
-                    <Insignia variante="ok">Disponible · {juego.stock === 1 ? 'queda 1 unidad' : `${juego.stock} unidades`}</Insignia>
-                  ) : (
-                    <Insignia variante="off">{SIN_STOCK}</Insignia>
-                  )}
-                </p>
-
-                <div className="ficha__compra">
-                  <label htmlFor={`${uid}-cantidad`}>Cantidad</label>
-                  <input
-                    id={`${uid}-cantidad`}
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={Math.max(1, juego.stock)}
-                    value={cantidad}
-                    disabled={juego.stock === 0}
-                    onChange={(e) => setCantidad(Math.max(1, Math.min(Math.max(1, juego.stock), Number(e.target.value) || 1)))}
-                  />
-                  {/* A3: sin stock no se puede agregar al carrito; favoritos y la consulta siguen disponibles */}
-                  <Boton onClick={agregarAlCarrito} cargando={agregando} disabled={juego.stock === 0}>
-                    {juego.stock === 0 ? SIN_STOCK : 'Agregar al Carrito'}
-                  </Boton>
-                </div>
-                {errorCarrito ? (
-                  <div style={{ marginTop: '0.7rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    <Alerta tipo={errorCarrito.tipo === 'error' ? 'error' : 'aviso'}>{errorCarrito.mensaje}</Alerta>
-                    {errorCarrito.tipo === 'stock-insuficiente' ? (
-                      <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
-                        <Boton onClick={() => ajustarAlMaximo(errorCarrito.disponible)} cargando={agregando} disabled={errorCarrito.disponible < 1}>
-                          {`Ajustar a ${errorCarrito.disponible}`}
-                        </Boton>
-                        <Boton variante="fantasma" onClick={() => setErrorCarrito(null)}>
-                          Mantener lo que tengo
-                        </Boton>
-                      </div>
-                    ) : null}
-                    {errorCarrito.tipo === 'sin-stock' ? (
-                      <p className="juego__meta" style={{ margin: 0 }}>
-                        Guardalo en favoritos con el corazón de arriba para volver a verlo cuando haya stock.
-                      </p>
-                    ) : null}
+                  <div className="ficha__compra">
+                    <label htmlFor={`${uid}-cantidad`}>Cantidad</label>
+                    <input
+                      id={`${uid}-cantidad`}
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={Math.max(1, juego.stock)}
+                      value={cantidad}
+                      disabled={juego.stock === 0}
+                      onChange={(e) => setCantidad(Math.max(1, Math.min(Math.max(1, juego.stock), Number(e.target.value) || 1)))}
+                    />
+                    {/* A3: sin stock no se puede agregar al carrito; favoritos y la consulta siguen disponibles */}
+                    <Boton onClick={agregarAlCarrito} cargando={agregando} disabled={juego.stock === 0}>
+                      {juego.stock === 0 ? SIN_STOCK : 'Agregar al Carrito'}
+                    </Boton>
                   </div>
-                ) : null}
+                  {errorCarrito ? (
+                    <div style={{ marginTop: '0.7rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      <Alerta tipo={errorCarrito.tipo === 'error' ? 'error' : 'aviso'}>{errorCarrito.mensaje}</Alerta>
+                      {errorCarrito.tipo === 'stock-insuficiente' ? (
+                        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                          <Boton onClick={() => ajustarAlMaximo(errorCarrito.disponible)} cargando={agregando} disabled={errorCarrito.disponible < 1}>
+                            {`Ajustar a ${errorCarrito.disponible}`}
+                          </Boton>
+                          <Boton variante="fantasma" onClick={() => setErrorCarrito(null)}>
+                            Mantener lo que tengo
+                          </Boton>
+                        </div>
+                      ) : null}
+                      {errorCarrito.tipo === 'sin-stock' ? (
+                        <p className="juego__meta" style={{ margin: 0 }}>
+                          Guardalo en favoritos con el corazón de arriba para volver a verlo cuando haya stock.
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
 
-                <CotizadorEnvio items={[{ product_id: juego.id, quantity: cantidad }]} />
+                  <CotizadorEnvio items={[{ product_id: juego.id, quantity: cantidad }]} />
+                </div>
               </div>
             </section>
 
@@ -396,10 +417,15 @@ export default function FichaJuegoPage() {
                 <h2 id={`${uid}-tecnica`}>Ficha técnica</h2>
                 <dl className="ficha-tecnica">
                   {datosTecnicos
-                    .filter((d): d is [string, string] => d[1] !== null)
-                    .map(([k, v]) => (
-                      <div key={k}>
-                        <dt>{k}</dt>
+                    .filter((d): d is [string, string, ComponentType<{ size?: number }>] => d[1] !== null)
+                    .map(([k, v, Icono]) => (
+                      <div key={k} className="ficha-tecnica__dato">
+                        <dt>
+                          <span className="ficha-tecnica__icono">
+                            <Icono size={22} />
+                          </span>
+                          {k}
+                        </dt>
                         <dd>{v}</dd>
                       </div>
                     ))}
