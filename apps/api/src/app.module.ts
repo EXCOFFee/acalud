@@ -13,6 +13,7 @@ import { ComprobantesModule } from './modules/comprobantes/infrastructure/compro
 import { InstitucionalModule } from './modules/institucional/infrastructure/institucional.module';
 import { ComunidadModule } from './modules/comunidad/infrastructure/comunidad.module';
 import { MetricasModule } from './modules/metricas/infrastructure/metricas.module';
+import { ContactoModule } from './modules/contacto/infrastructure/contacto.module';
 
 /**
  * Módulo raíz del monolito modular (ADR-002). Composición: PgModule (conexión global) +
@@ -35,6 +36,7 @@ import { MetricasModule } from './modules/metricas/infrastructure/metricas.modul
     InstitucionalModule,
     ComunidadModule,
     MetricasModule,
+    ContactoModule,
   ],
 })
 export class AppModule {}

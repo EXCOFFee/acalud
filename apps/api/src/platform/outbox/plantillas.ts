@@ -533,6 +533,24 @@ export function renderizar(tipo: string, payload: Record<string, unknown>): Plan
         ),
       };
     }
+    // V136: mensaje del formulario de contacto de la portada, para la casilla de Acalud. Todo es texto
+    // de un visitante: se escapa, y los saltos de línea del mensaje se muestran con <br>.
+    case 'contacto_recibido': {
+      const nombre = escaparHtml(String(payload['nombre'] ?? ''));
+      const correo = escaparHtml(String(payload['correo'] ?? ''));
+      const motivo = escaparHtml(String(payload['motivo'] ?? ''));
+      const mensaje = escaparHtml(String(payload['mensaje'] ?? '')).replace(/\r?\n/g, '<br>');
+      return {
+        asunto: enLinea(`Contacto web: ${String(payload['motivo'] ?? '')} — ${String(payload['nombre'] ?? '')}`).slice(0, 150),
+        html: base(
+          `<h1 style="font-size:22px;margin:0 0 12px;">Nuevo mensaje desde la web</h1>
+           <p style="margin:0 0 4px;"><strong>Motivo:</strong> ${motivo}</p>
+           <p style="margin:0 0 4px;"><strong>Nombre:</strong> ${nombre}</p>
+           <p style="margin:0 0 16px;"><strong>Correo para responder:</strong> ${correo}</p>
+           <p style="margin:0;padding:14px 16px;background:#f6f3f2;border-radius:10px;">${mensaje}</p>`,
+        ),
+      };
+    }
     default:
       return null;
   }

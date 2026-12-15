@@ -2,16 +2,21 @@ import Link from 'next/link';
 import { PistaTablero } from '@/components/pista-tablero';
 import { SiteNav } from '@/components/site-nav';
 import { IrA } from '@/components/guarda-movil';
+import { FormularioContacto } from '@/components/formulario-contacto';
 import { JuegosDestacados } from '@/components/juegos-destacados';
 import { TapaJuego } from '@/components/tapa-juego';
 import {
   IconoCarrito,
+  IconoCorreo,
   IconoEscanear,
   IconoEscuela,
   IconoGraficoLinea,
   IconoLibro,
+  IconoReloj,
+  IconoTelefono,
   IconoUsuarios,
 } from '@/components/ui';
+import { CORREO_CONTACTO, HORARIO_ATENCION, TELEFONO_CONTACTO } from '@/lib/institucional';
 import { ES_MOVIL, INICIO_MOVIL } from '@/lib/plataforma';
 
 /** V131: tres cajas de muestra para el collage del hero (decorativo; las materias son las del catálogo). */
@@ -209,6 +214,31 @@ export default function Home() {
               </div>
             ))}
           </dl>
+        </section>
+        <section
+          id="contacto"
+          className="contenedor contenedor--ancho portada__seccion portada__contacto"
+          aria-labelledby="contacto-titulo"
+        >
+          <div className="contacto__datos">
+            <h2 id="contacto-titulo">Contacto</h2>
+            <p>¿Tenés una consulta, una escuela que quiere sumarse o una editorial? Escribinos y te respondemos por correo.</p>
+            <ul className="contacto__lista">
+              <li>
+                <IconoCorreo size={22} />
+                <a href={`mailto:${CORREO_CONTACTO}`}>{CORREO_CONTACTO}</a>
+              </li>
+              <li>
+                <IconoTelefono size={22} />
+                <a href={TELEFONO_CONTACTO.enlace}>{TELEFONO_CONTACTO.visible}</a>
+              </li>
+              <li>
+                <IconoReloj size={22} />
+                <span>{HORARIO_ATENCION}</span>
+              </li>
+            </ul>
+          </div>
+          <FormularioContacto />
         </section>
       </main>
     </>

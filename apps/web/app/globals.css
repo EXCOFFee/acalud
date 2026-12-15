@@ -3902,8 +3902,68 @@ main:focus {
     margin: 0;
   }
 }
-.portada__caracteristicas {
+/* V136 · contacto: datos a la izquierda, formulario a la derecha; apilado en pantallas chicas. */
+.portada__contacto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem clamp(2rem, 6vw, 4.5rem);
+  align-items: start;
   margin-bottom: clamp(3rem, 7vw, 4.5rem);
+}
+@media (min-width: 900px) {
+  .portada__contacto {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  }
+}
+.contacto__datos p {
+  margin: 0.8rem 0 1.2rem;
+  max-inline-size: 40ch;
+  color: var(--tinta-suave);
+}
+.contacto__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+.contacto__lista li {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-block-size: 2.75rem;
+  overflow-wrap: anywhere;
+}
+.contacto__lista svg {
+  flex: none;
+  color: var(--marca);
+}
+.contacto__formulario {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+  padding: clamp(1.2rem, 3vw, 1.75rem);
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-radius: var(--r);
+}
+.contacto__fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0 1rem;
+}
+@media (min-width: 600px) {
+  .contacto__fila {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.contacto__formulario textarea {
+  resize: vertical;
+  min-block-size: 8rem;
+}
+.contacto__formulario .boton {
+  justify-self: start;
+  margin-top: 0.4rem;
 }
 .portada__icono {
   display: inline-flex;

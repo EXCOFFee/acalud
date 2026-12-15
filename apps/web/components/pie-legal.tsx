@@ -19,6 +19,7 @@ const COLUMNAS = [
       { href: '/#quienes-somos', texto: 'Quiénes somos' },
       { href: '/#servicios', texto: 'Servicios' },
       { href: '/#caracteristicas', texto: 'Características' },
+      { href: '/#contacto', texto: 'Contacto' },
     ],
   },
   {

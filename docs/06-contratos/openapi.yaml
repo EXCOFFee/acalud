@@ -31,6 +31,8 @@ security:
 tags:
   - name: sistema
     description: Salud del servicio (monitor de uptime / keep-alive, ADR-005).
+  - name: contacto
+    description: Formulario de contacto de la portada (V136, reunión del 14/12/2026).
   - name: identidad
     description: Cuentas, sesión y perfil (BC Identidad · CU-01..04, CU-34, CU-E01, CU-E02).
   - name: catalogo
@@ -205,6 +207,47 @@ paths:
               schema: { $ref: '#/components/schemas/SesionIniciada' }
         '410': { $ref: '#/components/responses/Problem410' }
         '422': { $ref: '#/components/responses/Problem422' }
+
+  /contacto:
+    post:
+      tags: [contacto]
+      summary: Enviar un mensaje desde el formulario de contacto de la portada (V136)
+      description: >
+        Público, sin sesión. Valida nombre (2–80), correo, motivo y mensaje (10–2000) y encola un email
+        para la casilla de Acalud (CONTACTO_DESTINO, o el remitente configurado). El campo `sitio_web` es
+        una trampa invisible: si llega con texto la respuesta es la misma 202, pero no se encola nada.
+        Límite: 5 mensajes por hora por IP (ACALUD_LIMITE_CONTACTO_POR_HORA); el siguiente responde 429.
+      operationId: enviarContacto
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nombre, correo, motivo, mensaje]
+              properties:
+                nombre: { type: string, maxLength: 80 }
+                correo: { type: string, format: email, maxLength: 254 }
+                motivo: { type: string, enum: [consulta, escuela, editorial, pedido] }
+                mensaje: { type: string, minLength: 10, maxLength: 2000 }
+                sitio_web: { type: string, description: 'Trampa anti-bot: una persona la deja vacía.' }
+      responses:
+        '202':
+          description: Mensaje recibido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mensaje' }
+        '422':
+          description: 'Datos inválidos: un mensaje por campo en errores (type urn:acalud:problema:contacto-invalido)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '429':
+          description: Más de 5 mensajes en una hora desde la misma IP
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 
   /auth/recuperacion:
     post:

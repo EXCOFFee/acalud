@@ -1594,6 +1594,9 @@ export const api = {
     await fusionarCarritoLocal();
     return r;
   },
+  /** V136 · Formulario de contacto de la portada. 422 con `errores` por campo; 429 si se envió demasiado. */
+  enviarContacto: (d: { nombre: string; correo: string; motivo: string; mensaje: string; sitio_web: string }) =>
+    pedir<{ mensaje: string }>('POST', '/contacto', d),
   /** CU-04 fase 1. La respuesta es la misma exista o no el correo (RN-04.1). */
   recuperar: (email: string) => pedir<{ mensaje: string }>('POST', '/auth/recuperacion', { email }),
   /** CU-04 paso 9. Comprueba el enlace sin consumirlo; 410 si venció o ya se usó (A3). */
