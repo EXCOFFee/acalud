@@ -1,0 +1,1028 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Manual de usuario de AcaLud v2: cómo usar la tienda, el portal de ludotecas escolares, la app Android y el panel de administración, paso a paso y con capturas.">
+<title>Manual de Usuario Oficial de AcaLud v2 (Web + App Mobile APK Android)</title>
+<style>
+  /* Hallmark · manual de usuario impreso · identidad visual de docs/07-pruebas/casos-de-prueba.html */
+  /* critique: documento para leer impreso; jerarquía por capítulos y tareas, una captura por tarea, sin adornos */
+  /* Hallmark · waive 26b · sin botones ni formularios, solo enlaces del índice · documento de lectura impreso */
+  /* Hallmark · waive 3 · .caja aviso, problema y nota · franja lateral es la convención de avisos de casos-de-prueba.html */
+  :root {
+    --fondo: #faf8fc; --superficie: #fffdff; --tinta: #1f1a24; --suave: #5d5566; --borde: #ddd6e3;
+    --marca: #7a00ad; --marca-clara: #f3e6fa; --verde: #1d6b3a; --verde-clara: #e5f3ea;
+    --ambar: #8a5300; --ambar-clara: #fff1d6; --rojo: #a11d1d; --rojo-clara: #fdeaea; --codigo: #f0ecf3;
+    --blanco: #fffeff; --negro: #120d16;
+    --letra: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { overflow-x: clip; }
+  body { margin: 0; background: var(--fondo); color: var(--tinta); font: 16px/1.6 var(--letra); }
+  .contenedor { max-width: 940px; margin: 0 auto; padding: 0 20px 64px; }
+  h1, h2, h3, h4 { line-height: 1.2; overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+  h2 { font-size: 1.7rem; margin: 0 0 .5rem; color: var(--marca); }
+  h3 { font-size: 1.22rem; margin: 2rem 0 .5rem; padding-bottom: .25rem; border-bottom: 2px solid var(--borde); }
+  h4 { font-size: 1.02rem; margin: 1.2rem 0 .3rem; }
+  p { margin: 0 0 .75rem; }
+  a { color: var(--marca); }
+  a:focus-visible { outline: 3px solid var(--marca); outline-offset: 2px; }
+  ol, ul { margin: 0 0 .8rem; padding-left: 1.4rem; }
+  li { margin: .2rem 0; }
+  q { quotes: "«" "»"; }
+  .sub { color: var(--suave); }
+  .boton { font-weight: 600; color: var(--marca); }
+
+  /* Portada */
+  .portada { min-height: 92svh; display: grid; align-content: center; gap: 1rem; padding: 48px 0; border-bottom: 4px solid var(--marca); }
+  .portada img { width: 96px; height: 96px; }
+  .portada h1 { font-size: clamp(2rem, 5vw, 2.9rem); margin: 0; }
+  .portada .bajada { font-size: 1.15rem; color: var(--suave); max-width: 40rem; }
+  .portada .datos { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .2rem 1rem; margin-top: 1.5rem; font-size: .95rem; }
+  .portada .datos dt { color: var(--suave); }
+  .portada .datos dd { margin: 0; }
+
+  /* Capítulos */
+  .capitulo { padding-top: 2.5rem; }
+  .capitulo > header { border-bottom: 3px solid var(--marca); padding-bottom: .8rem; margin-bottom: 1.2rem; }
+  .capitulo .numero { display: block; color: var(--suave); font-size: 1rem; }
+  .capitulo .para { color: var(--suave); margin: .3rem 0 0; }
+  .tarea { margin-bottom: 1.4rem; }
+  .con-movil { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 0 1.6rem; align-items: start; }
+  .con-movil > figure { margin-top: .4rem; }
+  figure.chica img { max-width: 70%; }
+
+  /* Figuras */
+  figure { margin: 1rem 0 1.4rem; text-align: center; }
+  figure img { display: block; margin: 0 auto; max-width: 100%; max-height: 900px; width: auto; height: auto; border: 1px solid var(--borde); border-radius: 8px; background: var(--superficie); }
+  figcaption { font-size: .88rem; color: var(--suave); margin-top: .45rem; }
+  .par { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .par.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .movil img { max-width: 260px; width: 100%; border-radius: 18px; }
+
+  /* Recuadros */
+  .caja { background: var(--marca-clara); border: 1px solid var(--borde); border-left: 5px solid var(--marca); border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
+  .caja.aviso { background: var(--ambar-clara); border-left-color: var(--ambar); }
+  .caja.problema { background: var(--rojo-clara); border-left-color: var(--rojo); }
+  .caja b.titulo { display: block; margin-bottom: .2rem; }
+  .caja > :last-child { margin-bottom: 0; }
+  .foto-pendiente { border: 2px dashed var(--ambar); background: var(--ambar-clara); border-radius: 10px; padding: 16px; font-size: .9rem; }
+
+  /* Tablas */
+  .tabla { margin: 12px 0 16px; border: 1px solid var(--borde); border-radius: 8px; background: var(--superficie); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: .93rem; font-variant-numeric: tabular-nums; }
+  th, td { padding: 8px 12px; border-bottom: 1px solid var(--borde); text-align: left; vertical-align: top; }
+  thead th { background: var(--codigo); font-weight: 600; }
+  tbody tr:last-child > * { border-bottom: 0; }
+  .si { color: var(--verde); font-weight: 600; }
+
+  /* Índice */
+  .indice ol { list-style: none; padding: 0; }
+  .indice > ol > li { margin: .55rem 0; font-weight: 600; }
+  .indice ol ol { padding-left: 1.3rem; font-weight: 400; }
+  .indice ol ol li { margin: .12rem 0; }
+  .indice a { color: var(--tinta); text-decoration: none; display: flex; gap: .5rem; }
+  .indice a::after { content: ""; flex: 1; border-bottom: 1px dotted var(--borde); order: 1; margin-bottom: .35em; }
+  .indice .pag { order: 2; color: var(--suave); font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
+
+  .faq dt { font-weight: 600; margin-top: 1rem; }
+  .faq dd { margin: .25rem 0 0; }
+  .glosario dt { font-weight: 600; margin-top: .6rem; }
+  .glosario dd { margin: 0 0 0 1rem; }
+
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+
+  @page { size: A4; margin: 15mm 15mm 17mm; }
+  @media print {
+    body { background: var(--blanco); color: var(--negro); font-size: 10.5pt; line-height: 1.5; }
+    .contenedor { max-width: none; padding: 0; }
+    .portada { min-height: 250mm; border-bottom: 0; }
+    .indice, .capitulo, .anexo { break-before: page; padding-top: 0; }
+    h2, h3, h4 { break-after: avoid; }
+    .tarea > h3 + p, .tarea > h4 + p { break-before: avoid; }
+    figure, .caja, tr, .faq dt, .par, ol li { break-inside: avoid; }
+    figure img { max-height: 160mm; }
+    figure.alta img { max-height: 215mm; }
+    .movil img { max-width: 62mm; }
+    .con-movil { grid-template-columns: minmax(0, 1fr) 46mm; break-inside: avoid; }
+    .con-movil .movil img { max-width: 46mm; }
+    figure.chica img { max-height: 105mm; }
+    a { color: inherit; text-decoration: none; }
+    .indice a { color: var(--negro); }
+  }
+</style>
+</head>
+<body>
+<div class="contenedor">
+
+<header class="portada">
+  <img src="capturas/logo-acalud.svg" alt="Logo de Acalud">
+  <h1>Manual de Usuario Oficial de AcaLud v2</h1>
+  <p class="bajada">Todas las funciones de la web y la app Android, paso a paso.</p>
+  <dl class="datos">
+    <dt>Versión</dt><dd>AcaLud v2, app Acalud Ludoteca 2.5.0</dd>
+    <dt>Fecha</dt><dd>15 de diciembre de 2026</dd>
+    <dt>Sitio web</dt><dd>acalud-web.vercel.app</dd>
+    <dt>Destinatarios</dt><dd>Docentes evaluadores, compradores, escuelas y administración de Acalud</dd>
+    <dt>Proyecto</dt><dd>Trabajo final, Escuela Da Vinci (Ciudad de Buenos Aires)</dd>
+  </dl>
+</header>
+
+<nav class="indice" aria-labelledby="t-indice">
+  <h2 id="t-indice">Índice</h2>
+  <ol>
+    <li><a href="#como-usar"><span>Cómo usar este manual</span><span class="pag" data-de="como-usar">4</span></a></li>
+    <li><a href="#cap1"><span>1. Introducción y primeros pasos</span><span class="pag" data-de="cap1">6</span></a>
+      <ol>
+        <li><a href="#c1-que-es"><span>Qué es AcaLud</span><span class="pag" data-de="c1-que-es">6</span></a></li>
+        <li><a href="#c1-perfiles"><span>Quién usa qué: mapa de perfiles</span><span class="pag" data-de="c1-perfiles">7</span></a></li>
+        <li><a href="#c1-registro"><span>Crear una cuenta</span><span class="pag" data-de="c1-registro">7</span></a></li>
+        <li><a href="#c1-ingreso"><span>Ingresar, elegir dónde entrar y salir</span><span class="pag" data-de="c1-ingreso">8</span></a></li>
+        <li><a href="#c1-recuperar"><span>Recuperar la contraseña</span><span class="pag" data-de="c1-recuperar">10</span></a></li>
+        <li><a href="#c1-perfil"><span>Mi cuenta y perfil pedagógico</span><span class="pag" data-de="c1-perfil">10</span></a></li>
+        <li><a href="#c1-correo"><span>Cambiar el correo electrónico</span><span class="pag" data-de="c1-correo">11</span></a></li>
+      </ol>
+    </li>
+    <li><a href="#cap2"><span>2. Tienda educativa y comunidad</span><span class="pag" data-de="cap2">14</span></a>
+      <ol>
+        <li><a href="#c2-catalogo"><span>Explorar el catálogo con filtros pedagógicos</span><span class="pag" data-de="c2-catalogo">14</span></a></li>
+        <li><a href="#c2-ficha"><span>La ficha de un juego</span><span class="pag" data-de="c2-ficha">15</span></a></li>
+        <li><a href="#c2-editoriales"><span>Editoriales argentinas</span><span class="pag" data-de="c2-editoriales">16</span></a></li>
+        <li><a href="#c2-favoritos"><span>Guardar favoritos</span><span class="pag" data-de="c2-favoritos">17</span></a></li>
+        <li><a href="#c2-carrito"><span>El carrito, el descuento por volumen y el envío</span><span class="pag" data-de="c2-carrito">18</span></a></li>
+        <li><a href="#c2-checkout"><span>Finalizar la compra</span><span class="pag" data-de="c2-checkout">19</span></a></li>
+        <li><a href="#c2-pedidos"><span>Mis pedidos y seguimiento del envío</span><span class="pag" data-de="c2-pedidos">21</span></a></li>
+        <li><a href="#c2-resena"><span>Publicar una reseña verificada</span><span class="pag" data-de="c2-resena">22</span></a></li>
+      </ol>
+    </li>
+    <li><a href="#cap3"><span>3. Portal de Ludotecas: guía del Encargado</span><span class="pag" data-de="cap3">24</span></a>
+      <ol>
+        <li><a href="#c3-alta"><span>Registrar la institución</span><span class="pag" data-de="c3-alta">24</span></a></li>
+        <li><a href="#c3-cotizacion"><span>Pedir una cotización</span><span class="pag" data-de="c3-cotizacion">25</span></a></li>
+        <li><a href="#c3-presupuesto"><span>Revisar y aprobar el presupuesto</span><span class="pag" data-de="c3-presupuesto">26</span></a></li>
+        <li><a href="#c3-suscripcion"><span>La suscripción y sus pagos</span><span class="pag" data-de="c3-suscripcion">27</span></a></li>
+        <li><a href="#c3-plantel"><span>El plantel docente</span><span class="pag" data-de="c3-plantel">29</span></a></li>
+        <li><a href="#c3-ludoteca"><span>El catálogo de la ludoteca</span><span class="pag" data-de="c3-ludoteca">31</span></a></li>
+        <li><a href="#c3-prestamos"><span>Préstamos y devoluciones</span><span class="pag" data-de="c3-prestamos">31</span></a></li>
+        <li><a href="#c3-servicios"><span>Soporte: mantenimiento, reposición y jornadas</span><span class="pag" data-de="c3-servicios">32</span></a></li>
+        <li><a href="#c3-cuestionario"><span>El cuestionario del Proyecto Institucional</span><span class="pag" data-de="c3-cuestionario">34</span></a></li>
+        <li><a href="#c3-dashboard"><span>Dashboard y reportes</span><span class="pag" data-de="c3-dashboard">36</span></a></li>
+        <li><a href="#c3-cancelar"><span>Cancelar el servicio</span><span class="pag" data-de="c3-cancelar">37</span></a></li>
+      </ol>
+    </li>
+    <li><a href="#cap4"><span>4. Portal de Ludotecas: guía del Docente</span><span class="pag" data-de="cap4">39</span></a>
+      <ol>
+        <li><a href="#c4-invitacion"><span>Aceptar o rechazar una invitación</span><span class="pag" data-de="c4-invitacion">39</span></a></li>
+        <li><a href="#c4-catalogo"><span>Consultar el catálogo de la escuela</span><span class="pag" data-de="c4-catalogo">39</span></a></li>
+        <li><a href="#c4-sesion"><span>Cargar una sesión de clase</span><span class="pag" data-de="c4-sesion">40</span></a></li>
+        <li><a href="#c4-mis-sesiones"><span>Mis sesiones</span><span class="pag" data-de="c4-mis-sesiones">41</span></a></li>
+      </ol>
+    </li>
+    <li><a href="#cap5"><span>5. App Mobile «Acalud Ludoteca» (Android)</span><span class="pag" data-de="cap5">42</span></a>
+      <ol>
+        <li><a href="#c5-instalar"><span>Instalar la app</span><span class="pag" data-de="c5-instalar">42</span></a></li>
+        <li><a href="#c5-ingreso"><span>Ingresar (solo cuentas escolares)</span><span class="pag" data-de="c5-ingreso">42</span></a></li>
+        <li><a href="#c5-inicio"><span>El inicio y la navegación</span><span class="pag" data-de="c5-inicio">43</span></a></li>
+        <li><a href="#c5-escanear"><span>Escanear una caja</span><span class="pag" data-de="c5-escanear">44</span></a></li>
+        <li><a href="#c5-prestar"><span>Prestar y devolver desde el celular</span><span class="pag" data-de="c5-prestar">46</span></a></li>
+        <li><a href="#c5-servicio"><span>Pedir servicio técnico</span><span class="pag" data-de="c5-servicio">46</span></a></li>
+        <li><a href="#c5-sesion"><span>Cargar una sesión desde el aula</span><span class="pag" data-de="c5-sesion">47</span></a></li>
+      </ol>
+    </li>
+    <li><a href="#cap6"><span>6. Panel de Administración (Backoffice)</span><span class="pag" data-de="cap6">48</span></a>
+      <ol>
+        <li><a href="#c6-catalogo"><span>Catálogo, editoriales, paquetes y taxonomía</span><span class="pag" data-de="c6-catalogo">48</span></a></li>
+        <li><a href="#c6-inventario"><span>Compras a editoriales, stock y etiquetas</span><span class="pag" data-de="c6-inventario">50</span></a></li>
+        <li><a href="#c6-ordenes"><span>Órdenes de la tienda y despachos</span><span class="pag" data-de="c6-ordenes">52</span></a></li>
+        <li><a href="#c6-cotizaciones"><span>Cotizaciones y presupuestos</span><span class="pag" data-de="c6-cotizaciones">53</span></a></li>
+        <li><a href="#c6-suscripciones"><span>Suscripciones, tickets y recupero</span><span class="pag" data-de="c6-suscripciones">54</span></a></li>
+        <li><a href="#c6-resenas"><span>Moderación de reseñas</span><span class="pag" data-de="c6-resenas">55</span></a></li>
+        <li><a href="#c6-metricas"><span>Métricas comerciales</span><span class="pag" data-de="c6-metricas">56</span></a></li>
+      </ol>
+    </li>
+    <li><a href="#cap7"><span>7. Preguntas frecuentes, privacidad y solución de problemas</span><span class="pag" data-de="cap7">58</span></a></li>
+    <li><a href="#glosario"><span>Glosario</span><span class="pag" data-de="glosario">60</span></a></li>
+  </ol>
+</nav>
+
+<section class="anexo" id="como-usar" aria-labelledby="t-como">
+  <h2 id="t-como">Cómo usar este manual</h2>
+  <p>El manual está ordenado por <strong>quién usa cada parte</strong>, no por módulos técnicos. Si sos docente y vas a corregir el proyecto, conviene leerlo en orden: el capítulo 1 sirve para todos, y cada capítulo siguiente corresponde a un perfil.</p>
+  <ul>
+    <li>Cada tarea tiene un título con lo que vas a hacer, para qué sirve, los pasos numerados y una captura real de la pantalla.</li>
+    <li>Los nombres de botones y opciones aparecen <span class="boton">en violeta y en negrita</span>, tal como figuran en pantalla.</li>
+    <li>Los recuadros violetas son consejos; los amarillos, cosas a tener en cuenta; los rojos, qué hacer si algo sale mal.</li>
+  </ul>
+  <h3>Cuentas de demostración</h3>
+  <p>Las capturas se sacaron con los datos de demostración de AcaLud. Para recorrer la plataforma podés ingresar con estas cuentas. <strong>La contraseña la entrega el equipo por separado</strong> y no figura en este manual.</p>
+  <div class="tabla">
+    <table>
+      <thead><tr><th scope="col">Correo</th><th scope="col">Persona</th><th scope="col">Para probar</th></tr></thead>
+      <tbody>
+        <tr><td>admin@demo.acalud.test</td><td>Administración Acalud</td><td>Todo el Backoffice (capítulo 6)</td></tr>
+        <tr><td>encargada.caba@demo.acalud.test</td><td>Laura Fernández</td><td>Escuela N.º 12 con la ludoteca activa (capítulos 3 y 5)</td></tr>
+        <tr><td>docente.caba1@demo.acalud.test</td><td>Martín Gómez</td><td>Docente con sesiones cargadas (capítulo 4)</td></tr>
+        <tr><td>docente.caba2@demo.acalud.test</td><td>Sofía Ruiz</td><td>Docente con un préstamo abierto (capítulos 4 y 5)</td></tr>
+        <tr><td>encargado.cordoba@demo.acalud.test</td><td>Diego Paz</td><td>Escuela con un comprobante de pago rechazado</td></tr>
+        <tr><td>docente.cordoba@demo.acalud.test</td><td>Valeria Sosa</td><td>Docente del instituto Los Algarrobos</td></tr>
+        <tr><td>encargada.rosario@demo.acalud.test</td><td>Carla Medina</td><td>Jardín con una cotización en curso</td></tr>
+        <tr><td>encargado.mendoza@demo.acalud.test</td><td>Pablo Ortiz</td><td>Escuela con un presupuesto para aprobar</td></tr>
+        <tr><td>compradora1@demo.acalud.test</td><td>Ana López</td><td>Compradora con pedidos, favoritos y envío en camino</td></tr>
+        <tr><td>comprador2@demo.acalud.test</td><td>Juan Pérez</td><td>Comprador sin escuela (para registrar una institución)</td></tr>
+        <tr><td>compradora3@demo.acalud.test</td><td>Lucía Romero</td><td>Carrito con descuento por volumen</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="caja aviso"><b class="titulo">Tené en cuenta</b><p>Las cuentas terminadas en <q>@demo.acalud.test</q> no reciben correos: son solo para demostración. Los datos (nombres, escuelas, pedidos) son ficticios.</p></div>
+</section>
+
+<!-- ═════════════════════ CAPÍTULO 1 ═════════════════════ -->
+<section class="capitulo" id="cap1" aria-labelledby="t-cap1">
+  <header>
+    <span class="numero">Capítulo 1</span>
+    <h2 id="t-cap1">Introducción y primeros pasos</h2>
+    <p class="para">Para todos los perfiles. En la web.</p>
+  </header>
+
+  <div class="tarea" id="c1-que-es">
+    <h3>Qué es AcaLud</h3>
+    <p>AcaLud es una plataforma argentina de <strong>juegos de mesa educativos</strong> con dos servicios:</p>
+    <ul>
+      <li><strong>La tienda:</strong> cualquier persona registrada compra juegos de Acalud y de editoriales argentinas aliadas, con envío a todo el país o retiro.</li>
+      <li><strong>El programa de ludotecas escolares:</strong> la escuela recibe juegos en comodato (en préstamo, sin comprarlos) a cambio de una suscripción. Los docentes los usan en clase y registran cada sesión; así la escuela obtiene reportes del uso real y de lo que se trabajó.</li>
+    </ul>
+    <p>Se usa desde cualquier navegador actualizado (Chrome, Edge, Firefox o Safari), en computadora, tablet o celular. Las escuelas además tienen la app <strong>Acalud Ludoteca</strong> para celulares Android 10 o posteriores (capítulo 5).</p>
+    <figure>
+      <img src="capturas/41-portada.png" alt="Portada de AcaLud con el título Del tablero al aula, con datos, los botones Ver catálogo y Crear cuenta y tres pasos: elegís el juego, lo llevás al aula, medís lo que aprendieron.">
+      <figcaption>Figura 1. La portada. Desde la barra superior se llega al catálogo, las editoriales, quiénes somos, el formulario de contacto y el carrito.</figcaption>
+    </figure>
+  </div>
+
+  <div class="tarea" id="c1-perfiles">
+    <h3>Quién usa qué: mapa de perfiles</h3>
+    <div class="tabla">
+      <table>
+        <thead><tr><th scope="col">Perfil</th><th scope="col">Quién es</th><th scope="col">Qué hace</th><th scope="col">Dónde</th><th scope="col">Capítulo</th></tr></thead>
+        <tbody>
+          <tr><td>Visitante</td><td>Cualquiera, sin cuenta</td><td>Mira el catálogo, las editoriales y las reseñas; arma un carrito</td><td>Web</td><td>2</td></tr>
+          <tr><td>Comprador/a</td><td>Docente, familia o particular con cuenta</td><td>Compra, sigue el envío, guarda favoritos y publica reseñas</td><td>Web</td><td>2</td></tr>
+          <tr><td>Encargado/a de ludoteca</td><td>Quien gestiona el programa en la escuela</td><td>Registra la escuela, cotiza, paga la suscripción, invita docentes, presta juegos y mira reportes</td><td>Web y app</td><td>3 y 5</td></tr>
+          <tr><td>Docente</td><td>Invitado/a por su escuela</td><td>Consulta el catálogo de la escuela, retira juegos y carga sesiones de clase</td><td>Web y app</td><td>4 y 5</td></tr>
+          <tr><td>Administración</td><td>Equipo de Acalud</td><td>Gestiona catálogo, stock, pedidos, presupuestos, suscripciones, reseñas y métricas</td><td>Web</td><td>6</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="caja"><b class="titulo">Una sola cuenta</b><p>No hace falta una cuenta por perfil. La misma persona puede comprar en la tienda y ser docente o encargada en una o varias escuelas: al ingresar elige dónde entrar.</p></div>
+  </div>
+
+  <div class="tarea" id="c1-registro">
+    <h3>Crear una cuenta</h3>
+    <p>Sirve para comprar, guardar favoritos, publicar reseñas y sumarse a una escuela.</p>
+    <ol>
+      <li>Tocá <span class="boton">Crear cuenta</span> en la portada, o <span class="boton">Creá una</span> en la pantalla de ingreso.</li>
+      <li>Completá nombre y apellido, correo electrónico y una contraseña. La contraseña debe tener entre 8 y 128 caracteres, al menos una mayúscula, una minúscula y un número; la lista debajo del campo se va tildando a medida que se cumple cada regla.</li>
+      <li>Repetí la contraseña en <span class="boton">Confirmar contraseña</span>.</li>
+      <li>Marcá la casilla de aceptación de los <strong>Términos y Condiciones</strong> y la <strong>Política de Privacidad</strong> (podés abrir los dos documentos desde los enlaces).</li>
+      <li>Tocá <span class="boton">Crear cuenta</span>. Te llega un correo con un enlace: abrilo para verificar tu correo y quedar habilitado.</li>
+    </ol>
+    <figure class="alta">
+      <img src="capturas/02-registro.png" alt="Formulario Crear cuenta con nombre, correo, contraseña con su lista de reglas, confirmación, casilla de aceptación de Términos y Privacidad y botón Crear cuenta.">
+      <figcaption>Figura 2. Alta de cuenta. La casilla de Términos y Privacidad es obligatoria.</figcaption>
+    </figure>
+    <div class="caja problema"><b class="titulo">Si algo sale mal</b><p>Si no llega el correo de verificación, revisá spam o promociones. Desde la pantalla que aparece al crear la cuenta podés tocar <span class="boton">Reenviar correo de verificación</span>.</p></div>
+  </div>
+
+  <div class="tarea" id="c1-ingreso">
+    <h3>Ingresar, elegir dónde entrar y salir</h3>
+    <ol>
+      <li>Tocá <span class="boton">Ingresar</span> arriba a la derecha.</li>
+      <li>Escribí tu correo y tu contraseña. El ojo del campo muestra u oculta lo que escribiste.</li>
+      <li>Tocá <span class="boton">Ingresar</span>.</li>
+      <li>Si participás de una escuela, AcaLud te pregunta <q>¿Dónde querés entrar?</q>: elegí la ludoteca de tu escuela o la <strong>Tienda Acalud</strong>.</li>
+    </ol>
+          <figure>
+        <img src="capturas/01-login.png" alt="Pantalla Ingresar con correo, contraseña, botón Ingresar y enlaces para recuperar la contraseña y crear una cuenta.">
+        <figcaption>Figura 3. Ingreso único para la tienda y las escuelas.</figcaption>
+      </figure>
+      <figure>
+        <img src="capturas/03-elegir-contexto.png" alt="Pantalla ¿Dónde querés entrar? con dos opciones: Ludoteca de la Escuela N.º 12 como Encargada y Tienda Acalud.">
+        <figcaption>Figura 4. Elección entre la ludoteca de la escuela y la tienda.</figcaption>
+      </figure>
+    
+    <p>Para <strong>salir</strong>, tocá <span class="boton">Cerrar sesión</span> en la barra superior (en el celular, dentro del menú).</p>
+    <div class="caja aviso"><b class="titulo">Tené en cuenta</b><p>Por seguridad, después de 5 intentos fallidos con el mismo correo el ingreso se bloquea durante 15 minutos.</p></div>
+  </div>
+
+  <div class="tarea" id="c1-recuperar">
+    <h3>Recuperar la contraseña</h3>
+    <ol>
+      <li>En la pantalla de ingreso tocá <span class="boton">¿Olvidaste tu contraseña?</span>.</li>
+      <li>Escribí tu correo y tocá <span class="boton">Enviar instrucciones de recuperación</span>.</li>
+      <li>Si el correo está registrado, te llega un enlace. Abrilo, elegí una contraseña nueva y confirmala.</li>
+      <li>Ingresá con la contraseña nueva.</li>
+    </ol>
+    <figure>
+      <img src="capturas/32-recuperar.png" alt="Pantalla Recuperar contraseña con el campo de correo y el botón Enviar instrucciones de recuperación.">
+      <figcaption>Figura 5. Recuperación de contraseña. Por privacidad, el mensaje es el mismo exista o no la cuenta.</figcaption>
+    </figure>
+  </div>
+
+  <div class="tarea" id="c1-perfil">
+    <h3>Mi cuenta y perfil pedagógico</h3>
+    <p>Con tu nombre en la barra superior entrás a <strong>Tu cuenta</strong>. Desde ahí llegás a tus pedidos, favoritos, tu institución y tus sesiones, y completás tu perfil pedagógico, que ayuda a recomendarte juegos.</p>
+    <ol>
+      <li>Revisá o corregí tu nombre.</li>
+      <li>Marcá los <strong>niveles que enseñás</strong> (Inicial, Primaria, Secundaria, Superior o Adultos) y las <strong>materias</strong>; podés buscar una materia escribiendo su nombre.</li>
+      <li>Elegí si querés recibir ofertas y novedades por correo.</li>
+      <li>En <strong>Mis instituciones</strong> ves las escuelas de las que participás y tu rol en cada una.</li>
+      <li>Tocá <span class="boton">Guardar cambios</span>.</li>
+    </ol>
+    <figure class="alta">
+      <img src="capturas/04-perfil-pedagogico.png" alt="Página Hola, Martín con accesos a pedidos, favoritos, institución y sesiones, y el formulario Mi perfil con niveles Primaria elegido, materias Ciencias Naturales y Matemática elegidas, preferencia de novedades y Mis instituciones.">
+      <figcaption>Figura 6. Tu cuenta y el perfil pedagógico del docente Martín Gómez.</figcaption>
+    </figure>
+  </div>
+
+  <div class="tarea" id="c1-correo">
+    <h3>Cambiar el correo electrónico</h3>
+    <ol>
+      <li>En Tu cuenta tocá <span class="boton">Cambiar correo</span>.</li>
+      <li>Escribí el correo nuevo dos veces y tu contraseña actual (la pedimos para confirmar que sos vos).</li>
+      <li>Tocá <span class="boton">Solicitar cambio de correo</span>.</li>
+      <li>Abrí el enlace que llega al correo nuevo. Hasta que lo confirmes, seguís usando el anterior.</li>
+    </ol>
+    <figure>
+      <img src="capturas/33-cambiar-correo.png" alt="Formulario Cambiar correo electrónico con el correo actual, nuevo correo, confirmación, contraseña actual y botón Solicitar cambio de correo.">
+      <figcaption>Figura 7. Cambio de correo con confirmación en la casilla nueva.</figcaption>
+    </figure>
+    <h4>Términos y privacidad</h4>
+    <p>Los <strong>Términos y Condiciones</strong> y la <strong>Política de Privacidad</strong> están siempre al pie de cada página. Explican las reglas de la tienda, el programa de escuelas, el arrepentimiento de compra y cómo se tratan los datos.</p>
+    <figure>
+      <img src="capturas/42-terminos.png" alt="Página Términos y Condiciones con la versión vigente, un aviso de proyecto académico y el índice de 11 secciones.">
+      <figcaption>Figura 8. Términos y Condiciones, con índice navegable.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ═════════════════════ CAPÍTULO 2 ═════════════════════ -->
+<section class="capitulo" id="cap2" aria-labelledby="t-cap2">
+  <header>
+    <span class="numero">Capítulo 2</span>
+    <h2 id="t-cap2">Tienda educativa y comunidad</h2>
+    <p class="para">Para visitantes, docentes y familias. En la web.</p>
+  </header>
+
+  <div class="tarea" id="c2-catalogo">
+    <h3>Explorar el catálogo con filtros pedagógicos</h3>
+    <p>El catálogo reúne los juegos de Acalud y de editoriales aliadas. Se puede recorrer sin cuenta.</p>
+    <ol>
+      <li>Entrá a <span class="boton">Catálogo</span> en la barra superior.</li>
+      <li>Escribí parte del título en el buscador, o usá los filtros de la izquierda: <strong>nivel educativo</strong>, <strong>materia o área</strong> y <strong>habilidades blandas</strong> (cooperación, comunicación, pensamiento lógico y otras).</li>
+      <li>Tocá <span class="boton">Aplicar Filtros</span>. Arriba ves cuántos juegos coinciden y podés cambiar el orden.</li>
+      <li>Cada tarjeta muestra la editorial, niveles y habilidades, edad, jugadores, duración, calificación, precio, disponibilidad y, si corresponde, el descuento por volumen (por ejemplo <q>−10% desde 5 u.</q>).</li>
+    </ol>
+    <figure>
+      <img src="capturas/05-catalogo-filtros.png" alt="Catálogo Juegos para el aula con buscador, filtros de nivel, materia y habilidades blandas, y tarjetas de juegos con precio, disponibilidad y descuento por volumen.">
+      <figcaption>Figura 9. Catálogo con filtros pedagógicos.</figcaption>
+    </figure>
+  </div>
+
+  <div class="tarea" id="c2-ficha">
+    <h3>La ficha de un juego</h3>
+    <p>Al tocar un juego se abre su ficha, con todo lo necesario para decidir:</p>
+    <ul>
+      <li><strong>Propuesta pedagógica</strong>: para qué sirve en el aula, niveles, materias y habilidades que trabaja.</li>
+      <li><strong>Ficha técnica</strong>: edad, jugadores, duración, peso y medidas.</li>
+      <li>Precio, stock, cantidad, <span class="boton">Agregar al Carrito</span> y <span class="boton">Calcular envío</span> con tu código postal.</li>
+      <li>El corazón para guardarlo en favoritos.</li>
+      <li><strong>Reseñas verificadas</strong>: solo opina quien compró el juego o lo usó en una ludoteca. Las que tienen <strong>Aval Institucional</strong> vienen de un docente que lo aplicó en una escuela del programa.</li>
+    </ul>
+    <figure class="alta">
+      <img src="capturas/06-ficha-juego-aval.png" alt="Ficha de Mapa Vivo de la Argentina con precio, cantidad, botón Agregar al Carrito, propuesta pedagógica, ficha técnica y una reseña de Martín Gómez con el distintivo Aval Institucional de la Escuela N.º 12.">
+      <figcaption>Figura 10. Ficha de juego con una reseña con Aval Institucional.</figcaption>
+    </figure>
+  </div>
+
+  <div class="tarea" id="c2-editoriales">
+    <h3>Editoriales argentinas</h3>
+    <p>En <span class="boton">Editoriales</span> se presentan las editoriales que forman parte de AcaLud. Primero aparece <strong>Acalud Ediciones</strong>, la línea propia. Podés buscar por nombre, filtrar por nivel y entrar a <span class="boton">Ver editorial y juegos</span>, donde está su presentación y su catálogo filtrable. Todos sus juegos se compran en el mismo carrito.</p>
+    <div class="par">
+      <figure>
+        <img src="capturas/07-editoriales.png" alt="Página Editoriales argentinas aliadas con buscador, filtro de nivel y tres tarjetas: Acalud Ediciones, Editorial Lúdica del Sur y Juegos de la Pampa.">
+        <figcaption>Figura 11. Vitrina de editoriales.</figcaption>
+      </figure>
+      <figure>
+        <img src="capturas/40-editorial-ver.png" alt="Página de Acalud Ediciones con su descripción, botón para guardarla en favoritos y sus juegos con filtros.">
+        <figcaption>Figura 12. Página de una editorial con sus juegos.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <div class="tarea" id="c2-favoritos">
+    <h3>Guardar favoritos</h3>
+    <p>Con sesión iniciada, el corazón de un juego o de una editorial la guarda en <strong>Mis favoritos</strong> (en Tu cuenta). Hay dos pestañas, Juegos y Editoriales; desde ahí podés ver la ficha, agregar al carrito o quitar el favorito.</p>
+    <figure>
+      <img src="capturas/08-favoritos.png" alt="Mis favoritos con la pestaña Juegos activa y dos juegos guardados, Fracciones en Juego y Ecosistemas Argentinos, con botones Ver ficha, Agregar al carrito y Quitar.">
+      <figcaption>Figura 13. Favoritos de la compradora Ana López.</figcaption>
+    </figure>
+  </div>
+
+  <div class="tarea" id="c2-carrito">
+    <h3>El carrito, el descuento por volumen y el envío</h3>
+    <ol>
+      <li>Abrí <span class="boton">Carrito</span>. Con <span class="boton">−</span> y <span class="boton">+</span> cambiás cantidades; <span class="boton">Eliminar</span> saca un juego.</li>
+      <li>Si un juego tiene <strong>descuento por volumen</strong> y llegás a la cantidad mínima, el descuento se aplica solo y se indica cuánto ahorrás.</li>
+      <li>En <span class="boton">Calcular envío</span> escribí tu código postal y tocá <span class="boton">Calcular</span>. Elegí <strong>envío a domicilio</strong> o <strong>retiro en sucursal</strong>, con su precio y su plazo.</li>
+      <li>Tocá <span class="boton">Finalizar compra</span>.</li>
+    </ol>
+    <figure>
+      <img src="capturas/09-carrito-volumen.png" alt="Carrito con 5 unidades de Fracciones en Juego con 10% de descuento por volumen aplicado y una de Word Quest; envío calculado al código postal C1424 con opciones a domicilio y retiro en sucursal y total estimado.">
+      <figcaption>Figura 14. Cinco unidades de Fracciones en Juego activan el 10% de descuento; el envío se calculó para el código postal C1424.</figcaption>
+    </figure>
+    <div class="caja"><b class="titulo">Sin cuenta también</b><p>Podés armar el carrito sin ingresar. Al finalizar la compra te pedimos que ingreses o crees una cuenta, y el carrito se conserva.</p></div>
+  </div>
+
+  <div class="tarea" id="c2-checkout">
+    <h3>Finalizar la compra</h3>
+    <p>La compra tiene tres pasos: <strong>Entrega</strong>, <strong>Medio de pago</strong> y <strong>Resumen</strong>. A la derecha siempre ves el detalle de tu compra.</p>
+    <ol>
+      <li><strong>Entrega.</strong> Confirmá el código postal, elegí la modalidad de envío y completá calle, número, localidad y provincia. Tocá <span class="boton">Continuar al medio de pago</span>.</li>
+      <li><strong>Medio de pago.</strong> Elegí <strong>Mercado Pago</strong> (tarjeta, dinero en cuenta o efectivo, en la pasarela segura de Mercado Pago) o <strong>Transferencia bancaria</strong>. Tocá <span class="boton">Revisar el resumen</span>.</li>
+      <li><strong>Resumen.</strong> Revisá todo y confirmá. Con Mercado Pago se abre su página para pagar y después volvés a AcaLud, que te muestra el resultado. Con transferencia ves los datos bancarios de Acalud.</li>
+    </ol>
+          <figure>
+        <img src="capturas/10-checkout.png" alt="Paso Entrega con código postal C1424, modalidades envío a domicilio y retiro en sucursal y campos del domicilio.">
+        <figcaption>Figura 15. Paso 1: datos de entrega.</figcaption>
+      </figure>
+      <figure>
+        <img src="capturas/10b-checkout-pago.png" alt="Paso Medio de pago con las opciones Mercado Pago y Transferencia bancaria y el resumen con el total.">
+        <figcaption>Figura 16. Paso 2: medio de pago.</figcaption>
+      </figure>
+    
+    <div class="caja aviso"><b class="titulo">Plazos de pago</b><p>Si pagás por transferencia, reservamos los juegos durante 48 horas hábiles: transferí y adjuntá el comprobante desde <strong>Mis pedidos</strong>. Un pago de Mercado Pago que no se completa vence a las 24 horas. Pasado el plazo, el pedido se cancela y el stock se libera.</p></div>
+  </div>
+
+  <div class="tarea" id="c2-pedidos">
+    <h3>Mis pedidos y seguimiento del envío</h3>
+    <ol>
+      <li>En Tu cuenta, entrá a <span class="boton">Ver mis pedidos</span>. Podés filtrar por estado y fechas, buscar por número o juego y ordenar.</li>
+      <li>Tocá un pedido para ver su detalle: juegos, montos, estado y medio de pago. Desde ahí se adjunta o reemplaza el comprobante de una transferencia, se descarga el comprobante del pedido en PDF y se deja una reseña.</li>
+      <li>Si el pedido ya fue despachado, tocá <span class="boton">Seguir pedido</span>: ves el avance (creado, pago confirmado, en preparación, despachado, entregado), el operador, el código de seguimiento con <span class="boton">Copiar código</span>, el destino y los movimientos del correo. <span class="boton">Actualizar estado</span> trae lo último.</li>
+    </ol>
+    <figure>
+      <img src="capturas/11-historial-pedidos.png" alt="Mis pedidos con filtros y una tabla con los pedidos ACA-DEMO-0001, 0002 y 0003, sus fechas, cantidad de productos, medio de pago y total.">
+      <figcaption>Figura 17. Historial de pedidos.</figcaption>
+    </figure>
+    <figure class="alta">
+      <img src="capturas/12-seguimiento-envio.png" alt="Seguimiento del pedido ACA-DEMO-0002 en estado Enviado, con el avance, los datos de despacho de Correo Argentino, el código CP987654321AR y los movimientos del correo.">
+      <figcaption>Figura 18. Seguimiento del pedido ACA-DEMO-0002 con el código CP987654321AR.</figcaption>
+    </figure>
+  </div>
+
+  <div class="tarea" id="c2-resena">
+    <h3>Publicar una reseña verificada</h3>
+    <p>Las reseñas cuentan cómo funcionó un juego en la práctica. Solo puede publicar quien lo compró (el sistema lo marca como <q>Compra verificada</q>) o lo usó en una ludoteca escolar.</p>
+    <ol>
+      <li>En la ficha del juego, en <strong>Reseñas verificadas</strong>, tocá <span class="boton">Publicar Reseña Pedagógica</span>.</li>
+      <li>Elegí la calificación de 1 a 5 estrellas y el nivel educativo en que lo aplicaste.</li>
+      <li>Contá la experiencia: cómo funcionó la dinámica, qué habilidades se trabajaron y para qué grupos lo recomendás.</li>
+      <li>Tocá <span class="boton">Publicar Reseña</span>. Se muestra firmada con tu nombre.</li>
+    </ol>
+    <div class="caja aviso"><b class="titulo">Protección de menores</b><p>No incluyas nombres, documentos ni datos de salud de alumnos. Una reseña con datos de menores se oculta durante la moderación.</p></div>
+    <figure>
+      <img src="capturas/13-resena-verificada.png" alt="Ficha de Ecosistemas Argentinos con el formulario Publicar reseña pedagógica verificada: compra verificada de la orden ACA-DEMO-0002, calificación, nivel educativo, experiencia y botón Publicar Reseña.">
+      <figcaption>Figura 19. Formulario de reseña verificada por una compra.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ═════════════════════ CAPÍTULO 3 ═════════════════════ -->
+<section class="capitulo" id="cap3" aria-labelledby="t-cap3">
+  <header>
+    <span class="numero">Capítulo 3</span>
+    <h2 id="t-cap3">Portal de Ludotecas: guía del Encargado</h2>
+    <p class="para">Para quien gestiona el programa en la escuela. En la web; las tareas del día a día también están en la app (capítulo 5).</p>
+  </header>
+  <p>El camino completo de una escuela es: <strong>registrarse</strong>, <strong>pedir una cotización</strong>, <strong>aprobar el presupuesto y pagar</strong>, esperar que Acalud <strong>active la ludoteca</strong> y entregue los juegos, <strong>invitar a los docentes</strong>, <strong>prestar los juegos</strong> y <strong>mirar los reportes</strong>.</p>
+
+  <div class="tarea" id="c3-alta">
+    <h3>Registrar la institución</h3>
+    <ol>
+      <li>Con tu cuenta iniciada, entrá a <span class="boton">Registrar mi institución</span> (al pie de la página, en la columna Escuelas).</li>
+      <li>Completá el nombre legal, el CUIT, el tipo de gestión (estatal o privada), los niveles que ofrece, la dirección, el correo institucional y, si querés, teléfono y entidad de facturación (por ejemplo, la cooperadora).</li>
+      <li>Tocá <span class="boton">Registrar Institución</span>. Quedás como encargado/a de la escuela.</li>
+    </ol>
+    <figure>
+      <img src="capturas/14-alta-institucion.png" alt="Formulario Registrá tu institución con nombre legal, CUIT, tipo de gestión, niveles, domicilio, correo institucional, teléfono, entidad de facturación y botón Registrar Institución.">
+      <figcaption>Figura 20. Alta de la institución.</figcaption>
+    </figure>
+    <div class="caja aviso"><b class="titulo">Tené en cuenta</b><p>Las ludotecas están disponibles para los niveles Inicial, Primaria y Secundaria.</p></div>
+  </div>
+
+  <div class="tarea" id="c3-cotizacion">
+    <h3>Pedir una cotización</h3>
+    <ol>
+      <li>Entrá a <strong>Suscripción y Cotizaciones</strong> y tocá <span class="boton">Solicitar nueva cotización</span>.</li>
+      <li>Elegí el punto de partida: un <strong>paquete base</strong> del nivel (con los juegos y jornadas incluidos y una tarifa orientativa) o <span class="boton">Armar a medida</span>, eligiendo juegos y cantidades del catálogo de tu nivel.</li>
+      <li>Completá ciclo de facturación y comentarios, y enviá la solicitud.</li>
+    </ol>
+    <figure>
+      <img src="capturas/15-solicitar-cotizacion.png" alt="Pantalla Solicitar cotización de ludoteca con un aviso de solicitud en curso y dos opciones: el paquete Ludoteca Nivel Inicial con tarifa orientativa y Armar composición a medida.">
+      <figcaption>Figura 21. Solicitud de cotización del Jardín N.º 45.</figcaption>
+    </figure>
+    <div class="caja"><b class="titulo">Precios para escuelas</b><p>Las tarifas de los paquetes son orientativas y no son los precios de la tienda. El importe definitivo lo fija Acalud en el presupuesto formal.</p></div>
+  </div>
+
+  <div class="tarea" id="c3-presupuesto">
+    <h3>Revisar y aprobar el presupuesto</h3>
+    <ol>
+      <li>Cuando Acalud responde, el presupuesto aparece en <strong>Presupuestos de ludoteca</strong> con su importe y su vigencia. Tocá <span class="boton">Revisar</span>.</li>
+      <li>Leé el detalle (institución, ciclo, jornadas, importe, juegos y ejemplares) y, si querés, <span class="boton">Descargar Presupuesto Formal (PDF)</span>.</li>
+      <li>Para aceptarlo, tocá <span class="boton">Aprobar y Registrar Pago</span>, elegí cómo pagaste y adjuntá el comprobante. Si no te sirve, <span class="boton">Rechazar Presupuesto</span> e indicá el motivo.</li>
+    </ol>
+          <figure>
+        <img src="capturas/16a-lista-presupuestos.png" alt="Lista Presupuestos de ludoteca con el presupuesto número 7, su importe anual, la vigencia y el botón Revisar.">
+        <figcaption>Figura 22. Presupuesto enviado por Acalud.</figcaption>
+      </figure>
+      <figure>
+        <img src="capturas/16-aprobar-presupuesto.png" alt="Detalle del presupuesto número 7 con los datos de la escuela, el importe de 1.010.000 pesos por año, los juegos y los botones Descargar Presupuesto Formal, Aprobar y Registrar Pago y Rechazar Presupuesto.">
+        <figcaption>Figura 23. Detalle con las opciones de aprobar o rechazar.</figcaption>
+      </figure>
+    
+  </div>
+
+  <div class="tarea" id="c3-suscripcion">
+    <h3>La suscripción y sus pagos</h3>
+    <p>En <strong>Suscripción y Cotizaciones</strong> ves el estado de la suscripción (pendiente de pago, activa, cancelada), el ciclo, el importe, el inicio y el próximo vencimiento, además de todas tus cotizaciones y pagos.</p>
+    <ul>
+      <li><strong>Renovar:</strong> tocá <span class="boton">Informar pago de renovación</span>, elegí el medio y adjuntá el comprobante. Acalud lo valida y te avisa por correo.</li>
+      <li><strong>Comprobante rechazado:</strong> en la tabla de pagos aparece <q>Rechazado</q> con el motivo. Tocá <span class="boton">Subir nuevo comprobante</span> para reemplazarlo.</li>
+      <li>Desde cada pago aprobado podés descargar su comprobante.</li>
+    </ul>
+    <figure>
+      <img src="capturas/18-suscripcion-activa.png" alt="Suscripción activa de la Escuela N.º 12 con ciclo mensual, 85.000 pesos por mes, fechas de inicio y vencimiento, la tabla de cotizaciones y la tabla de pagos aprobados y pendientes.">
+      <figcaption>Figura 24. Suscripción activa con su historial de pagos.</figcaption>
+    </figure>
+    <figure>
+      <img src="capturas/17-suscripcion-rechazo.png" alt="Suscripción pendiente de pago del instituto Los Algarrobos con un pago rechazado y su motivo, y otro pendiente de revisión.">
+      <figcaption>Figura 25. Un comprobante rechazado porque no incluía la diferencia de IVA: se reemplaza por uno nuevo.</figcaption>
+    </figure>
+  </div>
+
+  <div class="tarea" id="c3-plantel">
+    <h3>El plantel docente</h3>
+    <p>Solo los docentes invitados pueden ver la ludoteca y retirar juegos.</p>
+    <ol>
+      <li>Entrá a <strong>Plantel docente</strong>. Ves a cada persona con su correo, rol y estado: <q>Activo</q>, <q>Invitado</q> (todavía no aceptó) o <q>Revocado</q>.</li>
+      <li>Tocá <span class="boton">Invitar Docente</span>, escribí su correo y elegí el rol: <strong>Docente</strong> o <strong>Encargado</strong> (para sumar otra persona que gestione).</li>
+      <li>Tocá <span class="boton">Enviar Invitación</span>. Le llega un correo; queda habilitado cuando acepta (capítulo 4).</li>
+      <li>Desde la fila de cada persona podés <span class="boton">Revocar acceso</span> o, si todavía no aceptó, <span class="boton">Reenviar invitación</span>.</li>
+    </ol>
+          <figure class="chica">
+        <img src="capturas/19b-invitar-docente.png" alt="Ventana Invitar Docente con el correo del docente, el rol Docente o Encargado y el botón Enviar Invitación.">
+        <figcaption>Figura 26. Invitación de un docente.</figcaption>
+      </figure>
+      <figure>
+        <img src="capturas/19c-invitacion-enviada.png" alt="Plantel docente con el aviso Invitación enviada y la nueva fila de Lucía Romero en estado Invitado.">
+        <figcaption>Figura 27. La invitación queda pendiente hasta que la persona la acepta.</figcaption>
+      </figure>
+    
+  </div>
+
+  <div class="tarea" id="c3-ludoteca">
+    <h3>El catálogo de la ludoteca</h3>
+    <p>Muestra los juegos que la escuela tiene en comodato, con cuántos ejemplares están disponibles para pedir. Se filtra por título, nivel, materia, habilidad, duración y jugadores. Desde los botones de arriba se llega a todas las tareas de la ludoteca.</p>
+    <figure>
+      <img src="capturas/20-ludoteca-catalogo.png" alt="Catálogo de Ludoteca con los botones Cargar Sesión de Uso, Mis Sesiones, Préstamos de Ludoteca, Configuración del PI, Dashboard y Soporte, filtros y tarjetas de juegos con los ejemplares disponibles.">
+      <figcaption>Figura 28. Catálogo de la ludoteca. No muestra precios ni publicidad.</figcaption>
+    </figure>
+  </div>
+
+  <div class="tarea" id="c3-prestamos">
+    <h3>Préstamos y devoluciones</h3>
+    <h4>Registrar un préstamo</h4>
+    <ol>
+      <li>En <strong>Préstamos de Ludoteca</strong>, buscá el ejemplar por título o código y elegilo (solo aparecen los que están en la estantería).</li>
+      <li>Elegí el docente que lo retira y escribí el curso o división (por ejemplo, <q>4.º A Primaria</q>).</li>
+      <li>Tocá <span class="boton">Confirmar Salida Física</span>.</li>
+    </ol>
+    <h4>Registrar una devolución</h4>
+    <ol>
+      <li>En <strong>Préstamos activos</strong>, buscá el préstamo por juego, código o docente.</li>
+      <li>Registrá la devolución indicando cómo volvió el ejemplar: intacto, incompleto o dañado.</li>
+      <li>En <strong>Historial de devoluciones</strong> queda todo lo devuelto.</li>
+    </ol>
+    <figure>
+      <img src="capturas/21-prestamos-devoluciones.png" alt="Préstamos de Ludoteca con el formulario Registrar Préstamo Físico y la tabla de préstamos activos, entre ellos Robotitos prestado a Sofía Ruiz para 6.º B.">
+      <figcaption>Figura 29. Registro de préstamos y préstamos activos, entre ellos el de Sofía Ruiz.</figcaption>
+    </figure>
+    <div class="caja aviso"><b class="titulo">Sin datos de alumnos</b><p>Solo se registra el curso o la división, nunca nombres de alumnos.</p></div>
+  </div>
+
+  <div class="tarea" id="c3-servicios">
+    <h3>Soporte: mantenimiento, reposición y jornadas</h3>
+    <p>En <strong>Soporte y Servicios</strong> está el historial de solicitudes con su estado. Para pedir una nueva:</p>
+    <ol>
+      <li>Tocá <span class="boton">Nueva Solicitud</span> y elegí el tipo: <strong>mantenimiento de ejemplar</strong> (piezas sueltas o reparación menor), <strong>reposición completa</strong> (daño que impide usarlo) o <strong>jornada lúdica especial</strong> (una fecha para un evento).</li>
+      <li>Elegí el ejemplar afectado y su estado, describí el problema y, si querés, sugerí una fecha.</li>
+      <li>Tocá <span class="boton">Enviar Solicitud</span>.</li>
+    </ol>
+          <figure>
+        <img src="capturas/43-servicios-lista.png" alt="Soporte y Servicios de Ludoteca con la tabla de solicitudes de mantenimiento, jornada especial y reposición y sus estados.">
+        <figcaption>Figura 30. Historial de solicitudes.</figcaption>
+      </figure>
+      <figure>
+        <img src="capturas/22-servicios-mantenimiento.png" alt="Formulario Nueva Solicitud con el tipo Mantenimiento elegido, ejemplar afectado, estado del ejemplar, descripción y fecha sugerida.">
+        <figcaption>Figura 31. Nueva solicitud de mantenimiento.</figcaption>
+      </figure>
+    
+    <div class="caja aviso"><b class="titulo">Tené en cuenta</b><p>Si marcás el ejemplar como dañado, no se puede prestar hasta que Acalud lo atienda.</p></div>
+  </div>
+
+  <div class="tarea" id="c3-cuestionario">
+    <h3>El cuestionario del Proyecto Institucional</h3>
+    <p>Cada vez que un docente carga una sesión responde un cuestionario. Tiene un <strong>núcleo fijo</strong> de Acalud (fecha, juego, curso, cantidad de alumnos, duración y satisfacción), que hace comparables los reportes, y <strong>preguntas propias</strong> de la escuela según su Proyecto Institucional.</p>
+    <ol>
+      <li>Entrá a <span class="boton">Configuración del PI</span>. Ves la versión vigente y sus preguntas.</li>
+      <li>Tocá <span class="boton">Crear nueva versión / Editar cuestionario</span> para agregar, quitar o cambiar preguntas (escala, sí/no, selección o texto breve).</li>
+      <li>Al publicar, las sesiones nuevas usan esa versión. Las anteriores quedan en el <strong>Historial de versiones</strong>.</li>
+    </ol>
+    <figure class="alta">
+      <img src="capturas/23-cuestionario-pi.png" alt="Configuración del PI con un aviso legal sobre datos de estudiantes, el núcleo fijo de Acalud y la versión vigente v2 del Proyecto Aprender Jugando 2026 con cuatro preguntas.">
+      <figcaption>Figura 32. Cuestionario del Proyecto Institucional, versión 2 vigente.</figcaption>
+    </figure>
+    <div class="caja aviso"><b class="titulo">Privacidad</b><p>Por la Ley 25.326 y el Decreto 2299/11 está prohibido preguntar nombres, documentos o diagnósticos de estudiantes. Las preguntas se formulan a nivel grupo o curso.</p></div>
+  </div>
+
+  <div class="tarea" id="c3-dashboard">
+    <h3>Dashboard y reportes</h3>
+    <ol>
+      <li>Entrá a <span class="boton">Dashboard y Reportes del PI</span>.</li>
+      <li>Elegí el período (o un atajo: últimos 30 días, cuatrimestre, ciclo lectivo) y, si querés, filtrá por nivel, juego, docente o versión del cuestionario. Tocá <span class="boton">Aplicar Filtros</span>.</li>
+      <li>Leé los indicadores: sesiones, alumnos alcanzados, horas de juego, satisfacción, docentes participantes y rotación de ejemplares. Abajo están la evolución mensual, los juegos más usados, las habilidades trabajadas, el estado de los ejemplares y los indicadores de tu Proyecto Institucional.</li>
+      <li>Tocá <span class="boton">Exportar Reporte (PDF / Excel)</span> para llevarlo a una reunión o al informe de la escuela.</li>
+    </ol>
+    <figure class="alta">
+      <img src="capturas/26-dashboard-exportar.png" alt="Dashboard y Reportes del PI con filtros, botón Exportar Reporte, indicadores de 12 sesiones, 295 alumnos, 10 horas, satisfacción 4,25 y 2 docentes, el gráfico de evolución mensual y paneles de juegos, habilidades y estado de la flota.">
+      <figcaption>Figura 33. Dashboard con 12 sesiones registradas y el botón de exportación.</figcaption>
+    </figure>
+    <p class="sub">Los alumnos alcanzados son la suma de participaciones por sesión: no identifican alumnos individuales.</p>
+  </div>
+
+  <div class="tarea" id="c3-cancelar">
+    <h3>Cancelar el servicio</h3>
+    <ol>
+      <li>En Suscripción tocá <span class="boton">Solicitar Cancelación del Servicio</span>.</li>
+      <li>Antes hay que registrar la devolución de todos los ejemplares prestados: la pantalla lista los pendientes y lleva a registrarlos.</li>
+      <li>Con todo devuelto, confirmá la cancelación. Acalud coordina el retiro de los juegos y el cierre.</li>
+    </ol>
+    <figure>
+      <img src="capturas/36-cancelar-suscripcion.png" alt="Solicitar Cancelación del Servicio con un aviso que pide registrar primero las devoluciones y la tabla de préstamos pendientes de Mapa Vivo y Robotitos.">
+      <figcaption>Figura 34. La cancelación exige devolver antes los préstamos pendientes.</figcaption>
+    </figure>
+    <div class="caja"><b class="titulo">Si la suscripción todavía no arrancó</b><p>Mientras está pendiente de pago, el botón es <span class="boton">Cancelar alta pendiente</span> y no hace falta devolver nada.</p></div>
+  </div>
+</section>
+
+<!-- ═════════════════════ CAPÍTULO 4 ═════════════════════ -->
+<section class="capitulo" id="cap4" aria-labelledby="t-cap4">
+  <header>
+    <span class="numero">Capítulo 4</span>
+    <h2 id="t-cap4">Portal de Ludotecas: guía del Docente</h2>
+    <p class="para">Para docentes invitados por su escuela. En la web y en la app.</p>
+  </header>
+
+  <div class="tarea" id="c4-invitacion">
+    <h3>Aceptar o rechazar una invitación</h3>
+    <ol>
+      <li>Cuando la escuela te invita, te llega un correo. Ingresá a AcaLud con ese mismo correo (o creá la cuenta si no la tenés).</li>
+      <li>Entrá a <strong>Invitaciones</strong>. Ves la escuela y el rol que te ofrecen.</li>
+      <li>Tocá <span class="boton">Aceptar</span> para sumarte o <span class="boton">Rechazar</span>.</li>
+    </ol>
+    <figure>
+      <img src="capturas/34-invitaciones.png" alt="Pantalla Invitaciones con la invitación de la Escuela N.º 12 para sumarse como Docente y los botones Aceptar y Rechazar.">
+      <figcaption>Figura 35. Invitación pendiente de la Escuela N.º 12.</figcaption>
+    </figure>
+    <div class="caja"><b class="titulo">Varias escuelas</b><p>Aceptar una invitación no cambia las otras escuelas en las que participás. Si trabajás en más de una, al ingresar elegís a cuál entrar; en la app hay un selector de escuela en el inicio.</p></div>
+  </div>
+
+  <div class="tarea" id="c4-catalogo">
+    <h3>Consultar el catálogo de la escuela</h3>
+    <p>El docente ve el mismo <strong>catálogo de la ludoteca</strong> que el encargado (figura 28): solo los juegos de la escuela, cuántos hay disponibles y su propuesta pedagógica, <strong>sin precios ni publicidad</strong>. Para retirar uno, pedíselo al encargado, que registra el préstamo a tu nombre.</p>
+  </div>
+
+  <div class="tarea" id="c4-sesion">
+    <h3>Cargar una sesión de clase</h3>
+    <p>Después de usar un juego en clase, registrá la sesión. Es rápido y alimenta los reportes de la escuela.</p>
+    <ol>
+      <li>Tocá <span class="boton">Cargar Sesión de Uso</span>.</li>
+      <li>Elegí el préstamo o juego que usaste (aparecen los tuyos), la fecha, el curso o división, la cantidad aproximada de alumnos y la duración.</li>
+      <li>Marcá la satisfacción general de 1 a 5 estrellas.</li>
+      <li>Respondé los <strong>indicadores del Proyecto Institucional</strong> que definió tu escuela.</li>
+      <li>Tocá <span class="boton">Guardar Sesión</span>. Si volvés a usar el mismo juego, podés cargar otra sesión con ese préstamo.</li>
+    </ol>
+    <figure>
+      <img src="capturas/24-cargar-sesion.png" alt="Formulario Cargar Sesión de Uso con préstamo, fecha, curso, alumnos, duración, satisfacción en estrellas, los indicadores del Proyecto Institucional y el botón Guardar Sesión.">
+      <figcaption>Figura 36. Carga de una sesión por la docente Sofía Ruiz.</figcaption>
+    </figure>
+    <div class="caja aviso"><b class="titulo">Datos anónimos</b><p>No escribas nombres ni datos clínicos de alumnos, tampoco en Observaciones. La sesión se registra a nivel grupo.</p></div>
+  </div>
+
+  <div class="tarea" id="c4-mis-sesiones">
+    <h3>Mis sesiones</h3>
+    <p>En <strong>Mis Sesiones</strong> ves tu historial personal: cuántas sesiones cargaste, con cuántos juegos distintos y tu satisfacción promedio. Se filtra por fechas, juego y curso, y cada fila se puede abrir para ver las respuestas.</p>
+    <figure>
+      <img src="capturas/25-mis-sesiones.png" alt="Mis Sesiones con 8 sesiones registradas, 4 juegos distintos y satisfacción promedio 4,5, filtros y la tabla de sesiones con fecha, juego, curso, alumnos, minutos, satisfacción y versión del cuestionario.">
+      <figcaption>Figura 37. Historial de sesiones del docente Martín Gómez.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ═════════════════════ CAPÍTULO 5 ═════════════════════ -->
+<section class="capitulo" id="cap5" aria-labelledby="t-cap5">
+  <header>
+    <span class="numero">Capítulo 5</span>
+    <h2 id="t-cap5">App Mobile «Acalud Ludoteca» (Android)</h2>
+    <p class="para">Para encargados y docentes de escuelas del programa. En el celular.</p>
+  </header>
+  <p>La app lleva al celular las tareas que se hacen frente a la estantería o en el aula: escanear una caja, prestarla, devolverla, pedir servicio técnico y cargar sesiones. La gestión administrativa (cotizaciones, pagos, plantel, cuestionario y reportes) se hace en la web.</p>
+
+  <div class="tarea" id="c5-instalar">
+    <h3>Instalar la app</h3>
+    <ol>
+      <li>En un celular con Android 10 o posterior, descargá el archivo <strong>Acalud-Ludoteca-2.5.0</strong> que entrega el equipo de Acalud.</li>
+      <li>Abrilo. Si Android pregunta, permití instalar apps de este origen (es una app de distribución directa, no de Play Store).</li>
+      <li>Tocá <span class="boton">Instalar</span> y después <span class="boton">Abrir</span>. Aparece el ícono violeta de Acalud.</li>
+    </ol>
+  </div>
+
+  <div class="tarea" id="c5-ingreso">
+    <h3>Ingresar (solo cuentas escolares)</h3>
+    <p>Se ingresa con la misma cuenta de la web. La app es <strong>exclusiva para ludotecas escolares</strong>: si la cuenta no pertenece a ninguna escuela, se rechaza el ingreso y se indica usar el navegador. Tampoco permite crear cuentas: a la escuela te suma su encargado.</p>
+    <div class="par">
+      <figure class="movil">
+        <img src="capturas/m0-apk-login.png" alt="Pantalla de ingreso de la app con correo, contraseña, botón Ingresar y el texto: ¿Todavía no tenés cuenta? Pedile a tu escuela que te invite.">
+        <figcaption>Figura 38. Ingreso a la app.</figcaption>
+      </figure>
+      <figure class="movil">
+        <img src="capturas/m1-apk-login-bloqueo.png" alt="Mensaje de error en la app: La aplicación móvil es exclusiva para Ludotecas Escolares. Ingresá desde el navegador web para acceder a la tienda o al Backoffice.">
+        <figcaption>Figura 39. Una cuenta de la tienda no puede entrar a la app.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <div class="tarea" id="c5-inicio">
+    <h3>El inicio y la navegación</h3>
+    <p>El inicio muestra tu escuela y tu rol, el botón grande <span class="boton">Escanear caja</span> y accesos al catálogo, sesiones, préstamos, servicio técnico e invitaciones. El encargado ve además el <strong>resumen de la ludoteca</strong>: ejemplares disponibles, prestados y fuera de servicio, los préstamos abiertos más antiguos y las solicitudes de servicio.</p>
+    <p>Abajo hay una barra fija con <strong>Inicio</strong>, <strong>Escanear</strong>, <strong>Ludoteca</strong> y <strong>Sesiones</strong>. El menú de arriba a la derecha repite los accesos y tiene <span class="boton">Cerrar sesión</span>.</p>
+    <div class="par">
+      <figure class="movil">
+        <img src="capturas/m2-apk-resumen.png" alt="Inicio de la app para la Escuela N.º 12 con el botón Escanear caja, accesos rápidos y el resumen: 6 disponibles, 2 prestados, 0 fuera de servicio y préstamos abiertos más antiguos.">
+        <figcaption>Figura 40. Inicio de la encargada.</figcaption>
+      </figure>
+      <figure class="movil">
+        <img src="capturas/m7-apk-menu.png" alt="Menú desplegado de la app con Inicio, Ludoteca, Mis sesiones y Cerrar sesión.">
+        <figcaption>Figura 41. Menú con el botón para cerrar sesión.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <div class="tarea" id="c5-escanear">
+    <h3>Escanear una caja</h3>
+    <p>Cada caja tiene una etiqueta con un <strong>código QR</strong> y un <strong>código de barras</strong>, impresa por Acalud (capítulo 6), y su código escrito debajo, por ejemplo <q>ACA-DEMO-FRAC-0001</q>.</p>
+    <ol>
+      <li>Tocá <span class="boton">Escanear caja</span> y después <span class="boton">Abrir la cámara</span>. La primera vez, permití el uso de la cámara.</li>
+      <li>Apuntá a cualquiera de los dos códigos de la etiqueta. Si hay poca luz, encendé la linterna.</li>
+      <li>La app muestra el juego, el código de la caja, su estado y si está en la estantería o prestada, con las acciones posibles.</li>
+    </ol>
+    <p><strong>Si la cámara no lee la etiqueta</strong> (gastada, sin permiso o sin luz), escribí el código en <span class="boton">Código de la caja</span> y tocá <span class="boton">Buscar la caja</span>. Funciona igual.</p>
+    <div class="par tres">
+      <figure class="movil">
+        <img src="capturas/m3a-apk-escaner.png" alt="Pantalla Escanear caja con el campo Código de la caja, la ayuda sobre dónde está impreso el código y el botón Buscar la caja.">
+        <figcaption>Figura 42. Búsqueda manual por código.</figcaption>
+      </figure>
+      <figure class="movil">
+        <img src="capturas/m3-apk-escaner-qr.png" alt="Resultado del escaneo: Fracciones en Juego, caja ACA-DEMO-FRAC-0001, intacto, en estantería, con una solicitud de servicio abierta, y los botones Ver la ficha del juego, Prestar esta caja y Buscar otra caja.">
+        <figcaption>Figura 43. Caja ACA-DEMO-FRAC-0001 encontrada.</figcaption>
+      </figure>
+      <figure class="movil">
+        <div class="foto-pendiente" role="note">
+          <b>Foto real del visor de la cámara.</b>
+          <p>Reemplazá este recuadro por una foto del celular apuntando a una etiqueta impresa desde el Backoffice (archivo <q>capturas/m3-foto-camara.jpg</q>).</p>
+        </div>
+        <figcaption>Figura 44. El visor de la cámara leyendo la etiqueta.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <div class="tarea con-movil" id="c5-prestar">
+  <div class="texto">
+    <h3>Prestar y devolver desde el celular</h3>
+    <ol>
+      <li>Escaneá la caja. Si está en la estantería, tocá <span class="boton">Prestar esta caja</span>: se abre el registro de préstamo con el ejemplar ya elegido.</li>
+      <li>Elegí el docente, escribí el curso y tocá <span class="boton">Confirmar Salida Física</span>.</li>
+      <li>Para devolver, escaneá la caja prestada y tocá <span class="boton">Registrar la devolución</span>, indicando cómo volvió.</li>
+    </ol>
+  </div>
+    <figure class="movil">
+      <img src="capturas/m5-apk-prestar.png" alt="Registro de préstamo en la app con el ejemplar Fracciones en Juego ACA-DEMO-FRAC-0001 ya elegido, el docente, el curso y el botón Confirmar Salida Física.">
+      <figcaption>Figura 45. Préstamo desde la caja escaneada.</figcaption>
+    </figure>
+  </div>
+
+  <div class="tarea con-movil" id="c5-servicio">
+  <div class="texto">
+    <h3>Pedir servicio técnico</h3>
+    <p>Desde <span class="boton">Servicio técnico</span> en el inicio se abre el mismo formulario de la web (capítulo 3): tipo de solicitud, ejemplar, estado, descripción y fecha sugerida.</p>
+  </div>
+    <figure class="movil">
+      <img src="capturas/m6-apk-servicio.png" alt="Nueva Solicitud en la app con el tipo Mantenimiento de ejemplar elegido, ejemplar afectado y estado del ejemplar.">
+      <figcaption>Figura 46. Solicitud de mantenimiento desde el celular.</figcaption>
+    </figure>
+  </div>
+
+  <div class="tarea con-movil" id="c5-sesion">
+  <div class="texto">
+    <h3>Cargar una sesión desde el aula</h3>
+    <p>En la barra inferior, <strong>Sesiones</strong> lleva a <span class="boton">Cargar Sesión de Uso</span>, con los mismos campos que en la web (capítulo 4).</p>
+    <div class="caja"><b class="titulo">Si se corta la señal</b><p>Si al guardar no hay conexión, la app avisa y <strong>conserva todo lo que escribiste</strong>. Cuando vuelva la señal, tocá de nuevo <span class="boton">Guardar Sesión</span>: la sesión se guarda una sola vez, aunque hayas reintentado varias veces.</p></div>
+  </div>
+    <figure class="movil">
+      <img src="capturas/m4-apk-sesion-docente.png" alt="Formulario Cargar Sesión de Uso en la app con préstamo, fecha, curso, alumnos y duración.">
+      <figcaption>Figura 47. Carga de sesión en la app.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ═════════════════════ CAPÍTULO 6 ═════════════════════ -->
+<section class="capitulo" id="cap6" aria-labelledby="t-cap6">
+  <header>
+    <span class="numero">Capítulo 6</span>
+    <h2 id="t-cap6">Panel de Administración (Backoffice)</h2>
+    <p class="para">Para el equipo de Acalud. En la web, con una cuenta de administración.</p>
+  </header>
+  <p>Con una cuenta de administración aparecen las secciones del Backoffice. Todas tienen filtros, búsqueda y paginado, y cada acción importante pide confirmación.</p>
+
+  <div class="tarea" id="c6-catalogo">
+    <h3>Catálogo, editoriales, paquetes y taxonomía</h3>
+    <ul>
+      <li><strong>Juegos físicos:</strong> alta y edición de juegos (título, código, editorial, propuesta pedagógica, niveles, materias, habilidades, ficha técnica, precio, descuento por volumen e imagen). Un juego desactivado, como Laboratorio de Mezclas, deja de verse en la tienda sin perder su historia.</li>
+      <li><strong>Editoriales:</strong> alta y edición de editoriales aliadas y de la marca propia, con su margen mayorista.</li>
+      <li><strong>Paquetes base de ludoteca:</strong> los paquetes por nivel con su tarifa orientativa mensual y anual.</li>
+      <li><strong>Taxonomía pedagógica:</strong> niveles, materias y habilidades blandas, con cuántos juegos y perfiles usan cada una.</li>
+    </ul>
+    <figure>
+      <img src="capturas/27-admin-catalogo.png" alt="Gestión de catálogo Juegos físicos con buscador, filtros, botón Nuevo Juego y la tabla de juegos con código, título y editorial, incluido Laboratorio de Mezclas.">
+      <figcaption>Figura 48. Gestión del catálogo.</figcaption>
+    </figure>
+    <div class="par">
+      <figure>
+        <img src="capturas/37-admin-editoriales.png" alt="Lista de editoriales con botón Nueva Editorial.">
+        <figcaption>Figura 49. Editoriales.</figcaption>
+      </figure>
+      <figure>
+        <img src="capturas/38-admin-paquetes.png" alt="Paquetes base de ludoteca de nivel Inicial, Primaria y Secundaria con su tarifa mensual y anual.">
+        <figcaption>Figura 50. Paquetes base.</figcaption>
+      </figure>
+    </div>
+    <figure class="alta">
+        <img src="capturas/39-admin-taxonomia.png" alt="Taxonomía pedagógica con niveles, materias y habilidades blandas, con botones para agregar, renombrar y eliminar.">
+        <figcaption>Figura 51. Taxonomía pedagógica.</figcaption>
+      </figure>
+  </div>
+
+  <div class="tarea" id="c6-inventario">
+    <h3>Compras a editoriales, stock y etiquetas</h3>
+    <ol>
+      <li>En <strong>Inventario y Compras a Editoriales</strong> tocá <span class="boton">Registrar Nuevo Lote / Compra</span>: editorial, factura o remito, juegos, cantidades y costo.</li>
+      <li>Al recibir el lote, indicá cuántas unidades van al <strong>stock de la tienda</strong> y cuántas a la <strong>flota de comodato</strong> para escuelas. Los dos stocks se manejan por separado.</li>
+      <li>Cada caja de comodato recibe un código único. Desde el lote tocá <span class="boton">Ver</span> para ver las <strong>etiquetas</strong>, con QR y código de barras, listas para imprimir y pegar en las cajas.</li>
+    </ol>
+    <figure>
+      <img src="capturas/28-admin-inventario.png" alt="Inventario y Compras a Editoriales con pestañas de compras, stock segregado y flota serializada, filtros y la tabla de lotes.">
+      <figcaption>Figura 52. Lotes de compra a editoriales.</figcaption>
+    </figure>
+    <figure class="alta">
+      <img src="capturas/28b-admin-etiquetas-qr.png" alt="Detalle del lote 1 de Acalud Ediciones con el reparto entre stock de tienda y comodato y siete etiquetas con código QR, código de barras y el código de cada caja, como ACA-DEMO-FRAC-0001.">
+      <figcaption>Figura 53. Etiquetas con QR y código de barras para las cajas del lote 1.</figcaption>
+    </figure>
+  </div>
+
+  <div class="tarea" id="c6-ordenes">
+    <h3>Órdenes de la tienda y despachos</h3>
+    <ol>
+      <li>En <strong>Órdenes B2C y Despachos</strong>, los contadores de arriba muestran lo pendiente: transferencias por revisar, pagadas sin preparar, en preparación, despachadas y en revisión.</li>
+      <li>Abrí una orden para ver comprador, juegos, pago y entrega. Para las transferencias, tocá <span class="boton">Ver comprobante</span> y confirmá el pago, o usá <span class="boton">Rechazar / Cancelar Orden</span>.</li>
+      <li>Pasá la orden a <strong>en preparación</strong> y, al entregarla al correo, tocá <span class="boton">Registrar Despacho y Tracking</span> con el operador y el código de seguimiento que verá el comprador. Si te equivocaste, <span class="boton">Corregir Código de Tracking</span>.</li>
+    </ol>
+    <figure>
+      <img src="capturas/29-admin-ordenes.png" alt="Órdenes B2C y Despachos con contadores por estado, filtros y la tabla de órdenes ACA-DEMO con fecha, comprador y medio de pago.">
+      <figcaption>Figura 54. Órdenes de la tienda.</figcaption>
+    </figure>
+  </div>
+
+  <div class="tarea" id="c6-cotizaciones">
+    <h3>Cotizaciones y presupuestos</h3>
+    <p>En <strong>Cotizaciones y Presupuestos B2B</strong> llegan las solicitudes de las escuelas. Abrí una, ajustá juegos, cantidades, jornadas e importe, y emití el <strong>presupuesto formal en PDF</strong>. La escuela lo ve en su portal para aprobarlo o rechazarlo.</p>
+    <figure>
+      <img src="capturas/30a-admin-cotizaciones.png" alt="Cotizaciones y Presupuestos B2B con filtros y la tabla de solicitudes del Jardín N.º 45, la Escuela Técnica N.º 3, el instituto Los Algarrobos y la Escuela N.º 12 en distintos estados.">
+      <figcaption>Figura 55. Cotizaciones de las escuelas.</figcaption>
+    </figure>
+  </div>
+
+  <div class="tarea" id="c6-suscripciones">
+    <h3>Suscripciones, tickets y recupero</h3>
+    <ul>
+      <li><strong>Suscripciones y pagos:</strong> validá o rechazá (con motivo) los comprobantes de las escuelas. Con el primer pago aprobado se <strong>activa la ludoteca</strong> y se asignan los ejemplares de comodato.</li>
+      <li><strong>Tickets:</strong> atendé las solicitudes de mantenimiento, reposición y jornadas especiales, y actualizá su estado.</li>
+      <li><strong>Recuperos y cierres:</strong> al terminar una suscripción, registrá cómo volvió cada ejemplar (intacto, incompleto, dañado o faltante) hasta conciliar toda la flota y cerrar el servicio con su certificado.</li>
+    </ul>
+    <figure>
+      <img src="capturas/30b-admin-suscripciones.png" alt="Suscripciones, Tickets y Recupero con pestañas y la tabla de suscripciones de Los Algarrobos pendiente de activación, la Escuela N.º 12 activa y la Escuela Técnica N.º 3 cerrada.">
+      <figcaption>Figura 56. Suscripciones, tickets y recupero.</figcaption>
+    </figure>
+  </div>
+
+  <div class="tarea" id="c6-resenas">
+    <h3>Moderación de reseñas</h3>
+    <p>En <strong>Moderación de Reseñas Pedagógicas</strong> están las reseñas publicadas, las reportadas por la comunidad y las pendientes. Podés ocultar una reseña (por ejemplo, si contiene datos de menores) o volver a publicarla. Las reseñas de docentes de escuelas del programa llevan el distintivo <strong>Aval Institucional</strong>, y se pueden filtrar por él.</p>
+    <figure>
+      <img src="capturas/31a-admin-resenas.png" alt="Moderación de Reseñas Pedagógicas con contadores de ocultas por datos de menores, pendientes, publicadas, ocultas y con aval institucional, filtros y la tabla de reseñas.">
+      <figcaption>Figura 57. Moderación de reseñas, con una reseña reportada de Robotitos.</figcaption>
+    </figure>
+  </div>
+
+  <div class="tarea" id="c6-metricas">
+    <h3>Métricas comerciales</h3>
+    <p>En <strong>Métricas Comerciales Internas</strong> se elige un período (últimos 30 o 90 días, año en curso o fechas a medida) y filtros por editorial, juego, tipo de gestión y estado de suscripción. Se ven ingresos de la tienda, neto sin envío, unidades vendidas, descuentos por volumen, margen bruto, ingresos de escuelas, ingreso recurrente y conversión de cotizaciones, además del desempeño por editorial y por juego y el stock crítico. <span class="boton">Exportar Resumen (.xlsx / .csv)</span> descarga los datos.</p>
+    <figure class="alta">
+      <img src="capturas/31b-admin-metricas.png" alt="Métricas Comerciales Internas con filtros, botón Exportar Resumen, indicadores financieros y de escuelas y el desempeño por editorial.">
+      <figcaption>Figura 58. Métricas comerciales con exportación.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- ═════════════════════ CAPÍTULO 7 ═════════════════════ -->
+<section class="capitulo" id="cap7" aria-labelledby="t-cap7">
+  <header>
+    <span class="numero">Capítulo 7</span>
+    <h2 id="t-cap7">Preguntas frecuentes, privacidad y solución de problemas</h2>
+    <p class="para">Para todos. En la web y en la app.</p>
+  </header>
+  <dl class="faq">
+    <dt>Me equivoqué varias veces la contraseña y no puedo ingresar.</dt>
+    <dd>Después de 5 intentos fallidos con el mismo correo, el ingreso se bloquea durante 15 minutos. Esperá y volvé a intentar, o usá <span class="boton">¿Olvidaste tu contraseña?</span> (capítulo 1).</dd>
+    <dt>La app me dice que es exclusiva para Ludotecas Escolares.</dt>
+    <dd>Tu cuenta no pertenece a ninguna escuela del programa. Para comprar, usá la web desde el navegador. Si sos docente, pedile a tu encargado que te invite y aceptá la invitación (capítulo 4).</dd>
+    <dt>No tengo señal en el aula. ¿Pierdo la sesión que estaba cargando?</dt>
+    <dd>No. La app conserva lo que escribiste; cuando vuelva la conexión, guardala de nuevo. No se duplica.</dd>
+    <dt>La cámara no lee la etiqueta de la caja.</dt>
+    <dd>Escribí el código impreso debajo del código de barras en <span class="boton">Código de la caja</span> y tocá <span class="boton">Buscar la caja</span>. Si la etiqueta está rota, pedí una nueva a Acalud.</dd>
+    <dt>¿Puedo prestar un juego desde la web en vez de la app?</dt>
+    <dd>Sí. Préstamos y devoluciones están en las dos (capítulos 3 y 5).</dd>
+    <dt>Rechazaron el comprobante de pago de la suscripción.</dt>
+    <dd>En la tabla de pagos figura el motivo (por ejemplo, que faltaba la diferencia de IVA). Corregí el pago y usá <span class="boton">Subir nuevo comprobante</span>.</dd>
+    <dt>Pagué por transferencia y el pedido se canceló.</dt>
+    <dd>La reserva dura 48 horas hábiles. Si el comprobante no llegó a tiempo, el pedido se cancela y el stock se libera. Si ya transferiste, escribinos con el número de pedido.</dd>
+    <dt>¿Puedo arrepentirme de una compra?</dt>
+    <dd>Sí, dentro de los plazos de la ley de defensa del consumidor. El procedimiento está en los Términos y Condiciones, sección «Derecho de arrepentimiento y garantía».</dd>
+    <dt>No veo la ludoteca de mi escuela.</dt>
+    <dd>La ludoteca se habilita cuando Acalud valida el primer pago. Mientras tanto aparece como no activa. Si sos docente, revisá que hayas aceptado la invitación.</dd>
+    <dt>No me llegan los correos de AcaLud.</dt>
+    <dd>Revisá spam y promociones. Las cuentas de demostración (<q>@demo.acalud.test</q>) no reciben correos.</dd>
+  </dl>
+
+  <h3>Compromiso de privacidad con niñas, niños y adolescentes</h3>
+  <p>AcaLud mide el uso pedagógico <strong>sin identificar a ningún alumno</strong>. En sesiones, préstamos, cuestionarios y reseñas se registran solo datos de grupo: curso o división, cantidad aproximada de alumnos y respuestas generales. Está prohibido cargar nombres, documentos o diagnósticos, de acuerdo con la Ley 25.326 de Protección de los Datos Personales y el Decreto 2299/11. Los formularios lo recuerdan, y las reseñas con datos de menores se ocultan en la moderación. El detalle está en la Política de Privacidad.</p>
+
+  <h3>Canales de contacto</h3>
+  <ul>
+    <li><strong>Formulario de contacto</strong> en la portada, sección Contacto: elegís el motivo, dejás tu correo y te respondemos ahí.</li>
+    <li><strong>Correo:</strong> contacto@acalud.com.ar</li>
+    <li><strong>Horario de atención:</strong> lunes a viernes, de 9 a 18 h.</li>
+    <li>Escuelas con la ludoteca activa: además, solicitudes desde <strong>Soporte y Servicios</strong> (capítulo 3).</li>
+  </ul>
+</section>
+
+<section class="anexo" id="glosario" aria-labelledby="t-glosario">
+  <h2 id="t-glosario">Glosario</h2>
+  <dl class="glosario">
+    <dt>Aval Institucional</dt><dd>Distintivo de una reseña escrita por un docente que usó el juego en una escuela del programa.</dd>
+    <dt>Backoffice</dt><dd>El panel interno donde el equipo de Acalud administra la plataforma.</dd>
+    <dt>Código de la caja</dt><dd>Identificador único de cada ejemplar en comodato, impreso en su etiqueta (por ejemplo, ACA-DEMO-FRAC-0001).</dd>
+    <dt>Comodato</dt><dd>Préstamo de los juegos a la escuela mientras dura la suscripción: los juegos siguen siendo de Acalud.</dd>
+    <dt>Cotización</dt><dd>Pedido de precio que hace una escuela; Acalud lo responde con un presupuesto formal.</dd>
+    <dt>Descuento por volumen</dt><dd>Rebaja automática cuando se compran varias unidades del mismo juego.</dd>
+    <dt>Encargado/a</dt><dd>Persona que gestiona la ludoteca de su escuela.</dd>
+    <dt>Ludoteca escolar</dt><dd>La colección de juegos que una escuela tiene en comodato.</dd>
+    <dt>Proyecto Institucional (PI)</dt><dd>Los objetivos pedagógicos de la escuela; el cuestionario de cada sesión los mide.</dd>
+    <dt>Reseña verificada</dt><dd>Reseña de alguien que compró el juego o lo usó en una ludoteca.</dd>
+    <dt>Sesión de uso</dt><dd>Registro de una clase en la que se usó un juego, con datos de grupo y las respuestas del cuestionario.</dd>
+    <dt>Suscripción</dt><dd>El pago periódico (mensual o anual) que mantiene activa la ludoteca.</dd>
+  </dl>
+</section>
+
+</div>
+</body>
+</html>
