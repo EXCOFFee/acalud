@@ -46,3 +46,14 @@ pnpm docx
 ```
 
 Ojo: regenerar el Word pisa lo que se haya completado a mano en Resultado Real y Estado. Completen siempre una copia.
+
+## Registro de bugs
+
+`registro-de-bugs.docx` lista los bugs encontrados y corregidos durante el desarrollo (del 05/07/2026 en adelante), uno por tabla: descripción, pasos para reproducir, resultado esperado y obtenido, causa, solución, verificación y commit. La fuente es `registro-de-bugs.json`, armado a partir de los commits de corrección y de la matriz F7. Para sumar un bug nuevo, agregalo al final del JSON con el ID siguiente y regenerá:
+
+```bash
+cd docs/07-pruebas
+pnpm bugs
+```
+
+El generador se niega a escribir el Word si a un bug le falta un campo, si la severidad no es Crítica, Alta, Media o Baja, o si la numeración salta.
