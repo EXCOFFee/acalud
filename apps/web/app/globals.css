@@ -3379,9 +3379,23 @@ main:focus {
 }
 
 /* CU-05 · perfil pedagógico: opciones tocables (checkbox nativo con aspecto de chip). */
+/* V146 · columna explícita minmax(0,1fr): la implícita (auto) no puede ser más angosta que su hijo
+   más ancho, y un correo largo sin espacios ensanchaba toda la tarjeta más allá del celular. */
 .perfil {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.1rem;
+}
+.perfil__email {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+/* En pantallas angostas la etiqueta va arriba y el valor abajo, a todo el ancho. */
+@media (max-width: 30rem) {
+  .dato--apilado {
+    flex-direction: column;
+    gap: 0.35rem;
+  }
 }
 .perfil__titulo {
   margin: 0;
@@ -3392,6 +3406,9 @@ main:focus {
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+.perfil__lista li {
+  overflow-wrap: anywhere;
 }
 .perfil__lista {
   list-style: none;
@@ -3420,6 +3437,10 @@ main:focus {
 }
 .opciones__buscador {
   margin-block: 0.4rem 0.7rem;
+}
+/* V146 · sin ancho propio el input usa su tamaño por defecto (~20 caracteres) y a 360px se salía del recuadro. */
+.opciones__buscador .campo__input {
+  inline-size: 100%;
 }
 .opciones__lista {
   display: flex;

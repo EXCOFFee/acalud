@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, test } from './ayudas/test';
 import { sinViolacionesGraves } from './ayudas/a11y';
 import { enlaceDelCorreo, sql, ultimoCorreo } from './ayudas/db';
@@ -37,6 +38,31 @@ test.describe('CU-05/06 · perfil pedagógico y cambio de correo', () => {
     await expect(casilla).toHaveAccessibleName(/^[^✓]+$/);
     await sinViolacionesGraves(page, '/cuenta con un chip elegido');
   });
+
+  for (const ancho of [360, 390]) {
+    test(`V146 · a ${ancho}px «Mi perfil» entra en la pantalla aunque el correo sea largo`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: 800 });
+      // Un correo sin espacios ni guiones (no se puede cortar), como el de las cuentas demo: es lo que antes ensanchaba la tarjeta.
+      await registrarse(page, `docente.caba${randomUUID().slice(0, 8)}@demo.acalud.test`);
+      await page.goto('/cuenta');
+      const formulario = page.getByRole('form', { name: 'Mi perfil' });
+      await expect(formulario).toBeVisible();
+      await page.getByRole('group', { name: /Materias que enseño/ }).getByRole('checkbox').first().check();
+
+      const dentro = async (nombre: string, caja: { x: number; width: number } | null) => {
+        expect(caja, nombre).not.toBeNull();
+        expect(caja!.x + caja!.width, `${nombre} se sale por la derecha`).toBeLessThanOrEqual(ancho);
+      };
+      await dentro('el formulario', await formulario.boundingBox());
+      await dentro('el botón Guardar cambios', await page.getByRole('button', { name: 'Guardar cambios' }).boundingBox());
+      await dentro('el último chip', await page.locator('.opcion-chip').last().boundingBox());
+      const materias = await page.getByRole('group', { name: /Materias que enseño/ }).boundingBox();
+      const buscador = await page.getByRole('searchbox').boundingBox();
+      expect(buscador!.x + buscador!.width, 'el buscador se sale de su recuadro').toBeLessThanOrEqual(materias!.x + materias!.width);
+      const desborde = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(desborde, 'hay desplazamiento horizontal').toBeLessThanOrEqual(0);
+    });
+  }
 
   test('un nombre demasiado corto se rechaza con un mensaje junto al campo', async ({ page }) => {
     await registrarse(page, correoNuevo());
