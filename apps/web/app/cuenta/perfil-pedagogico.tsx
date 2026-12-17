@@ -220,10 +220,10 @@ export function PerfilPedagogicoForm({ onNombre }: { onNombre: (nombre: string) 
         }}
       />
 
-      <div className="dato">
+      <div className="dato dato--apilado">
         <span className="dato__k">Correo electrónico</span>
         <span className="dato__v perfil__correo">
-          {datos.email}
+          <span className="perfil__email">{datos.email}</span>
           <Insignia variante={datos.email_verificado ? 'ok' : 'neutra'}>{datos.email_verificado ? 'Verificado' : 'Pendiente de verificar'}</Insignia>
           <Link className="boton boton--fantasma" href="/cuenta/correo">
             Cambiar correo
