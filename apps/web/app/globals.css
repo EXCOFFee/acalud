@@ -1395,6 +1395,10 @@ div.thumb:has(> .tapa-juego) {
 
 /* ---------- Tabla genérica ---------- */
 .tabla-wrap {
+  /* V149: contiene a los hijos absolutos (el «5 de 5» de .visually-hidden en Satisfacción). Sin esto
+     se ubicaban respecto de la página, escapaban del recorte del scroll y la estiraban a 840px en un
+     celular de 390px. */
+  position: relative;
   width: 100%;
   overflow-x: auto;
   border: 1px solid var(--borde);
@@ -2005,15 +2009,10 @@ div.thumb:has(> .tapa-juego) {
   gap: 0.8rem;
   margin-bottom: 1rem;
 }
-.resumen-sesiones .dato {
-  background: var(--superficie);
-  border: 1px solid var(--borde);
-  border-radius: var(--r);
-  padding: 0.8rem 1rem;
-}
 .resumen-sesiones .dato__v {
   font-size: 1.5rem;
   font-weight: 700;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
 }
 .filtros-sesiones {
@@ -2111,18 +2110,33 @@ div.thumb:has(> .tapa-juego) {
 }
 .kpis-dashboard {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   gap: 0.8rem;
 }
-.kpis-dashboard .dato {
+/* V149: etiqueta arriba y valor abajo. En fila, un monto largo («$ 272.420») o «1,75 préstamos por
+   ejemplar» no entraba al lado de la etiqueta y se salía de la tarjeta. */
+.kpis-dashboard .dato,
+.resumen-sesiones .dato {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.3rem;
+  min-width: 0;
   background: var(--superficie);
   border: 1px solid var(--borde);
   border-radius: var(--r);
   padding: 0.8rem 1rem;
 }
+.kpis-dashboard .dato__k,
+.kpis-dashboard .dato__v,
+.resumen-sesiones .dato__k,
+.resumen-sesiones .dato__v {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .kpis-dashboard .dato__v {
   font-size: 1.4rem;
   font-weight: 700;
+  line-height: 1.15;
   font-variant-numeric: tabular-nums;
 }
 .seccion-dashboard {
