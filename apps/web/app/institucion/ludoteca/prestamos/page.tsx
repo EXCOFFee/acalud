@@ -133,7 +133,7 @@ export default function PrestamosPage() {
   return (
     <>
       <SiteNav />
-      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '1.6rem', maxWidth: '900px' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor contenedor--gestion" style={{ paddingTop: '1.6rem' }}>
         <p className="eyebrow">Módulo Ludotecas</p>
         <h1 style={{ fontSize: 'clamp(1.6rem, 5vw, 2.3rem)', margin: '0.3rem 0 1rem' }}>Préstamos de Ludoteca</h1>
         <p>

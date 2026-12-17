@@ -254,7 +254,7 @@ export default function AdminMetricasPage() {
   return (
     <>
       <SiteNav />
-      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2.2rem' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor contenedor--gestion" style={{ paddingTop: '2.2rem' }}>
         <p className="eyebrow">Backoffice · Uso interno</p>
         <h1 style={{ fontSize: 'clamp(1.7rem, 5vw, 2.4rem)', margin: '0.3rem 0 1rem' }}>Métricas Comerciales Internas</h1>
         {esAdmin === null ? <EstadoCarga>Verificando permisos…</EstadoCarga> : null}

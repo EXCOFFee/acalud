@@ -3172,6 +3172,12 @@ main:focus {
 .contenedor.contenedor--catalogo {
   max-width: 76rem;
 }
+/* V151: las pantallas de gestión (plantel, suscripción, préstamos, servicios, tablero, Backoffice) se
+   arman alrededor de tablas de 6 a 10 columnas; con los 46rem del contenedor base quedaban cortadas
+   aunque la pantalla fuera ancha. Los formularios siguen angostos. */
+.contenedor.contenedor--gestion {
+  max-width: 76rem;
+}
 .checkout--angosto {
   max-width: 40rem;
 }
