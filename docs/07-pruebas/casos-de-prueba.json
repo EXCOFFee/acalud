@@ -6,7 +6,7 @@
   "entorno": {
     "web": "https://acalud-web.vercel.app",
     "api": "https://acalud-api.onrender.com",
-    "apk": "APK «Acalud Ludoteca» (Android), versionCode 4",
+    "apk": "APK «Acalud Ludoteca» (Android) 2.5.0, versionCode 8",
     "datos": "Datos de demostración cargados con `pnpm --filter @acalud/api seed:demo` (V120). Todas las cuentas usan el dominio @demo.acalud.test y la contraseña que eligió quien corrió el seed: no figura en este documento."
   },
   "cuentas": {
@@ -121,6 +121,7 @@
       "datos": ["Correo nuevo de prueba (por ejemplo, prueba.alta@demo.acalud.test).", "Contraseña de 8+ caracteres con mayúscula, minúscula y número."],
       "pasos": ["Entrar a /registro.", "Completar nombre, correo y contraseña; aceptar términos.", "Esperar unos segundos y enviar."],
       "esperado": ["La cuenta se crea con rol comprador y sin verificar.", "Queda la sesión abierta y se encola el correo de verificación.", "Queda auditado el alta."],
+      "post": "La cuenta nueva queda creada como compradora sin verificar, con la sesión abierta, el correo de verificación en cola y el alta auditada.",
       "trazas": [["auth", "crea la cuenta buyer sin verificar, abre la sesión por cookie HttpOnly y deja token, correo y auditoría"], ["e2eAcceso", "alta con cuenta nueva, salida y nuevo ingreso"]]
     },
     {
@@ -130,6 +131,7 @@
       "datos": ["Correo: COMPRADORA1@demo.acalud.test (en mayúsculas)."],
       "pasos": ["Entrar a /registro.", "Completar el formulario con ese correo y enviar."],
       "esperado": ["Responde 409 con el texto del CU.", "No se crea una segunda cuenta."],
+      "post": "Sigue existiendo una sola cuenta con ese correo; no se creó ninguna cuenta nueva.",
       "trazas": [["auth", "A2 · un correo ya registrado (aunque cambie mayúsculas) responde 409 con el texto del CU y no crea otra cuenta"]]
     },
     {
@@ -139,6 +141,7 @@
       "datos": ["Formulario enviado en menos de 3 segundos."],
       "pasos": ["Entrar a /registro.", "Completar y enviar de inmediato."],
       "esperado": ["Responde 422 genérico.", "No se crea la cuenta."],
+      "post": "No se creó ninguna cuenta; el sistema queda igual que antes del envío.",
       "trazas": [["auth", "V90 · envío instantáneo (menos de 3 s en pantalla): 422 genérico y sin cuenta"], ["e2eAcceso", "anti-bot: enviar el formulario de inmediato no crea la cuenta"]]
     },
     {
@@ -148,6 +151,7 @@
       "datos": ["Enlace de verificación del correo de bienvenida."],
       "pasos": ["Abrir el enlace del correo.", "Volver a la cuenta."],
       "esperado": ["La cuenta queda verificada y se abre la sesión.", "Un enlace ya usado responde 410."],
+      "post": "La cuenta queda verificada con la sesión abierta y el enlace usado ya no sirve.",
       "trazas": [["verif", "token vigente verifica la cuenta e inicia sesión (cookie)"], ["verif", "token ya usado no re-verifica (410)"]]
     },
     {
@@ -157,6 +161,7 @@
       "datos": ["Cuenta: encargada.caba@demo.acalud.test."],
       "pasos": ["Entrar a /login.", "Ingresar correo y contraseña demo.", "Elegir el contexto «Escuela N.º 12» si se ofrece."],
       "esperado": ["Se abre la sesión con cookie HttpOnly.", "El contexto trae la escuela activa con el rol de Encargada."],
+      "post": "La sesión de la Encargada queda abierta, con la escuela activa como contexto.",
       "trazas": [["auth", "éxito: cookie HttpOnly, último acceso, auditoría user_logged_in (módulo auth) y contexto B2C"], ["auth", "paso 7 · el contexto trae escuelas activas con su rol e invitaciones pendientes; admin se marca"]]
     },
     {
@@ -166,6 +171,7 @@
       "datos": ["compradora1@demo.acalud.test con contraseña equivocada.", "noexiste@demo.acalud.test."],
       "pasos": ["Intentar ingresar con cada combinación."],
       "esperado": ["Ambos casos muestran el mismo mensaje genérico (no se revela si la cuenta existe).", "No se abre sesión."],
+      "post": "No hay sesión abierta y queda registrado el intento fallido.",
       "trazas": [["auth", "A2 / RN-02.1 · correo inexistente y contraseña incorrecta responden lo mismo; solo la cuenta existente queda auditada"], ["e2eAcceso", "ingreso con contraseña incorrecta muestra un error y no abre sesión"]]
     },
     {
@@ -175,6 +181,7 @@
       "datos": ["5 contraseñas incorrectas seguidas."],
       "pasos": ["Fallar 5 veces el ingreso.", "Intentar con la contraseña correcta."],
       "esperado": ["La cuenta queda bloqueada 15 minutos aun con la contraseña correcta.", "El titular recibe un aviso una sola vez."],
+      "post": "La cuenta queda bloqueada durante 15 minutos y el titular avisado una sola vez.",
       "trazas": [["auth", "A3 · 5 fallos por correo bloquean 15 min (incluso con la contraseña correcta) y avisan al titular una vez"]]
     },
     {
@@ -184,6 +191,7 @@
       "datos": ["compradora1@demo.acalud.test (solo B2C).", "encargada.caba@demo.acalud.test."],
       "pasos": ["Ingresar en la APK con la compradora.", "Ingresar con la Encargada."],
       "esperado": ["La compradora ve el aviso del CU (403) y no entra.", "La Encargada entra al inicio móvil con token Bearer."],
+      "post": "La compradora sigue sin acceso a la APK; la Encargada queda con la sesión móvil abierta.",
       "trazas": [["auth", "cuenta solo B2C: 403 apk-solo-ludotecas con el texto del CU, sin sesión nueva ni cookie, y queda auditado"], ["e2eApk", "el ingreso es solo para ludotecas: una cuenta de la tienda ve el aviso del CU y no entra"]]
     },
     {
@@ -193,6 +201,7 @@
       "datos": ["—"],
       "pasos": ["Abrir el menú de la cuenta y elegir «Cerrar sesión»."],
       "esperado": ["La sesión se revoca en el servidor y la cookie expira.", "Queda auditado user_logged_out."],
+      "post": "La sesión queda revocada en el servidor, la cookie vencida y el cierre auditado.",
       "trazas": [["auth", "revoca en el servidor, audita user_logged_out (módulo auth) y expira la cookie con sus atributos"]]
     },
     {
@@ -202,6 +211,7 @@
       "datos": ["Carrito: 5 × Fracciones en Juego y 1 × Word Quest."],
       "pasos": ["Ingresar y ver /carrito.", "Cerrar sesión.", "Volver a ingresar y abrir /carrito."],
       "esperado": ["El carrito sigue con las mismas líneas."],
+      "post": "El carrito conserva las mismas líneas y cantidades tras volver a ingresar.",
       "trazas": [["auth", "RN-03.2 · el carrito de la cuenta sigue en la base y vuelve al iniciar sesión de nuevo"]]
     },
     {
@@ -211,6 +221,7 @@
       "datos": ["Token revocado desde otra sesión."],
       "pasos": ["Revocar la sesión.", "Volver a usar la APK."],
       "esperado": ["La APK borra el token y vuelve al ingreso."],
+      "post": "La APK queda sin token guardado y en la pantalla de ingreso.",
       "trazas": [["wToken", "con el mismo token, se purga; con otra sesión abierta después, no"], ["e2eApk", "una Encargada entra al inicio móvil; la tienda no existe en la APK y salir purga la sesión"]]
     },
     {
@@ -220,6 +231,7 @@
       "datos": ["Contraseña nueva válida."],
       "pasos": ["Entrar a /recuperar y pedir el enlace.", "Abrir el enlace y cargar la contraseña nueva."],
       "esperado": ["La contraseña cambia, se revocan todas las sesiones y queda auditado.", "El enlace dura 60 minutos y se guarda solo como hash."],
+      "post": "La contraseña queda cambiada, todas las sesiones anteriores revocadas, el enlace inutilizado y el cambio auditado.",
       "trazas": [["recup", "flujo completo: enlace de 60 min guardado solo como hash, restablece, revoca sesiones y audita"]]
     },
     {
@@ -229,6 +241,7 @@
       "datos": ["noexiste@demo.acalud.test."],
       "pasos": ["Pedir el enlace para ese correo."],
       "esperado": ["Misma respuesta que para una cuenta existente y en el mismo tiempo.", "No se envía nada."],
+      "post": "No se generó ningún enlace ni se envió correo; no cambió ninguna cuenta.",
       "trazas": [["recup", "A2 · correo inexistente: misma respuesta, sin enlace, sin correo, sin rastro de cuenta"], ["recup", "A2 · existente e inexistente tardan lo mismo (piso de tiempo)"]]
     },
     {
@@ -238,6 +251,7 @@
       "datos": ["—"],
       "pasos": ["Abrir de nuevo el enlace usado."],
       "esperado": ["Responde 410 con el texto del CU."],
+      "post": "La contraseña sigue siendo la anterior; el enlace sigue sin servir.",
       "trazas": [["recup", "A3 · enlace usado, vencido, inexistente o de una cuenta desactivada: 410 con el texto del CU"]]
     },
     {
@@ -247,6 +261,7 @@
       "datos": ["Niveles: Primaria; materias: Matemática y Ciencias Sociales."],
       "pasos": ["Entrar a /cuenta.", "Elegir niveles y materias y guardar.", "Salir y volver a entrar."],
       "esperado": ["El perfil se guarda y se conserva.", "Queda auditado el resumen del cambio."],
+      "post": "El perfil pedagógico queda guardado con los datos nuevos y el cambio auditado.",
       "trazas": [["perfil", "guardar: crea el perfil, sincroniza exacto niveles y materias, actualiza el nombre y audita el resumen"], ["e2ePerfil", "guarda el perfil pedagógico y lo conserva al volver a entrar"]]
     },
     {
@@ -256,6 +271,7 @@
       "datos": ["Nombre de 1 carácter."],
       "pasos": ["Cambiar el nombre y guardar."],
       "esperado": ["Mensaje junto al campo; no se guarda nada."],
+      "post": "El perfil sigue con los datos anteriores.",
       "trazas": [["perfil", "A4 · nombre vacío, corto o largo: 422 en nombre_completo y nada se guarda"], ["e2ePerfil", "un nombre demasiado corto se rechaza con un mensaje junto al campo"]]
     },
     {
@@ -265,6 +281,7 @@
       "datos": ["Pedido con rol=admin y correo distinto en el cuerpo."],
       "pasos": ["Enviar el pedido manipulado a la API."],
       "esperado": ["Correo, contraseña, rol y estado quedan iguales."],
+      "post": "Correo, contraseña, rol y estado de la cuenta siguen iguales.",
       "trazas": [["perfil", "RN-05.2 · el perfil nunca cambia correo, contraseña, rol ni estado, aunque el cuerpo lo intente"]]
     },
     {
@@ -274,6 +291,7 @@
       "datos": ["Correo nuevo accesible."],
       "pasos": ["Entrar a /cuenta/correo.", "Cargar el correo nuevo y la contraseña actual.", "Abrir el enlace recibido en el correo nuevo."],
       "esperado": ["Hasta confirmar sigue vigente el correo actual.", "Al confirmar cambia y se cierran las sesiones."],
+      "post": "La cuenta queda con el correo nuevo confirmado y sin sesiones abiertas.",
       "trazas": [["correo", "flujo principal: pide el cambio, el correo actual sigue vigente, confirma y se cierran las sesiones"], ["e2ePerfil", "cambio de correo: el enlace del correo nuevo lo confirma y cierra la sesión"]]
     },
     {
@@ -283,6 +301,7 @@
       "datos": ["Contraseña equivocada."],
       "pasos": ["Pedir el cambio con la contraseña equivocada."],
       "esperado": ["Responde 401, queda auditado y no se envía nada.", "Tras 5 intentos el pedido se bloquea."],
+      "post": "El correo sigue siendo el mismo, el intento queda auditado y no se envió ningún enlace.",
       "trazas": [["correo", "A2: contraseña actual incorrecta → 401, queda auditado y no se envía nada"], ["correo", "A2: tras 5 contraseñas erróneas el pedido se bloquea, aun con la contraseña correcta (429)"]]
     },
     {
@@ -292,6 +311,7 @@
       "datos": ["Correo nuevo: compradora1@demo.acalud.test."],
       "pasos": ["Pedir el cambio a ese correo."],
       "esperado": ["422 con el texto del CU; no se envía nada."],
+      "post": "El correo de la cuenta sigue siendo el mismo y no se envió ningún enlace.",
       "trazas": [["correo", "A4: correo ya asociado a otra cuenta → 422 con el texto del CU, sin enviar nada"]]
     },
     {
@@ -301,6 +321,7 @@
       "datos": ["Filtro nivel Primaria + materia Matemática → «Fracciones en Juego»."],
       "pasos": ["Entrar a /catalogo.", "Aplicar los filtros pedagógicos."],
       "esperado": ["Solo aparecen juegos activos de editoriales activas.", "«Laboratorio de Mezclas» (inactivo) nunca aparece."],
+      "post": "El catálogo no cambia: la consulta solo lee y los juegos inactivos siguen ocultos.",
       "trazas": [["catalogo", "solo juegos activos de editoriales activas; orden por defecto \"Recomendados\" (V38): con stock, mejor calificados, más nuevos"], ["catalogo", "filtros pedagógicos: nivel (incluye Superior / Adultos, RN-08), materia, habilidad; varias opciones del mismo filtro se suman"]]
     },
     {
@@ -310,6 +331,7 @@
       "datos": ["«Postas en Movimiento» (DEMO-MOVI, stock 0)."],
       "pasos": ["Abrir la ficha del juego."],
       "esperado": ["La ficha se ve con stock 0 y sin opción de compra."],
+      "post": "El juego sigue con stock 0 y sin poder agregarse al carrito.",
       "trazas": [["catalogo", "A3: sin stock la ficha sigue disponible con stock 0"]]
     },
     {
@@ -319,6 +341,7 @@
       "datos": ["Precio mínimo 50000, máximo 10000."],
       "pasos": ["Aplicar el filtro de precio."],
       "esperado": ["422 con el mensaje del CU."],
+      "post": "No se aplicó ningún filtro; el catálogo queda igual.",
       "trazas": [["catalogo", "A1: sin coincidencias devuelve lista vacía; A6: precio mínimo mayor al máximo o negativos → 422"]]
     },
     {
@@ -328,6 +351,7 @@
       "datos": ["«Mapa Vivo de la Argentina» (reseña con Aval Institucional).", "«Palabras Encadenadas» (tiene una reseña oculta)."],
       "pasos": ["Abrir ambas fichas y bajar a Reseñas."],
       "esperado": ["La reseña con aval aparece primera.", "La reseña oculta no se muestra."],
+      "post": "Las reseñas no cambian: la consulta solo lee.",
       "trazas": [["catalogo", "RN-07.2 + V7: publicadas y reportadas, primero el Aval Institucional y después las más recientes; nunca las ocultas"]]
     },
     {
@@ -337,6 +361,7 @@
       "datos": ["Motivo del reporte: «Expone datos de menores»."],
       "pasos": ["Abrir la ficha del juego y bajar a Reseñas.", "Reportar la reseña eligiendo el motivo «Expone datos de menores»."],
       "esperado": ["La reseña deja de verse en la ficha en ese momento, sin esperar al admin.", "Si tenía Aval Institucional, lo pierde.", "Queda auditada como acción automática y pasa a la bandeja del admin (CP-35-D)."],
+      "post": "La reseña queda oculta, sin aval si lo tenía, con la acción automática auditada y pendiente en la bandeja de moderación.",
       "trazas": [["catalogo", "V118: un reporte por datos de menores la oculta al instante, revoca el aval y audita la acción automática"]]
     },
     {
@@ -346,6 +371,7 @@
       "datos": ["Acalud Ediciones (propia), Lúdica del Sur, Juegos de la Pampa."],
       "pasos": ["Entrar a /editoriales."],
       "esperado": ["La editorial propia primero; las aliadas por nombre.", "Cada tarjeta muestra sello de origen y cantidad de juegos activos."],
+      "post": "Los datos de las editoriales no cambian: la consulta solo lee.",
       "trazas": [["editoriales", "lista solo las activas, con la propia primero y después las aliadas por nombre"], ["editoriales", "cada tarjeta trae sello de origen y la cantidad de juegos activos"]]
     },
     {
@@ -355,6 +381,7 @@
       "datos": ["Perfil de «Juegos de la Pampa (demo)»."],
       "pasos": ["Abrir el perfil y revisar la respuesta de la API."],
       "esperado": ["No aparecen correo, margen mayorista ni sitio externo."],
+      "post": "Los datos comerciales de la editorial siguen sin exponerse.",
       "trazas": [["editoriales", "RN-08.2 / RN-07: no expone el correo, el margen mayorista ni el sitio externo"]]
     },
     {
@@ -364,6 +391,7 @@
       "datos": ["/editoriales/ver?slug=no-existe."],
       "pasos": ["Abrir la URL."],
       "esperado": ["404 con el mensaje del CU."],
+      "post": "No se modificó nada.",
       "trazas": [["editoriales", "A3: slug inexistente → 404"]]
     },
     {
@@ -373,6 +401,7 @@
       "datos": ["Juego «Ritmos del Mundo»."],
       "pasos": ["Abrir la ficha y marcar favorito.", "Ir a /cuenta/favoritos."],
       "esperado": ["Se guarda (201) y aparece primero en Mis Favoritos.", "Guardarlo de nuevo no duplica."],
+      "post": "El juego y la editorial quedan guardados una sola vez en los favoritos de la cuenta.",
       "trazas": [["favoritos", "paso 6: guarda un juego (201) y una editorial (201), cada uno con su destino en NULL el otro"], ["favoritos", "A3: guardar lo ya guardado es idempotente (200, mismo id, una sola fila)"]]
     },
     {
@@ -382,6 +411,7 @@
       "datos": ["—"],
       "pasos": ["Intentar marcar un favorito."],
       "esperado": ["Pide iniciar sesión (401)."],
+      "post": "No se guardó ningún favorito.",
       "trazas": [["favoritos", "A1: sin sesión no se guarda ni se lista (401)"]]
     },
     {
@@ -391,6 +421,7 @@
       "datos": ["compradora1 y comprador2."],
       "pasos": ["Abrir Mis Favoritos con cada cuenta."],
       "esperado": ["Cada cuenta ve solo lo suyo."],
+      "post": "Los favoritos de cada cuenta siguen separados y sin cambios.",
       "trazas": [["favoritos", "A5 / RN-09.4: cada usuario ve solo lo suyo; quien no guardó nada recibe lista vacía"]]
     },
     {
@@ -400,6 +431,7 @@
       "datos": ["Carrito del seed: 5 × Fracciones en Juego (umbral mayorista 5 → 10 %)."],
       "pasos": ["Abrir /carrito."],
       "esperado": ["La línea muestra el descuento por volumen aplicado.", "Agregar no descuenta stock."],
+      "post": "El carrito queda con la línea y su descuento por volumen; el stock del juego no cambió.",
       "trazas": [["carrito", "paso 5: agregar SUMA a lo que había; al llegar justo al umbral aplica el descuento (A5)"], ["carrito", "RN-07: un mismo carrito junta juegos propios y de editoriales; RN-10.3: no descuenta stock"]]
     },
     {
@@ -409,6 +441,7 @@
       "datos": ["«Ritmos del Mundo» (stock 12): pedir 20 unidades."],
       "pasos": ["Agregar 20 unidades."],
       "esperado": ["409 con el texto del CU; el carrito queda igual."],
+      "post": "El carrito queda igual que antes del intento.",
       "trazas": [["carrito", "A2: si la suma supera el stock → 409 con el texto del CU y el carrito queda igual"]]
     },
     {
@@ -418,6 +451,7 @@
       "datos": ["Cantidades 0, -1 y 1,5."],
       "pasos": ["Intentar agregar con cada cantidad."],
       "esperado": ["422 con el texto del CU."],
+      "post": "El carrito queda igual que antes del intento.",
       "trazas": [["carrito", "A6: cantidad cero, negativa, decimal o no numérica → 422 con el texto del CU"]]
     },
     {
@@ -427,6 +461,7 @@
       "datos": ["Código postal C1424."],
       "pasos": ["En /carrito cargar el código postal y cotizar."],
       "esperado": ["Se muestran ambas modalidades con costo, plazo y nombre.", "Cotizar no escribe en la base."],
+      "post": "No se escribió nada en la base: la cotización solo calcula.",
       "trazas": [["envio", "flujo principal (A8: sin sesión): devuelve ambas modalidades con costo, plazo y nombre"], ["envio", "RN-11.2: cotizar no escribe nada en la base (solo lectura)"]]
     },
     {
@@ -436,6 +471,7 @@
       "datos": ["«12», «ABCDE», «C14245»."],
       "pasos": ["Cotizar con cada código."],
       "esperado": ["Se rechaza con el texto del CU; acepta 4 dígitos, letra + 4 dígitos y CPA de 8."],
+      "post": "No se calculó ningún envío y no cambió nada.",
       "trazas": [["envio", "A1 / V47: acepta 4 dígitos, letra + 4 dígitos y CPA de 8; rechaza el resto con el texto del CU"], ["uEnvio", "rechaza vacío, cortos, largos y mezclas mal formadas"]]
     },
     {
@@ -445,6 +481,7 @@
       "datos": ["Carrito pesado (muchas unidades)."],
       "pasos": ["Cotizar el envío."],
       "esperado": ["Se fracciona en bultos y cuesta más que uno solo."],
+      "post": "No se escribió nada en la base: la cotización solo calcula.",
       "trazas": [["envio", "A6: más de 25 kg se fracciona en bultos y cuesta más que uno solo"]]
     },
     {
@@ -454,6 +491,7 @@
       "datos": ["Medio: transferencia bancaria; retiro en el punto Acalud."],
       "pasos": ["Ir a /checkout.", "Elegir transferencia y confirmar.", "Subir el comprobante (PNG o PDF)."],
       "esperado": ["Se crea la orden pending, se reserva el stock y se vacía el carrito.", "Se avisa al comprador y al Backoffice."],
+      "post": "La orden queda en pendiente de pago con el stock reservado, el carrito vacío y los avisos enviados.",
       "trazas": [["checkout", "crea la orden pending por transferencia, reserva stock y avisa al comprador y al Backoffice"], ["e2eCompra", "de la tienda a un pedido por transferencia con el stock reservado"]]
     },
     {
@@ -463,6 +501,7 @@
       "datos": ["Tarjeta de prueba de Mercado Pago."],
       "pasos": ["Elegir Mercado Pago y pagar.", "Esperar el webhook."],
       "esperado": ["La orden pasa de pending a paid.", "Un webhook duplicado no genera un segundo correo."],
+      "post": "La orden queda pagada y el comprador recibió un solo aviso.",
       "trazas": [["checkout", "crea la orden pending reservando stock y vaciando el carrito; el webhook la pasa a paid"], ["checkout", "A5 · webhook duplicado (mismo payment_id) = no-op, sin segundo correo"]],
       "manual": "Requiere el entorno de pruebas de Mercado Pago; en los tests automáticos el proveedor es un fake."
     },
@@ -473,6 +512,7 @@
       "datos": ["Dos cuentas que compran a la vez."],
       "pasos": ["Confirmar las dos compras en simultáneo."],
       "esperado": ["Una crea la orden; la otra recibe 409 nombrando el juego."],
+      "post": "Queda una sola orden por la última unidad y el stock en cero.",
       "trazas": [["checkout", "A3 · dos compras simultáneas por la última unidad: una crea la orden, la otra recibe 409 con el juego"]]
     },
     {
@@ -482,6 +522,7 @@
       "datos": ["—"],
       "pasos": ["Confirmar una compra con Mercado Pago."],
       "esperado": ["503 y rollback completo: sin orden, sin reserva y el carrito intacto."],
+      "post": "No hay orden ni reserva; el carrito sigue con sus líneas.",
       "trazas": [["checkout", "A8 · Mercado Pago no responde → 503 y rollback completo (sin orden, stock ni carrito tocados)"]]
     },
     {
@@ -491,6 +532,7 @@
       "datos": ["Órdenes ACA-DEMO-0001 (entregada), 0002 (despachada), 0003 (pendiente)."],
       "pasos": ["Entrar a /cuenta/pedidos.", "Filtrar por estado «Entregado»."],
       "esperado": ["Se listan solo las compras propias con medio de pago y cantidad.", "El filtro deja solo ACA-DEMO-0001."],
+      "post": "El historial no cambia: la consulta solo lee.",
       "trazas": [["historial", "lista solo las compras propias, con medio de pago, cantidad de productos y comprobante"], ["historial", "filtra por estado, por número / título de juego y por rango de fechas (día argentino)"]]
     },
     {
@@ -500,6 +542,7 @@
       "datos": ["Id de la orden ACA-DEMO-0004 (de comprador2)."],
       "pasos": ["Abrir el detalle de esa orden por URL."],
       "esperado": ["404 con el mensaje del CU (también el comprobante y el PDF)."],
+      "post": "La orden ajena sigue sin poder verse.",
       "trazas": [["historial", "RN-13.1 · el detalle, el comprobante y el PDF de una orden ajena responden 404 con el mensaje del CU"]]
     },
     {
@@ -509,6 +552,7 @@
       "datos": ["ACA-DEMO-0001."],
       "pasos": ["En el detalle, descargar el PDF."],
       "esperado": ["Sale con los importes congelados de la compra."],
+      "post": "La orden no cambia; el PDF solo se genera para descargar.",
       "trazas": [["historial", "A4 · el PDF resumen sale con los importes congelados y no escribe nada en la base"]]
     },
     {
@@ -518,6 +562,7 @@
       "datos": ["ACA-DEMO-0002 (tracking CP987654321AR)."],
       "pasos": ["En /cuenta/pedidos abrir «Seguir envío»."],
       "esperado": ["Se ven el estado, los eventos y los datos del correo."],
+      "post": "El pedido no cambia: el seguimiento solo consulta.",
       "trazas": [["seguimiento", "flujo principal: devuelve estado, eventos y datos del proveedor, y los cachea"]]
     },
     {
@@ -527,6 +572,7 @@
       "datos": ["ACA-DEMO-0003 (pendiente)."],
       "pasos": ["Abrir el seguimiento."],
       "esperado": ["Muestra el mensaje del estado sin consultar al correo."],
+      "post": "El pedido sigue sin despachar y no se consultó al correo.",
       "trazas": [["seguimiento", "A2: pedido sin despachar responde 200 con el mensaje del estado y sin consultar al correo"]]
     },
     {
@@ -536,6 +582,7 @@
       "datos": ["—"],
       "pasos": ["Abrir el seguimiento."],
       "esperado": ["200 con el estado interno y el código, sin error."],
+      "post": "El pedido conserva su último estado conocido.",
       "trazas": [["seguimiento", "A5 / RN-14.4: sin caché previa y proveedor caído responde 200 con el estado interno y el código"]]
     },
     {
@@ -545,6 +592,7 @@
       "datos": ["4 estrellas, nivel Primaria, comentario de 15+ caracteres."],
       "pasos": ["Abrir la ficha del juego comprado y publicar la reseña."],
       "esperado": ["Se publica, queda auditada y aparece en la ficha.", "Un segundo envío responde 409."],
+      "post": "La reseña queda publicada una sola vez en la ficha y auditada.",
       "trazas": [["resenas", "flujo principal B2C: publica, audita y aparece en la ficha; un segundo envío es 409"]]
     },
     {
@@ -554,6 +602,7 @@
       "datos": ["«Mapa Vivo de la Argentina» (no lo compró)."],
       "pasos": ["Intentar reseñar."],
       "esperado": ["Formulario bloqueado; publicar responde 403 con el texto del CU."],
+      "post": "No se publicó ninguna reseña.",
       "trazas": [["resenas", "A2: sin compra confirmada ni uso → formulario bloqueado y publicar responde 403 con el texto del CU"]]
     },
     {
@@ -563,6 +612,7 @@
       "datos": ["Comentario corto; comentario con un DNI."],
       "pasos": ["Enviar cada variante."],
       "esperado": ["422 por campo; con DNI aparece el recordatorio RN-02; nada se guarda."],
+      "post": "No se guardó ninguna reseña.",
       "trazas": [["resenas", "A5: estrellas, nivel y comentario inválidos → 422 por campo; DNI → recordatorio RN-02; nada se guarda"]]
     },
     {
@@ -572,6 +622,7 @@
       "datos": ["CUIT válido nuevo, nivel Primaria, gestión estatal."],
       "pasos": ["Entrar a /institucion/registrar y completar el formulario."],
       "esperado": ["Se crean la institución, sus niveles, el encargado activo y la plantilla base del PI.", "Queda auditado."],
+      "post": "La institución queda registrada con sus niveles, la plantilla base del PI y quien la registró como Encargado activo; queda auditado.",
       "trazas": [["instituciones", "flujo principal: institución, niveles, encargado activo, plantilla base del PI y auditoría b2b"], ["e2eEscuela", "un docente registra su institución, queda como encargado y ve la ludoteca todavía inactiva"]]
     },
     {
@@ -581,6 +632,7 @@
       "datos": ["El CUIT de la Escuela N.º 12, escrito sin guiones."],
       "pasos": ["Registrar otra institución con ese CUIT."],
       "esperado": ["409 con el mensaje del CU."],
+      "post": "Sigue existiendo una sola institución con ese CUIT.",
       "trazas": [["instituciones", "A5: CUIT duplicado → 409 con el mensaje del CU, aunque venga escrito sin guiones"]]
     },
     {
@@ -590,6 +642,7 @@
       "datos": ["30-71234560-0."],
       "pasos": ["Cargar ese CUIT y enviar."],
       "esperado": ["Se rechaza junto al campo."],
+      "post": "No se registró ninguna institución.",
       "trazas": [["e2eEscuela", "un CUIT con dígito verificador incorrecto se rechaza junto al campo"], ["seed", "los CUIT generados pasan la validación de ARCA (CU-16 A3)"]]
     },
     {
@@ -599,6 +652,7 @@
       "datos": ["Nivel Superior / Adultos."],
       "pasos": ["Elegir ese nivel y enviar."],
       "esperado": ["422 con el mensaje del CU; no se escribe nada."],
+      "post": "No se registró ninguna institución.",
       "trazas": [["instituciones", "A7 / RN-08: nivel no habilitado para B2B o inexistente → 422 con el mensaje del CU, sin escribir nada"]]
     },
     {
@@ -608,6 +662,7 @@
       "datos": ["Paquete «(Demo) Ludoteca Nivel Inicial»."],
       "pasos": ["Entrar a /institucion/cotizaciones/nueva.", "Partir del paquete y enviar."],
       "esperado": ["Solo se ofrecen paquetes del nivel de la escuela, sin precios minoristas.", "Como ya hay una solicitud en curso (seed), pide confirmar; confirmada, crea otra con número mayor."],
+      "post": "Queda creada una nueva solicitud de cotización con número mayor, en espera de presupuesto.",
       "trazas": [["cotizaciones", "paquetes y catálogo solo de los niveles de la escuela, sin precios minoristas (RN-01)"], ["cotizaciones", "A5: con una solicitud en curso pide confirmar; confirmada, genera otra con número mayor"]]
     },
     {
@@ -617,6 +672,7 @@
       "datos": ["—"],
       "pasos": ["Abrir /institucion/cotizaciones/nueva."],
       "esperado": ["403 con el mensaje del CU."],
+      "post": "No se creó ninguna solicitud.",
       "trazas": [["cotizaciones", "A1: un docente de la escuela recibe 403 con el mensaje del CU; un ajeno, 404"]]
     },
     {
@@ -626,6 +682,7 @@
       "datos": ["Sin juegos; cantidad 0; juego repetido."],
       "pasos": ["Enviar cada variante."],
       "esperado": ["422 por cada error."],
+      "post": "No se creó ninguna solicitud.",
       "trazas": [["cotizaciones", "A3 / RN-17.2: solicitud vacía, cantidades o jornadas inválidas, sin ciclo o juego repetido → 422"]]
     },
     {
@@ -635,6 +692,7 @@
       "datos": ["Comprobante PNG o PDF de menos de 5 MB; casilla de comodato tildada."],
       "pasos": ["Entrar a /institucion/presupuestos.", "Abrir el presupuesto vigente y aprobar con el comprobante."],
       "esperado": ["La cotización pasa a approved, se crea la suscripción pending_payment y el primer pago queda en revisión."],
+      "post": "La cotización queda aprobada, la suscripción pendiente de pago y el primer pago en revisión.",
       "trazas": [["aprobacion", "lista los presupuestos enviados y vigentes de la escuela"], ["aprobacion", "transferencia: approved + suscripción pending_payment + primer pago pending_review con comprobante privado"]]
     },
     {
@@ -644,6 +702,7 @@
       "datos": ["Sin tildar el comodato; archivo .txt; archivo de 6 MB."],
       "pasos": ["Intentar aprobar con cada variante."],
       "esperado": ["422 y nada cambia."],
+      "post": "La cotización sigue en el estado anterior y no se creó ninguna suscripción.",
       "trazas": [["aprobacion", "A4: sin aceptar el comodato, sin archivo, con un archivo que no es PDF/JPG/PNG o de más de 5 MB → 422 sin cambios"]]
     },
     {
@@ -653,6 +712,7 @@
       "datos": ["Dos envíos simultáneos."],
       "pasos": ["Aprobar dos veces a la vez."],
       "esperado": ["Se origina una sola suscripción."],
+      "post": "Queda una sola suscripción para esa cotización.",
       "trazas": [["aprobacion", "A5 / RN-18.2: doble envío y envíos simultáneos originan UNA sola suscripción"]]
     },
     {
@@ -662,6 +722,7 @@
       "datos": ["Motivo opcional."],
       "pasos": ["Elegir «Rechazar» e indicar el motivo."],
       "esperado": ["Pasa a rejected sin suscripción; se audita y se avisa a Acalud."],
+      "post": "La cotización queda rechazada, sin suscripción, con el rechazo auditado y Acalud avisada.",
       "trazas": [["aprobacion", "sent → rejected sin suscripción; audita con el motivo y avisa a Acalud sin pisar las notas de Acalud"]]
     },
     {
@@ -671,6 +732,7 @@
       "datos": ["Un ejemplar en estantería de «Mapa Vivo de la Argentina»."],
       "pasos": ["Entrar a /institucion/ludoteca/servicios/nueva.", "Elegir mantenimiento, el ejemplar y describir el problema."],
       "esperado": ["Se crea el ticket #N, el ejemplar queda incompleto y en la escuela; se avisa a Acalud."],
+      "post": "Queda abierto el ticket de mantenimiento y el ejemplar figura incompleto, en la escuela; Acalud fue avisada.",
       "trazas": [["servicios", "mantenimiento: ticket #N, el ejemplar queda incompleto y en la escuela, audita, avisa a Acalud y acusa al Encargado"]]
     },
     {
@@ -680,6 +742,7 @@
       "datos": ["El ejemplar prestado."],
       "pasos": ["Pedir mantenimiento de ese ejemplar."],
       "esperado": ["409 con el texto del CU."],
+      "post": "No se abrió ningún ticket; el ejemplar sigue prestado.",
       "trazas": [["servicios", "A3: ejemplar prestado → 409 con el texto del CU"]]
     },
     {
@@ -689,6 +752,7 @@
       "datos": ["Ese ejemplar."],
       "pasos": ["Pedir otro ticket sobre él."],
       "esperado": ["409 con el número del ticket existente."],
+      "post": "Sigue habiendo un solo ticket abierto para ese ejemplar.",
       "trazas": [["servicios", "A4 / RN-19.3: segundo ticket sobre el mismo ejemplar → 409 con el número; dos a la vez → uno solo"]]
     },
     {
@@ -698,6 +762,7 @@
       "datos": ["Motivo, fecha de retiro, horario y contacto."],
       "pasos": ["Entrar a /institucion/suscripcion/cancelacion y completar."],
       "esperado": ["Se crea el ticket de retiro con el acta al 100 % y los ejemplares quedan pendientes de retiro."],
+      "post": "Queda abierto el ticket de retiro con su acta y los ejemplares pendientes de retiro.",
       "trazas": [["cancelacion", "pasos 8–11: baja, ticket de retiro con el acta al 100 %, ejemplares pendientes de retiro, audita, avisa y acusa"]]
     },
     {
@@ -707,6 +772,7 @@
       "datos": ["—"],
       "pasos": ["Abrir /institucion/suscripcion/cancelacion e intentar confirmar."],
       "esperado": ["409 con el texto del CU; la vista lista el préstamo; nada cambia."],
+      "post": "La suscripción sigue activa y el préstamo abierto; no se creó ningún ticket.",
       "trazas": [["cancelacion", "A3: préstamo abierto → 409 con el texto del CU y la vista lista el préstamo; nada cambia"]]
     },
     {
@@ -716,6 +782,7 @@
       "datos": ["Motivo «Otro» con 3 caracteres de detalle."],
       "pasos": ["Enviar."],
       "esperado": ["Exige un detalle de al menos 10 caracteres."],
+      "post": "No se creó ningún ticket de retiro.",
       "trazas": [["uCancelacion", "\"Otro\" exige detalle de 10 caracteres; los demás motivos no"]]
     },
     {
@@ -725,6 +792,7 @@
       "datos": ["Correo: compradora3@demo.acalud.test."],
       "pasos": ["Entrar a /institucion/plantel e invitar."],
       "esperado": ["Se crea la membresía invitada, se envía el correo y queda auditado."],
+      "post": "Queda una membresía invitada para el docente, con el correo enviado y la invitación auditada.",
       "trazas": [["plantel", "cuenta existente: membresía invitada, correo, alerta interna y auditoría b2b"]]
     },
     {
@@ -734,6 +802,7 @@
       "datos": ["Sesión con compradora3@demo.acalud.test."],
       "pasos": ["Entrar a /invitaciones y aceptar."],
       "esperado": ["La membresía queda activa en la ludoteca."],
+      "post": "El docente queda con la membresía activa en la ludoteca.",
       "trazas": [["plantel", "ve la invitación al iniciar sesión, la acepta y queda activo en la ludoteca"]]
     },
     {
@@ -743,6 +812,7 @@
       "datos": ["—"],
       "pasos": ["Abrir /institucion/plantel."],
       "esperado": ["403 con el mensaje del CU."],
+      "post": "El plantel queda igual.",
       "trazas": [["plantel", "A1: un docente de la escuela recibe 403 con el mensaje del CU; un ajeno, 404"]]
     },
     {
@@ -752,6 +822,7 @@
       "datos": ["Ludoteca de la Escuela N.º 12 (8 ejemplares, 1 prestado)."],
       "pasos": ["Entrar a /institucion/ludoteca."],
       "esperado": ["Se ve la disponibilidad por juego, sin precios ni datos comerciales."],
+      "post": "La ludoteca no cambia: la consulta solo lee.",
       "trazas": [["ludoteca", "disponibilidad en el momento por juego (RN-04) y sin datos comerciales (RN-01)"]]
     },
     {
@@ -761,6 +832,7 @@
       "datos": ["Ficha de «Fracciones en Juego»."],
       "pasos": ["Abrir la ficha desde la ludoteca."],
       "esperado": ["Ve la ficha pedagógica sin los ejemplares; la Encargada sí los ve."],
+      "post": "La ludoteca no cambia; el detalle de ejemplares sigue reservado a la Encargada.",
       "trazas": [["ludoteca", "el docente ve la ficha pedagógica sin los ejemplares; el encargado ve además el detalle con el préstamo"]]
     },
     {
@@ -770,6 +842,7 @@
       "datos": ["Instituto Los Algarrobos (pending_payment)."],
       "pasos": ["Entrar a /institucion/ludoteca."],
       "esperado": ["Se informa que la ludoteca todavía no está activa."],
+      "post": "La ludoteca sigue pendiente de activación.",
       "trazas": [["ludoteca", "A2: sin suscripción, pendiente de pago o activa sin ejemplares todavía"]]
     },
     {
@@ -779,6 +852,7 @@
       "datos": ["Código de un ejemplar: ACA-DEMO-FRAC-0001."],
       "pasos": ["Abrir Escanear y cargar el código a mano."],
       "esperado": ["Muestra el juego, el estado físico y las acciones posibles."],
+      "post": "El ejemplar no cambia: la búsqueda solo lee.",
       "trazas": [["ludoteca", "encargado: juego, detalle físico y acciones según estado; sin distinguir mayúsculas y sin datos comerciales"], ["e2eApk", "RFM-04 · sin cámara (navegador) la caja se busca por su código y muestra lo que se puede hacer"]]
     },
     {
@@ -788,6 +862,7 @@
       "datos": ["Ejemplar en estantería; docente Martín Gómez; curso 4.º B."],
       "pasos": ["Entrar a /institucion/ludoteca/prestamos y registrar el préstamo."],
       "esperado": ["El ejemplar pasa a prestado, se audita y se avisa al docente."],
+      "post": "El ejemplar queda prestado al docente, con el préstamo auditado y el docente avisado.",
       "trazas": [["prestamos", "registra el préstamo: on_loan, audita, avisa al docente y aparece en los abiertos y en el catálogo"]]
     },
     {
@@ -797,6 +872,7 @@
       "datos": ["Ese ejemplar."],
       "pasos": ["Elegirlo para prestar."],
       "esperado": ["Pide confirmación mostrando la última nota."],
+      "post": "Si se confirma, el ejemplar queda prestado con su nota; si no, sigue en la estantería.",
       "trazas": [["prestamos", "A2: un ejemplar incompleto pide confirmación mostrando la última nota"]]
     },
     {
@@ -806,6 +882,7 @@
       "datos": ["Dos pedidos a la vez."],
       "pasos": ["Registrar ambos en simultáneo."],
       "esperado": ["Solo uno se registra; el otro recibe el mensaje del CU."],
+      "post": "Queda un solo préstamo abierto para el ejemplar.",
       "trazas": [["prestamos", "A3 / RN-23.1: dos préstamos simultáneos del mismo ejemplar → uno solo; el otro recibe el mensaje del CU"]]
     },
     {
@@ -815,6 +892,7 @@
       "datos": ["Modo avión."],
       "pasos": ["Escanear una caja e intentar prestarla sin conexión."],
       "esperado": ["No se registra nada y se avisa que hace falta conexión."],
+      "post": "No se registró ningún préstamo; el ejemplar sigue en la estantería.",
       "trazas": [["e2eApk", "RNFM-03 / CU-23 / CU-24 · desde el escáner se presta y se devuelve la caja, y sin conexión no se registra nada"]]
     },
     {
@@ -824,6 +902,7 @@
       "datos": ["Estado: íntegro."],
       "pasos": ["En préstamos, registrar la devolución."],
       "esperado": ["Se cierra el préstamo y el ejemplar vuelve a la estantería."],
+      "post": "El préstamo queda cerrado y el ejemplar de vuelta en la estantería.",
       "trazas": [["prestamos", "íntegro: cierra el préstamo, vuelve a la estantería disponible y audita"]]
     },
     {
@@ -833,6 +912,7 @@
       "datos": ["Estado: dañado; observaciones vacías."],
       "pasos": ["Registrar la devolución."],
       "esperado": ["422 con el mensaje del CU (exige 10+ caracteres)."],
+      "post": "El préstamo sigue abierto.",
       "trazas": [["prestamos", "A4: incompleto o dañado sin observaciones de 10+ caracteres → 422 con el mensaje del CU"]]
     },
     {
@@ -842,6 +922,7 @@
       "datos": ["—"],
       "pasos": ["Registrar otra vez la devolución."],
       "esperado": ["409 con la fecha de la devolución."],
+      "post": "El préstamo queda cerrado una sola vez, con la fecha de la primera devolución.",
       "trazas": [["prestamos", "A3: doble envío → 409 con la fecha"]]
     },
     {
@@ -851,6 +932,7 @@
       "datos": ["Un campo nuevo de opción múltiple con 3 opciones."],
       "pasos": ["Entrar a /institucion/ludoteca/cuestionario.", "Agregar el campo y publicar."],
       "esperado": ["Se publica la versión siguiente, la anterior queda conservada e inactiva y se audita."],
+      "post": "Queda activa la versión nueva del cuestionario y la anterior conservada como inactiva; la publicación queda auditada.",
       "trazas": [["cuestionario", "pasos 8–11: publica v2, desactiva la v1 (conservada), guarda campos en orden y audita; ya no ofrece sugeridas"]]
     },
     {
@@ -860,6 +942,7 @@
       "datos": ["Etiqueta de campo: «DNI del alumno»."],
       "pasos": ["Intentar publicar."],
       "esperado": ["422 con el mensaje del CU y el campo marcado; no se publica."],
+      "post": "Sigue activa la versión anterior del cuestionario.",
       "trazas": [["cuestionario", "A4: término prohibido → 422 con el mensaje del CU y el campo marcado; no publica"]]
     },
     {
@@ -869,6 +952,7 @@
       "datos": ["—"],
       "pasos": ["Publicar desde ambas a la vez."],
       "esperado": ["Una gana y la otra recibe 409; queda una sola versión activa."],
+      "post": "Queda una sola versión activa del cuestionario.",
       "trazas": [["cuestionario", "A7: publicación concurrente sobre la misma base → una gana, la otra 409; queda una sola activa"]]
     },
     {
@@ -878,6 +962,7 @@
       "datos": ["25 alumnos, 40 minutos, satisfacción 4, fecha de hoy."],
       "pasos": ["Entrar a /institucion/ludoteca/sesiones/nueva y completar el núcleo y los campos del PI."],
       "esperado": ["Se guarda con la versión vigente del cuestionario, se audita y suma al préstamo."],
+      "post": "La sesión queda guardada con la versión vigente del cuestionario, sumada al préstamo y auditada.",
       "trazas": [["sesiones", "pasos 5–9: guarda el núcleo y cada respuesta en su columna, audita y suma al préstamo (N:1)"]]
     },
     {
@@ -887,6 +972,7 @@
       "datos": ["300 alumnos; fecha anterior al retiro del juego."],
       "pasos": ["Enviar la sesión."],
       "esperado": ["422 con cada campo marcado."],
+      "post": "No se guardó ninguna sesión.",
       "trazas": [["sesiones", "A3: rangos del núcleo, fecha anterior al retiro y obligatorios del PI → 422 con cada campo"]]
     },
     {
@@ -896,6 +982,7 @@
       "datos": ["—"],
       "pasos": ["Abrir «Cargar sesión»."],
       "esperado": ["409 con el mensaje del CU."],
+      "post": "No se guardó ninguna sesión.",
       "trazas": [["sesiones", "A1: sin préstamos → 409 con el mensaje del CU; invitación pendiente → 403"]]
     },
     {
@@ -905,6 +992,7 @@
       "datos": ["Corte de red justo al guardar."],
       "pasos": ["Guardar la sesión; se corta la respuesta; reintentar."],
       "esperado": ["El reintento usa la misma Idempotency-Key y queda una sola sesión."],
+      "post": "Queda una sola sesión guardada aunque se haya reintentado.",
       "trazas": [["sesiones", "Idempotency-Key: dos envíos con la misma clave → una sola sesión"], ["e2eApk", "CU-26 A8 · si se corta la señal al guardar la sesión, el reintento usa la misma clave y no la duplica"]]
     },
     {
@@ -914,6 +1002,7 @@
       "datos": ["—"],
       "pasos": ["Entrar a /mis-sesiones."],
       "esperado": ["Solo las propias, de la más reciente a la más antigua, con resumen y versión."],
+      "post": "Las sesiones no cambian: la consulta solo lee.",
       "trazas": [["sesiones", "pasos 1–3: solo las propias, de la más reciente a la más antigua, con resumen y versión"]]
     },
     {
@@ -923,6 +1012,7 @@
       "datos": ["Desde 30/11, hasta 01/11."],
       "pasos": ["Aplicar el filtro."],
       "esperado": ["422 con el texto del CU."],
+      "post": "No se aplicó el filtro; las sesiones no cambian.",
       "trazas": [["sesiones", "paso 4 / A3: filtros recalculan el resumen; fechas invertidas → 422 con el texto del CU"]]
     },
     {
@@ -932,6 +1022,7 @@
       "datos": ["Id de una sesión de Martín Gómez."],
       "pasos": ["Abrir esa sesión por URL."],
       "esperado": ["403 con el texto del CU."],
+      "post": "La sesión del otro docente sigue sin poder verse.",
       "trazas": [["sesiones", "A1: la sesión de otro docente → 403 con el texto del CU; inexistente → 404"]]
     },
     {
@@ -941,6 +1032,7 @@
       "datos": ["—"],
       "pasos": ["Entrar a /institucion/dashboard."],
       "esperado": ["KPIs, gráficos, indicadores del PI y tabla del ciclo lectivo en curso."],
+      "post": "Los datos no cambian: el dashboard solo lee.",
       "trazas": [["dashboard", "pasos 2–4: KPIs, gráficos, indicadores del PI y tabla sobre el ciclo lectivo en curso"]]
     },
     {
@@ -950,6 +1042,7 @@
       "datos": ["—"],
       "pasos": ["Abrir /institucion/dashboard."],
       "esperado": ["403 con el texto del CU."],
+      "post": "El docente sigue sin acceso al dashboard.",
       "trazas": [["dashboard", "A1: un docente → 403 con el texto del CU"]]
     },
     {
@@ -959,6 +1052,7 @@
       "datos": ["—"],
       "pasos": ["Abrir el dashboard."],
       "esperado": ["KPIs en cero y sin filtro de suscripción."],
+      "post": "Los datos no cambian: el dashboard solo lee.",
       "trazas": [["dashboard", "A2: escuela sin suscripción → KPIs en cero y sin filtro"]]
     },
     {
@@ -968,6 +1062,7 @@
       "datos": ["Período por defecto."],
       "pasos": ["Entrar a /institucion/reportes.", "Exportar en PDF y en Excel."],
       "esperado": ["PDF con membrete, KPIs iguales al dashboard y nombre estándar.", "Excel con 4 hojas y celdas neutralizadas."],
+      "post": "Los datos no cambian; los archivos solo se generan para descargar.",
       "trazas": [["reporte", "PDF: membrete, KPIs iguales a CU-28, indicadores con n, leyenda, pie y nombre estándar; audita"], ["reporte", "Excel: 4 hojas (+ observaciones), columnas por field_key y celdas neutralizadas (RN-29.2)"]]
     },
     {
@@ -977,6 +1072,7 @@
       "datos": ["Un período de hace dos años."],
       "pasos": ["Exportar con ese período."],
       "esperado": ["409 con el texto del CU; no se audita."],
+      "post": "No se generó ningún archivo ni se auditó la exportación.",
       "trazas": [["reporte", "A2: sin datos con los filtros → 409 con el texto del CU; no audita"]]
     },
     {
@@ -986,6 +1082,7 @@
       "datos": ["—"],
       "pasos": ["Intentar exportar por la API."],
       "esperado": ["403 con el texto del CU."],
+      "post": "No se generó ningún archivo.",
       "trazas": [["reporte", "A1: un docente no exporta → 403 con el texto del CU"]]
     },
     {
@@ -995,6 +1092,7 @@
       "datos": ["SKU DEMO-PRUEBA, editorial Lúdica del Sur, nivel Primaria."],
       "pasos": ["Entrar a /admin/productos y crear el juego."],
       "esperado": ["Se guarda con etiquetas pedagógicas, nace con stock 0 y se audita."],
+      "post": "El juego queda en el catálogo con sus etiquetas pedagógicas, stock 0 y el alta auditada.",
       "trazas": [["adminCatalogo", "guarda ficha completa, etiquetas pedagógicas, nace con stock 0 y audita product_created"], ["adminCatalogo", "RN-30.2: el stock no se carga desde el ABM (aunque lo manden)"]]
     },
     {
@@ -1004,6 +1102,7 @@
       "datos": ["SKU DEMO-FRAC (ya existe)."],
       "pasos": ["Crear otro juego con ese SKU."],
       "esperado": ["409."],
+      "post": "Sigue existiendo un solo juego con ese SKU.",
       "trazas": [["adminCatalogo", "A6: SKU duplicado → 409"]]
     },
     {
@@ -1013,6 +1112,7 @@
       "datos": ["«Laboratorio de Mezclas» (inactivo en el seed)."],
       "pasos": ["Reactivarlo y volver a desactivarlo."],
       "esperado": ["Nunca se borra; cada cambio queda auditado."],
+      "post": "El juego queda reactivado y conservado en la base, con cada cambio auditado.",
       "trazas": [["adminCatalogo", "A5: baja lógica (nunca borra) y reactivación"]]
     },
     {
@@ -1022,6 +1122,7 @@
       "datos": ["—"],
       "pasos": ["Abrir /admin/productos."],
       "esperado": ["403 (401 sin sesión)."],
+      "post": "El catálogo queda igual.",
       "trazas": [["adminCatalogo", "sin sesión 401; con otro rol 403"]]
     },
     {
@@ -1031,6 +1132,7 @@
       "datos": ["Editorial Acalud Ediciones; 10 × Geometría Constructora (6 a stock B2C, 4 a comodato)."],
       "pasos": ["Entrar a /admin/inventario y registrar la compra con recepción inmediata."],
       "esperado": ["Suma stock B2C con kardex, crea los ejemplares con códigos correlativos y se audita.", "Cada ejemplar tiene su etiqueta con QR y Code 128."],
+      "post": "El lote queda recibido: stock de tienda sumado con su movimiento de kardex, ejemplares creados con código y etiqueta, y la recepción auditada.",
       "trazas": [["inventario", "recepción inmediata: suma B2C con kardex, serializa el comodato con códigos correlativos y audita"], ["e2eBackoffice", "al recibir un lote con comodato, cada ejemplar tiene su etiqueta con QR, código de barras y el texto"]]
     },
     {
@@ -1040,6 +1142,7 @@
       "datos": ["Distribución que no suma la cantidad; costo negativo; juego de otra editorial."],
       "pasos": ["Registrar cada variante."],
       "esperado": ["Se rechaza indicando la diferencia exacta o el error."],
+      "post": "No se registró la compra; stock y ejemplares quedan iguales.",
       "trazas": [["inventario", "A4: RN-10 con la diferencia exacta, juego repetido, de otra editorial, costo negativo, editorial inactiva o juego sin SKU"]]
     },
     {
@@ -1049,6 +1152,7 @@
       "datos": ["—"],
       "pasos": ["Intentar pasarlo a stock B2C o darlo de baja."],
       "esperado": ["Se rechaza."],
+      "post": "El ejemplar sigue asignado a su escuela.",
       "trazas": [["inventario", "RN-31.3: un ejemplar asignado a una escuela no se mueve ni se da de baja"]]
     },
     {
@@ -1058,6 +1162,7 @@
       "datos": ["ACA-DEMO-0008 (transferencia en revisión)."],
       "pasos": ["Entrar a /admin/ordenes y abrir la orden.", "Confirmar el pago, pasar a preparación, despachar con tracking y marcar entregada."],
       "esperado": ["Cada paso cambia el estado y se audita."],
+      "post": "La orden queda en el último estado del ciclo, con cada paso auditado.",
       "trazas": [["adminOrdenes", "A3 → A5 → paso 9 → A6 → A5: transferencia confirmada, preparación, despacho con tracking, corrección y entrega"], ["e2eBackoffice", "el administrador encuentra la orden y confirma el pago; el comprador no entra al Backoffice (A1)"]]
     },
     {
@@ -1067,6 +1172,7 @@
       "datos": ["ACA-DEMO-0005 (pagada)."],
       "pasos": ["Intentar marcarla entregada sin despachar."],
       "esperado": ["409."],
+      "post": "La orden sigue en su estado anterior.",
       "trazas": [["adminOrdenes", "A7 / RN-32.1 / RN-32.3: saltar pasos, Mercado Pago a mano y doble despacho concurrente → 409"]]
     },
     {
@@ -1076,6 +1182,7 @@
       "datos": ["ACA-DEMO-0005 (pagada); motivo."],
       "pasos": ["Cancelar la orden con motivo."],
       "esperado": ["Se restituye el stock con sale_reversal y se avisa el reembolso; no se duplica."],
+      "post": "La orden queda cancelada con el stock restituido una sola vez y el reembolso avisado.",
       "trazas": [["adminOrdenes", "orden pagada: devuelve lo vendido con sale_reversal, avisa el reembolso; doble cancelación no duplica"]]
     },
     {
@@ -1085,6 +1192,7 @@
       "datos": ["Precio mensual 62000, vigencia 30 días."],
       "pasos": ["Entrar a /admin/cotizaciones, abrir la del Jardín N.º 45 y emitir."],
       "esperado": ["Pasa a sent con precio, vigencia y PDF privado; se avisa a la Encargada."],
+      "post": "La cotización queda enviada con su presupuesto en PDF y la Encargada avisada.",
       "trazas": [["adminCotizaciones", "pasa a sent con precio, vigencia, notas y PDF privado; sincroniza ítems, audita y avisa al Encargado"]]
     },
     {
@@ -1094,6 +1202,7 @@
       "datos": ["—"],
       "pasos": ["Emitir."],
       "esperado": ["Advierte sin emitir; con confirmación, emite."],
+      "post": "Sin confirmar, la cotización sigue sin emitir; con confirmación, queda enviada.",
       "trazas": [["adminCotizaciones", "A2: si la flota no alcanza advierte sin emitir; con confirmación, emite"]]
     },
     {
@@ -1103,6 +1212,7 @@
       "datos": ["—"],
       "pasos": ["Intentar emitirla."],
       "esperado": ["409; queda intacta."],
+      "post": "La cotización cerrada queda intacta.",
       "trazas": [["adminCotizaciones", "A5 / RN-33.4: aprobada, rechazada o vencida no se edita (409) y queda intacta"]]
     },
     {
@@ -1112,6 +1222,7 @@
       "datos": ["Ejemplares disponibles en depósito."],
       "pasos": ["Entrar a /admin/suscripciones, abrir la ficha, aprobar el pago y asignar la flota."],
       "esperado": ["Se aprueba el pago, se asigna la flota exacta, se activa y se avisa con el remito."],
+      "post": "La suscripción queda activa con el pago aprobado, la flota asignada y la Encargada avisada con el remito.",
       "trazas": [["adminSuscripciones", "aprueba el pago con el período real, asigna la flota exacta, activa, audita y avisa con el remito"]]
     },
     {
@@ -1121,6 +1232,7 @@
       "datos": ["—"],
       "pasos": ["Intentar activar."],
       "esperado": ["Bloquea indicando cuántos faltan."],
+      "post": "La suscripción sigue pendiente y la flota sin asignar.",
       "trazas": [["adminSuscripciones", "A2: si no alcanza la flota, bloquea indicando cuántos faltan"]]
     },
     {
@@ -1130,6 +1242,7 @@
       "datos": ["Ejemplares: uno intacto, uno dañado, uno faltante."],
       "pasos": ["Coordinar el retiro, verificar cada ejemplar y cerrar con el acta."],
       "esperado": ["La suscripción se cierra con el acta conciliada."],
+      "post": "La suscripción queda cerrada con el acta de recupero conciliada.",
       "trazas": [["recuperos", "flujo completo: coordinar → verificar cada ejemplar (intacto, dañado, faltante) → cerrar con acta"]]
     },
     {
@@ -1139,6 +1252,7 @@
       "datos": ["Motivo de moderación."],
       "pasos": ["Entrar a /admin/resenas (las reportadas aparecen primero).", "Abrir la reseña y ocultarla con motivo."],
       "esperado": ["Se oculta, se revoca el aval si lo tenía, se audita y se avisa al autor; no se toca el texto."],
+      "post": "La reseña queda oculta con su texto intacto, sin aval si lo tenía, auditada y con el autor avisado.",
       "trazas": [["adminResenas", "paso 3: reportadas primero, contadores, filtros por estado, fuente, juego y aval; A2 sin resultados"], ["adminResenas", "pasos 6–10: ocultar con motivo revoca el aval, audita, avisa al autor y no toca texto ni puntaje (RN-06)"]]
     },
     {
@@ -1148,6 +1262,7 @@
       "datos": ["Reseña oculta de la Encargada de CABA (seed)."],
       "pasos": ["Restituir la reseña oculta."],
       "esperado": ["Vuelve a publicada y queda auditado."],
+      "post": "Las reseñas quedan publicadas y los cambios auditados.",
       "trazas": [["adminResenas", "A3 / V29: aprobar una reportada (review_approved) y restituir una oculta (review_published)"]]
     },
     {
@@ -1157,6 +1272,7 @@
       "datos": ["Una reseña B2C publicada."],
       "pasos": ["Intentar otorgarle el aval."],
       "esperado": ["No se ofrece ni se acepta."],
+      "post": "La reseña queda sin aval.",
       "trazas": [["uModeracion", "RN-35.1: aval solo publicada + B2B + institución"], ["adminResenas", "A4 / A5 / RN-35.1: aval solo a publicada B2B; revocar; concurrencia"]]
     },
     {
@@ -1166,6 +1282,7 @@
       "datos": ["Motivo de moderación."],
       "pasos": ["Entrar a /admin/resenas.", "Abrir la reseña del grupo «Ocultas por datos de menores» y confirmar el ocultamiento con motivo."],
       "esperado": ["Ese grupo aparece primero en la bandeja, con su contador.", "La reseña queda oculta en forma definitiva, se audita y se avisa al autor."],
+      "post": "La reseña queda oculta en forma definitiva, auditada y con el autor avisado.",
       "trazas": [["adminResenas", "van primero en la bandeja con su contador; el admin confirma el ocultamiento con motivo y avisa al autor"]]
     },
     {
@@ -1175,6 +1292,7 @@
       "datos": ["—"],
       "pasos": ["Entrar a /admin/resenas, abrir la reseña y restituirla."],
       "esperado": ["Vuelve a publicada, se cierra la revisión y sale del grupo «Ocultas por datos de menores»."],
+      "post": "La reseña queda publicada, la revisión cerrada y fuera del grupo de ocultas por datos de menores.",
       "trazas": [["adminResenas", "restituir una ocultada por datos de menores la vuelve a publicar y cierra la revisión"]]
     },
     {
@@ -1184,6 +1302,7 @@
       "datos": ["Últimos 90 días."],
       "pasos": ["Entrar a /admin/metricas y elegir el período."],
       "esperado": ["Ingresos netos, descuentos y margen por editorial; solo cuentan las órdenes confirmadas."],
+      "post": "Los datos no cambian: las métricas solo leen.",
       "trazas": [["metricas", "pasos 3–4 / RN-36.1 / RN-36.2 / A3: ingresos netos, descuentos, margen real y estimado por editorial"], ["metricas", "sin filtros: total con envío solo de órdenes confirmadas; pendientes y canceladas aparte"]]
     },
     {
@@ -1193,6 +1312,7 @@
       "datos": ["—"],
       "pasos": ["Ver su margen."],
       "esperado": ["Muestra N/D."],
+      "post": "Los datos no cambian: las métricas solo leen.",
       "trazas": [["uMetricas", "A2: porcentaje N/D (null) cuando el denominador es cero"]]
     },
     {
@@ -1202,6 +1322,7 @@
       "datos": ["—"],
       "pasos": ["Exportar con los filtros activos."],
       "esperado": ["Los archivos respetan los filtros, neutralizan fórmulas y quedan auditados."],
+      "post": "Los datos no cambian; la exportación queda auditada.",
       "trazas": [["metricas", "A4: Excel y CSV con los filtros activos, neutralizando fórmulas, y auditados"]]
     },
     {
@@ -1211,6 +1332,7 @@
       "datos": ["—"],
       "pasos": ["Entrar a /institucion/suscripcion."],
       "esperado": ["Se ven la suscripción, las cotizaciones y los pagos; se puede informar la renovación."],
+      "post": "La suscripción no cambia: la consulta solo lee.",
       "trazas": [["suscripcion", "active: se puede informar la renovación hasta que haya un comprobante vigente para el próximo período"]]
     },
     {
@@ -1220,6 +1342,7 @@
       "datos": ["Pago rechazado: «falta la diferencia de IVA» (seed)."],
       "pasos": ["Abrir /institucion/suscripcion."],
       "esperado": ["El rechazo se muestra con su motivo y como reemplazable."],
+      "post": "El comprobante sigue rechazado y disponible para reemplazar.",
       "trazas": [["suscripcion", "A5: un comprobante rechazado se muestra con su motivo y como reemplazable"]]
     },
     {
@@ -1229,6 +1352,7 @@
       "datos": ["—"],
       "pasos": ["Abrir /institucion/suscripcion."],
       "esperado": ["403 con el mensaje."],
+      "post": "El docente sigue sin acceso a la suscripción.",
       "trazas": [["suscripcion", "A1 / RN-37.5: docente de la escuela → 403 con el mensaje; ajeno → 404"]]
     },
     {
@@ -1238,6 +1362,7 @@
       "datos": ["Dos envíos simultáneos del comprobante."],
       "pasos": ["Informar la renovación dos veces a la vez."],
       "esperado": ["Queda un solo comprobante del período."],
+      "post": "Queda un solo comprobante de renovación para el período.",
       "trazas": [["suscripcion", "A4 / RN-37.2: doble envío y envíos simultáneos dejan UN solo comprobante del período"]]
     }
   ]

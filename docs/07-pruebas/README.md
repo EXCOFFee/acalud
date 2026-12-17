@@ -3,6 +3,8 @@
 - `casos-de-prueba.html`: el documento para leer, imprimir o mostrar. No se edita a mano.
 - `casos-de-prueba.json`: la fuente. Tiene los casos, las cuentas demo y los specs que respaldan cada caso.
 - `generar.mjs`: arma el HTML a partir del JSON.
+- `casos-de-prueba.docx` (V144): los mismos casos en el formato de la cátedra, una tabla por caso (ID, Título, Descripción, Precondiciones, Datos de Prueba, Pasos, Resultado Esperado, Postcondiciones, Prioridad, Resultado Real y Estado). Es el que se completa a mano al ejecutar las pruebas.
+- `generar-docx.mjs`: arma el Word a partir del JSON. Las postcondiciones salen del campo `post` de cada caso.
 
 ## Regenerar
 
@@ -32,3 +34,15 @@ node docs/07-pruebas/generar.mjs --resultados <dir>
 ```
 
 Los datos que citan los casos salen del seed demo (`pnpm --filter @acalud/api seed:demo`, ver `infra/seed/README.md`).
+
+## Regenerar el Word
+
+Esta carpeta tiene su propio `package.json`, fuera del workspace, para que la librería `docx` no toque las dependencias de la app:
+
+```bash
+cd docs/07-pruebas
+pnpm install --ignore-workspace
+pnpm docx
+```
+
+Ojo: regenerar el Word pisa lo que se haya completado a mano en Resultado Real y Estado. Completen siempre una copia.
