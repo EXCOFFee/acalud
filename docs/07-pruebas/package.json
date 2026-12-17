@@ -1,11 +1,12 @@
 {
   "name": "acalud-casos-de-prueba-docx",
   "private": true,
-  "description": "Solo para generar casos-de-prueba.docx. Fuera del workspace a propósito: no toca las dependencias de la app.",
+  "description": "Solo para generar los Word de pruebas (casos-de-prueba.docx y registro-de-bugs.docx). Fuera del workspace a propósito: no toca las dependencias de la app.",
   "type": "module",
   "packageManager": "pnpm@10.25.0",
   "scripts": {
-    "docx": "node generar-docx.mjs"
+    "docx": "node generar-docx.mjs",
+    "bugs": "node generar-bugs-docx.mjs"
   },
   "devDependencies": {
     "docx": "9.17.0"
