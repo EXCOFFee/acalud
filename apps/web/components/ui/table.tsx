@@ -5,6 +5,12 @@ export interface ColumnaTabla<T> {
   encabezado: string;
   render: (fila: T) => ReactNode;
   alinear?: 'izquierda' | 'derecha';
+  /**
+   * V150: columna de texto libre (juego, institución, detalle, comentario…). Puede partirse en
+   * varias líneas para que la tabla entre en su marco; el resto (fechas, montos, estados, acciones)
+   * sigue en una sola línea.
+   */
+  ajustar?: boolean;
 }
 
 interface TablaProps<T> {
@@ -46,7 +52,11 @@ export function Tabla<T>({ columnas, filas, claveFila, titulo }: TablaProps<T>) 
           {filas.map((fila) => (
             <tr key={claveFila(fila)}>
               {columnas.map((c) => (
-                <td key={c.clave} style={c.alinear === 'derecha' ? { textAlign: 'right' } : undefined}>
+                <td
+                  key={c.clave}
+                  className={c.ajustar ? 'tabla__celda--ajustar' : undefined}
+                  style={c.alinear === 'derecha' ? { textAlign: 'right' } : undefined}
+                >
                   {c.render(fila)}
                 </td>
               ))}

@@ -138,8 +138,8 @@ export default function DashboardPiPage() {
 
   const columnas: ColumnaTabla<DashboardPi['sesiones'][number]>[] = [
     { clave: 'fecha', encabezado: 'Fecha', render: (s) => fechaDia(s.fecha) },
-    { clave: 'docente', encabezado: 'Docente', render: (s) => s.docente ?? '—' },
-    { clave: 'juego', encabezado: 'Juego', render: (s) => s.titulo },
+    { clave: 'docente', encabezado: 'Docente', ajustar: true, render: (s) => s.docente ?? '—' },
+    { clave: 'juego', encabezado: 'Juego', ajustar: true, render: (s) => s.titulo },
     { clave: 'curso', encabezado: 'Curso', render: (s) => s.curso },
     { clave: 'alumnos', encabezado: 'Alumnos', render: (s) => s.alumnos, alinear: 'derecha' },
     { clave: 'duracion', encabezado: 'Minutos', render: (s) => s.duracion, alinear: 'derecha' },
@@ -158,7 +158,7 @@ export default function DashboardPiPage() {
   return (
     <>
       <SiteNav />
-      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '1.6rem', maxWidth: '1100px' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor contenedor--gestion" style={{ paddingTop: '1.6rem' }}>
         <p className="eyebrow">Módulo Ludotecas</p>
         <h1 style={{ fontSize: 'clamp(1.6rem, 5vw, 2.3rem)', margin: '0.3rem 0 1rem', textWrap: 'balance' }}>Dashboard y Reportes del PI</h1>
 

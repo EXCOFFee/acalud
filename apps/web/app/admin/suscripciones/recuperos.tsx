@@ -33,7 +33,7 @@ export function PestanaRecuperos() {
   useEffect(() => cargar(), [cargar]);
 
   const columnas: ColumnaTabla<RecuperoFila>[] = [
-    { clave: 'institucion', encabezado: 'Institución', render: (r) => r.institucion },
+    { clave: 'institucion', encabezado: 'Institución', ajustar: true, render: (r) => r.institucion },
     { clave: 'suscripcion', encabezado: 'Suscripción', render: (r) => ESTADOS_SUSCRIPCION[r.estado_suscripcion]?.etiqueta ?? r.estado_suscripcion },
     { clave: 'ticket', encabezado: 'Acta', render: (r) => <Insignia variante={ESTADOS_TICKET[r.estado_ticket]!.variante}>{ESTADOS_TICKET[r.estado_ticket]!.etiqueta}</Insignia> },
     { clave: 'retiro', encabezado: 'Retiro', render: (r) => (r.fecha_retiro ? fechaCalendario(r.fecha_retiro) : 'Sin coordinar') },
@@ -162,14 +162,14 @@ function Acta({ id, onCerrar, onCambio }: { id: string; onCerrar: () => void; on
 
   const columnas: ColumnaTabla<Item>[] = [
     { clave: 'codigo', encabezado: 'Código', render: (i) => <span translate="no">{i.codigo}</span> },
-    { clave: 'titulo', encabezado: 'Juego', render: (i) => i.titulo },
+    { clave: 'titulo', encabezado: 'Juego', ajustar: true, render: (i) => i.titulo },
     {
       clave: 'estado',
       encabezado: 'Recibido',
       render: (i) => (i.condicion_recibida ? <Insignia variante={i.condicion_recibida === 'intact' ? 'ok' : 'off'}>{CONDICIONES[i.condicion_recibida]}</Insignia> : 'Pendiente'),
     },
     { clave: 'cargo', encabezado: 'Cargo', alinear: 'derecha', render: (i) => (i.verificado_en ? precioARS(i.cargo) : '—') },
-    { clave: 'notas', encabezado: 'Notas', render: (i) => i.notas ?? '—' },
+    { clave: 'notas', encabezado: 'Notas', ajustar: true, render: (i) => i.notas ?? '—' },
     {
       clave: 'acciones',
       encabezado: 'Acciones',

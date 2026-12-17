@@ -167,7 +167,7 @@ export default function SuscripcionPage() {
 
   const columnasCotizacion: ColumnaTabla<Cotizacion>[] = [
     { clave: 'numero', encabezado: 'N.º', alinear: 'derecha', render: (c) => `#${c.numero}` },
-    { clave: 'fecha', encabezado: 'Solicitada', render: (c) => fechaHora(c.solicitada_en) },
+    { clave: 'fecha', encabezado: 'Solicitada', ajustar: true, render: (c) => fechaHora(c.solicitada_en) },
     { clave: 'ciclo', encabezado: 'Ciclo', render: (c) => CICLOS[c.ciclo] },
     { clave: 'estado', encabezado: 'Estado', render: (c) => <Insignia variante={ESTADOS[c.estado].variante}>{ESTADOS[c.estado].etiqueta}</Insignia> },
     { clave: 'vigencia', encabezado: 'Vigente hasta', render: (c) => (c.valida_hasta ? fechaCalendario(c.valida_hasta) : '—') },
@@ -206,7 +206,7 @@ export default function SuscripcionPage() {
         </>
       ),
     },
-    { clave: 'acreditado', encabezado: 'Acreditado', render: (p) => (p.acreditado_en ? fechaHora(p.acreditado_en) : '—') },
+    { clave: 'acreditado', encabezado: 'Acreditado', ajustar: true, render: (p) => (p.acreditado_en ? fechaHora(p.acreditado_en) : '—') },
     {
       clave: 'acciones',
       encabezado: 'Acciones',
@@ -233,7 +233,7 @@ export default function SuscripcionPage() {
   return (
     <>
       <SiteNav />
-      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2.2rem' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor contenedor--gestion" style={{ paddingTop: '2.2rem' }}>
         <p className="eyebrow">Módulo Ludotecas</p>
         <h1 style={{ fontSize: 'clamp(1.7rem, 5vw, 2.4rem)', margin: '0.3rem 0 1rem' }}>Suscripción y Cotizaciones</h1>
 

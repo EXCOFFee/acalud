@@ -18,15 +18,15 @@ type Ejemplar = VistaCancelacion['ejemplares'][number];
 type Prestamo = VistaCancelacion['prestamos_abiertos'][number];
 
 const columnasEjemplar: ColumnaTabla<Ejemplar>[] = [
-  { clave: 'titulo', encabezado: 'Título', render: (e) => e.titulo },
+  { clave: 'titulo', encabezado: 'Título', ajustar: true, render: (e) => e.titulo },
   { clave: 'codigo', encabezado: 'Código de caja', render: (e) => <span translate="no">{e.codigo}</span> },
   { clave: 'condicion', encabezado: 'Estado de conservación', render: (e) => CONDICION[e.condicion] ?? e.condicion },
 ];
 const columnasPrestamo: ColumnaTabla<Prestamo>[] = [
-  { clave: 'titulo', encabezado: 'Título', render: (p) => p.titulo },
+  { clave: 'titulo', encabezado: 'Título', ajustar: true, render: (p) => p.titulo },
   { clave: 'codigo', encabezado: 'Código de caja', render: (p) => <span translate="no">{p.codigo}</span> },
-  { clave: 'docente', encabezado: 'Docente responsable', render: (p) => p.docente ?? '—' },
-  { clave: 'desde', encabezado: 'Retirado el', render: (p) => fechaHora(p.desde) },
+  { clave: 'docente', encabezado: 'Docente responsable', ajustar: true, render: (p) => p.docente ?? '—' },
+  { clave: 'desde', encabezado: 'Retirado el', ajustar: true, render: (p) => fechaHora(p.desde) },
 ];
 
 /** CU-20 (v2) · Solicitar Cancelación de Suscripción (Encargado Institucional). */

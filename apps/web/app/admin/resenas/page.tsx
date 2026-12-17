@@ -88,10 +88,10 @@ export default function AdminResenasPage() {
 
   const columnas: ColumnaTabla<ResenaAdminFila>[] = [
     { clave: 'numero', encabezado: 'N.º', alinear: 'derecha', render: (r) => `#${r.numero}` },
-    { clave: 'fecha', encabezado: 'Fecha', render: (r) => fechaHora(r.fecha) },
+    { clave: 'fecha', encabezado: 'Fecha', ajustar: true, render: (r) => fechaHora(r.fecha) },
     {
       clave: 'juego',
-      encabezado: 'Juego',
+      encabezado: 'Juego', ajustar: true,
       render: (r) => (
         <>
           {r.juego}
@@ -103,7 +103,7 @@ export default function AdminResenasPage() {
     },
     {
       clave: 'autor',
-      encabezado: 'Autor y verificación',
+      encabezado: 'Autor y verificación', ajustar: true,
       render: (r) => (
         <>
           {r.autor}
@@ -115,7 +115,7 @@ export default function AdminResenasPage() {
     },
     { clave: 'nivel', encabezado: 'Nivel aplicado', render: (r) => r.nivel },
     { clave: 'calificacion', encabezado: 'Calificación', alinear: 'derecha', render: (r) => `${r.calificacion} de 5` },
-    { clave: 'extracto', encabezado: 'Comentario', render: (r) => <span style={{ display: 'block', maxWidth: '22rem', overflowWrap: 'anywhere' }}>{r.extracto}</span> },
+    { clave: 'extracto', encabezado: 'Comentario', ajustar: true, render: (r) => <span style={{ display: 'block', maxWidth: '22rem', overflowWrap: 'anywhere' }}>{r.extracto}</span> },
     {
       clave: 'estado',
       encabezado: 'Estado',
@@ -141,7 +141,7 @@ export default function AdminResenasPage() {
   return (
     <>
       <SiteNav />
-      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2.2rem' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor contenedor--gestion" style={{ paddingTop: '2.2rem' }}>
         <p className="eyebrow">Backoffice · Comunidad</p>
         <h1 style={{ fontSize: 'clamp(1.7rem, 5vw, 2.4rem)', margin: '0.3rem 0 1rem' }}>Moderación de Reseñas Pedagógicas</h1>
         {esAdmin === null ? <EstadoCarga>Verificando permisos…</EstadoCarga> : null}

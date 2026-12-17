@@ -116,7 +116,7 @@ export default function MisSesionesPage() {
 
   const columnas: ColumnaTabla<Fila>[] = [
     { clave: 'fecha', encabezado: 'Fecha', render: (s) => fechaDia(s.fecha) },
-    { clave: 'juego', encabezado: 'Juego', render: (s) => s.titulo },
+    { clave: 'juego', encabezado: 'Juego', ajustar: true, render: (s) => s.titulo },
     { clave: 'curso', encabezado: 'Curso', render: (s) => s.curso },
     { clave: 'alumnos', encabezado: 'Alumnos', render: (s) => s.alumnos, alinear: 'derecha' },
     { clave: 'duracion', encabezado: 'Minutos', render: (s) => s.duracion, alinear: 'derecha' },
@@ -136,7 +136,7 @@ export default function MisSesionesPage() {
   return (
     <>
       <SiteNav />
-      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '1.6rem', maxWidth: '1000px' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor contenedor--gestion" style={{ paddingTop: '1.6rem' }}>
         <p className="eyebrow">Módulo Ludotecas</p>
         <h1 style={{ fontSize: 'clamp(1.6rem, 5vw, 2.3rem)', margin: '0.3rem 0 1rem' }}>Mis Sesiones</h1>
 

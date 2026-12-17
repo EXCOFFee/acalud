@@ -43,7 +43,7 @@ const CONFIRMAR: Record<Confirmable, { boton: string; titulo: string; texto: str
 
 const columnasLinea: ColumnaTabla<Linea>[] = [
   { clave: 'sku', encabezado: 'SKU', render: (l) => <span translate="no">{l.sku ?? '—'}</span> },
-  { clave: 'titulo', encabezado: 'Título', render: (l) => l.titulo },
+  { clave: 'titulo', encabezado: 'Título', ajustar: true, render: (l) => l.titulo },
   { clave: 'cantidad', encabezado: 'Cant.', alinear: 'derecha', render: (l) => l.cantidad },
   { clave: 'precio', encabezado: 'Precio unitario', alinear: 'derecha', render: (l) => precioARS(l.precio_unitario) },
   { clave: 'descuento', encabezado: 'Desc. por volumen', alinear: 'derecha', render: (l) => (l.descuento_pct > 0 ? `${l.descuento_pct} %` : '—') },

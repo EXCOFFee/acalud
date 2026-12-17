@@ -76,13 +76,13 @@ export default function ServiciosPage() {
         </>
       ),
     },
-    { clave: 'ejemplar', encabezado: 'Ejemplar', render: (t) => (t.ejemplar ? <>{t.ejemplar.titulo} · <span translate="no">{t.ejemplar.codigo}</span></> : '—') },
+    { clave: 'ejemplar', encabezado: 'Ejemplar', ajustar: true, render: (t) => (t.ejemplar ? <>{t.ejemplar.titulo} · <span translate="no">{t.ejemplar.codigo}</span></> : '—') },
     { clave: 'estado', encabezado: 'Estado', render: (t) => <Insignia variante={ESTADO[t.estado]?.variante ?? 'neutra'}>{ESTADO[t.estado]?.texto ?? t.estado}</Insignia> },
     { clave: 'fecha', encabezado: 'Fecha', render: (t) => (t.fecha ? fechaDia(t.fecha) : '—') },
-    { clave: 'creada', encabezado: 'Pedida', render: (t) => fechaHora(t.creada) },
+    { clave: 'creada', encabezado: 'Pedida', ajustar: true, render: (t) => fechaHora(t.creada) },
     {
       clave: 'detalle',
-      encabezado: 'Detalle',
+      encabezado: 'Detalle', ajustar: true,
       render: (t) => (
         <>
           {t.descripcion}
@@ -100,7 +100,7 @@ export default function ServiciosPage() {
   return (
     <>
       <SiteNav />
-      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '1.6rem', maxWidth: '1100px' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor contenedor--gestion" style={{ paddingTop: '1.6rem' }}>
         <p className="eyebrow">Módulo Ludotecas</p>
         <h1 style={{ fontSize: 'clamp(1.6rem, 5vw, 2.3rem)', margin: '0.3rem 0 1rem' }}>Soporte y Servicios de Ludoteca</h1>
         <p>

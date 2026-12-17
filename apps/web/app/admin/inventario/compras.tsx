@@ -64,7 +64,7 @@ export function PestanaCompras({ editoriales, onCambioStock }: { editoriales: Ed
   const columnas: ColumnaTabla<CompraAdminFila>[] = [
     { clave: 'numero', encabezado: 'Lote', alinear: 'derecha', render: (c) => `#${c.numero}` },
     { clave: 'fecha', encabezado: 'Fecha', render: (c) => fechaCalendario(c.fecha) },
-    { clave: 'editorial', encabezado: 'Editorial', render: (c) => c.editorial },
+    { clave: 'editorial', encabezado: 'Editorial', ajustar: true, render: (c) => c.editorial },
     { clave: 'factura', encabezado: 'Factura / remito', render: (c) => c.factura ?? '—' },
     { clave: 'unidades', encabezado: 'Unidades', alinear: 'derecha', render: (c) => c.unidades },
     { clave: 'total', encabezado: 'Total', alinear: 'derecha', render: (c) => precioARS(c.total) },
@@ -264,7 +264,7 @@ function DetalleCompra({ id, onCerrar, onCambio }: { id: string; onCerrar: () =>
           <Tabla
             titulo="Juegos del lote"
             columnas={[
-              { clave: 'juego', encabezado: 'Juego', render: (i: CompraAdminDetalle['items'][number]) => `${i.titulo}${i.sku ? ` · ${i.sku}` : ''}` },
+              { clave: 'juego', encabezado: 'Juego', ajustar: true, render: (i: CompraAdminDetalle['items'][number]) => `${i.titulo}${i.sku ? ` · ${i.sku}` : ''}` },
               { clave: 'cantidad', encabezado: 'Total', alinear: 'derecha', render: (i: CompraAdminDetalle['items'][number]) => i.cantidad },
               {
                 clave: 'retail',

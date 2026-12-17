@@ -1413,18 +1413,34 @@ div.thumb:has(> .tapa-juego) {
 .tabla th,
 .tabla td {
   text-align: left;
-  padding: 0.65rem 0.9rem;
+  padding: 0.65rem 0.7rem; /* V150: 0.9rem por lado sumaba 30px por columna y dejaba afuera la última */
   border-bottom: 1px solid var(--borde);
   white-space: nowrap;
   font-variant-numeric: tabular-nums; /* alinea dígitos en columnas de cantidades/montos */
 }
 .tabla th {
+  /* V150: un encabezado largo («Comodato en depósito») puede ir en dos líneas antes que ensanchar la tabla. */
+  white-space: normal;
+  min-width: 4.5rem;
   font-weight: 600;
   color: var(--tinta-suave);
   font-size: 0.76rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   background: var(--superficie-2);
+}
+/* V150: columnas de texto libre y fechas con hora. Se parten por palabra (y un correo largo, donde
+   haga falta) para que la tabla entre en su marco en escritorio; con 8rem nunca quedan como una tira
+   angosta. La hora lleva espacios duros (`fechaHora`): la fecha solo se parte después de la coma. */
+.tabla td.tabla__celda--ajustar {
+  white-space: normal;
+  min-width: 8rem;
+  overflow-wrap: break-word;
+}
+/* Un botón de acción largo («Cotizar y Emitir Presupuesto») puede ir en dos líneas dentro de la tabla. */
+.tabla td .boton {
+  white-space: normal;
+  text-wrap: balance;
 }
 .tabla tbody tr:last-child td {
   border-bottom: none;
@@ -3171,6 +3187,12 @@ main:focus {
    sola tarjeta por fila. */
 .contenedor.contenedor--catalogo {
   max-width: 76rem;
+}
+/* V151: las pantallas de gestión (plantel, suscripción, préstamos, servicios, tablero, Backoffice) se
+   arman alrededor de tablas de 6 a 10 columnas; con los 46rem del contenedor base quedaban cortadas
+   aunque la pantalla fuera ancha. Los formularios siguen angostos. */
+.contenedor.contenedor--gestion {
+  max-width: 80rem;
 }
 .checkout--angosto {
   max-width: 40rem;

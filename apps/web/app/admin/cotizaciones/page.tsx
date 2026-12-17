@@ -109,8 +109,8 @@ export default function AdminCotizacionesPage() {
 
   const columnas: ColumnaTabla<CotizacionAdminFila>[] = [
     { clave: 'numero', encabezado: 'N.º', alinear: 'derecha', render: (c) => `#${c.numero}` },
-    { clave: 'institucion', encabezado: 'Institución', render: (c) => c.institucion },
-    { clave: 'fecha', encabezado: 'Solicitada', render: (c) => fechaHora(c.solicitada_en) },
+    { clave: 'institucion', encabezado: 'Institución', ajustar: true, render: (c) => c.institucion },
+    { clave: 'fecha', encabezado: 'Solicitada', ajustar: true, render: (c) => fechaHora(c.solicitada_en) },
     { clave: 'estado', encabezado: 'Estado', render: (c) => <Insignia variante={ESTADOS[c.estado].variante}>{ESTADOS[c.estado].etiqueta}</Insignia> },
     { clave: 'ciclo', encabezado: 'Ciclo', render: (c) => CICLOS[c.ciclo] },
     { clave: 'juegos', encabezado: 'Juegos', alinear: 'derecha', render: (c) => c.juegos },
@@ -130,7 +130,7 @@ export default function AdminCotizacionesPage() {
   return (
     <>
       <SiteNav />
-      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2.2rem' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor contenedor--gestion" style={{ paddingTop: '2.2rem' }}>
         <p className="eyebrow">Backoffice · Ludoteca B2B</p>
         <h1 style={{ fontSize: 'clamp(1.7rem, 5vw, 2.4rem)', margin: '0.3rem 0 1rem' }}>Cotizaciones y Presupuestos B2B</h1>
 

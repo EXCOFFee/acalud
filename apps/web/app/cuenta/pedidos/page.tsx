@@ -175,7 +175,7 @@ export default function PedidosPage() {
   const columnas: ColumnaTabla<OrdenHistorial>[] = [
     { clave: 'numero', encabezado: 'Número', render: (o) => o.numero },
     { clave: 'fecha', encabezado: 'Fecha', render: (o) => fechaCorta(o.fecha) },
-    { clave: 'productos', encabezado: 'Productos', alinear: 'derecha', render: (o) => o.cantidad_productos },
+    { clave: 'productos', encabezado: 'Productos', ajustar: true, alinear: 'derecha', render: (o) => o.cantidad_productos },
     { clave: 'medio', encabezado: 'Medio de pago', render: (o) => ETIQUETA_MEDIO_PAGO[o.medio_pago] },
     { clave: 'total', encabezado: 'Total', alinear: 'derecha', render: (o) => precioARS(o.total) },
     {
@@ -200,7 +200,7 @@ export default function PedidosPage() {
   return (
     <>
       <SiteNav />
-      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2.2rem' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor contenedor--gestion" style={{ paddingTop: '2.2rem' }}>
         <p className="eyebrow">Tu cuenta</p>
         <h1 style={{ fontSize: 'clamp(1.8rem, 5vw, 2.6rem)', margin: '0.3rem 0 1.2rem' }}>Mis pedidos</h1>
 

@@ -41,7 +41,7 @@ export function PestanaSuscripciones() {
 
   const columnas: ColumnaTabla<SuscripcionAdminFila>[] = [
     { clave: 'numero', encabezado: 'Presupuesto', alinear: 'derecha', render: (s) => `#${s.numero_presupuesto}` },
-    { clave: 'institucion', encabezado: 'Institución', render: (s) => s.institucion },
+    { clave: 'institucion', encabezado: 'Institución', ajustar: true, render: (s) => s.institucion },
     { clave: 'estado', encabezado: 'Estado', render: (s) => <Insignia variante={ESTADOS_SUSCRIPCION[s.estado]!.variante}>{ESTADOS_SUSCRIPCION[s.estado]!.etiqueta}</Insignia> },
     { clave: 'alerta', encabezado: 'Alerta', render: (s) => (s.alerta ? <Insignia variante="marca">{ALERTAS[s.alerta]}</Insignia> : '—') },
     { clave: 'importe', encabezado: 'Importe', alinear: 'derecha', render: (s) => `${precioARS(s.precio)} / ${s.ciclo === 'annual' ? 'año' : 'mes'}` },
@@ -355,8 +355,8 @@ function FichaSuscripcion({ id, onCerrar, onCambio }: { id: string; onCerrar: ()
               titulo="Ejemplares vinculados a la suscripción"
               columnas={[
                 { clave: 'codigo', encabezado: 'Código', render: (a: FichaSuscripcionAdmin['asignados'][number]) => <span translate="no">{a.codigo}</span> },
-                { clave: 'titulo', encabezado: 'Juego', render: (a: FichaSuscripcionAdmin['asignados'][number]) => a.titulo },
-                { clave: 'ubicacion', encabezado: 'Ubicación', render: (a: FichaSuscripcionAdmin['asignados'][number]) => (a.ubicacion === 'on_loan' ? 'Prestado a un docente' : 'En la escuela') },
+                { clave: 'titulo', encabezado: 'Juego', ajustar: true, render: (a: FichaSuscripcionAdmin['asignados'][number]) => a.titulo },
+                { clave: 'ubicacion', encabezado: 'Ubicación', ajustar: true, render: (a: FichaSuscripcionAdmin['asignados'][number]) => (a.ubicacion === 'on_loan' ? 'Prestado a un docente' : 'En la escuela') },
               ]}
               filas={f.asignados}
               claveFila={(a) => a.id}

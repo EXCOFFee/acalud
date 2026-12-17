@@ -32,10 +32,10 @@ export function PestanaTickets() {
   const columnas: ColumnaTabla<TicketAdmin>[] = [
     { clave: 'tipo', encabezado: 'Tipo', render: (t) => `${TIPOS_TICKET[t.tipo]}${t.fuera_de_cupo ? ' (fuera de cupo)' : ''}` },
     { clave: 'estado', encabezado: 'Estado', render: (t) => <Insignia variante={ESTADOS_TICKET[t.estado]!.variante}>{ESTADOS_TICKET[t.estado]!.etiqueta}</Insignia> },
-    { clave: 'institucion', encabezado: 'Institución', render: (t) => t.institucion },
-    { clave: 'ejemplar', encabezado: 'Ejemplar', render: (t) => (t.codigo_ejemplar ? <span translate="no">{t.codigo_ejemplar}</span> : '—') },
+    { clave: 'institucion', encabezado: 'Institución', ajustar: true, render: (t) => t.institucion },
+    { clave: 'ejemplar', encabezado: 'Ejemplar', ajustar: true, render: (t) => (t.codigo_ejemplar ? <span translate="no">{t.codigo_ejemplar}</span> : '—') },
     { clave: 'fecha', encabezado: 'Agendado', render: (t) => (t.fecha_agendada ? fechaCalendario(t.fecha_agendada) : '—') },
-    { clave: 'creado', encabezado: 'Creado', render: (t) => fechaHora(t.creado_en) },
+    { clave: 'creado', encabezado: 'Creado', ajustar: true, render: (t) => fechaHora(t.creado_en) },
     {
       clave: 'acciones',
       encabezado: 'Acciones',

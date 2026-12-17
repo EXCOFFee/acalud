@@ -168,7 +168,7 @@ export default function AdminMetricasPage() {
   const colEditoriales: ColumnaTabla<Editorial>[] = [
     {
       clave: 'nombre',
-      encabezado: 'Editorial',
+      encabezado: 'Editorial', ajustar: true,
       render: (e) => (
         <>
           {e.nombre} {e.propia ? <Insignia variante="marca">Marca propia</Insignia> : null}
@@ -196,7 +196,7 @@ export default function AdminMetricasPage() {
   const colProductos: ColumnaTabla<Producto>[] = [
     {
       clave: 'titulo',
-      encabezado: 'Juego',
+      encabezado: 'Juego', ajustar: true,
       render: (p) => (
         <>
           {p.titulo}
@@ -228,7 +228,7 @@ export default function AdminMetricasPage() {
   const colStock: ColumnaTabla<AlertaStock>[] = [
     {
       clave: 'titulo',
-      encabezado: 'Juego',
+      encabezado: 'Juego', ajustar: true,
       render: (a) => (
         <>
           {a.titulo}
@@ -245,7 +245,7 @@ export default function AdminMetricasPage() {
   ];
 
   const colCartera: ColumnaTabla<AlertaCartera>[] = [
-    { clave: 'institucion', encabezado: 'Institución', render: (a) => (a.numero_presupuesto === null ? a.institucion : `${a.institucion} · Presupuesto #${a.numero_presupuesto}`) },
+    { clave: 'institucion', encabezado: 'Institución', ajustar: true, render: (a) => (a.numero_presupuesto === null ? a.institucion : `${a.institucion} · Presupuesto #${a.numero_presupuesto}`) },
     { clave: 'estado', encabezado: 'Estado', render: (a) => (a.estado === 'past_due' ? <Insignia variante="off">En mora</Insignia> : <span className="semaforo semaforo--ambar">Vence pronto</span>) },
     { clave: 'vencimiento', encabezado: 'Próximo vencimiento', render: (a) => (a.proximo_vencimiento ? fechaCalendario(a.proximo_vencimiento) : '—') },
     { clave: 'precio', encabezado: 'Precio acordado', alinear: 'derecha', render: (a) => `${pesos(a.precio)} ${a.ciclo === 'annual' ? 'anual' : 'mensual'}` },
@@ -254,7 +254,7 @@ export default function AdminMetricasPage() {
   return (
     <>
       <SiteNav />
-      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2.2rem' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor contenedor--gestion" style={{ paddingTop: '2.2rem' }}>
         <p className="eyebrow">Backoffice · Uso interno</p>
         <h1 style={{ fontSize: 'clamp(1.7rem, 5vw, 2.4rem)', margin: '0.3rem 0 1rem' }}>Métricas Comerciales Internas</h1>
         {esAdmin === null ? <EstadoCarga>Verificando permisos…</EstadoCarga> : null}

@@ -84,7 +84,7 @@ export default function PresupuestosPage() {
 
   const columnas: ColumnaTabla<PresupuestoPorAprobar>[] = [
     { clave: 'numero', encabezado: 'N.º', alinear: 'derecha', render: (p) => `#${p.numero}` },
-    { clave: 'emitido', encabezado: 'Emitido', render: (p) => fechaHora(p.emitido_en) },
+    { clave: 'emitido', encabezado: 'Emitido', ajustar: true, render: (p) => fechaHora(p.emitido_en) },
     { clave: 'importe', encabezado: 'Importe', alinear: 'derecha', render: (p) => `${precioARS(p.precio)} ${p.ciclo === 'annual' ? 'por año' : 'por mes'}` },
     { clave: 'vigencia', encabezado: 'Vigente hasta', render: (p) => fechaCalendario(p.valida_hasta) },
     {
@@ -342,7 +342,7 @@ function DetallePresupuesto({
       <Tabla
         titulo="Juegos en comodato"
         columnas={[
-          { clave: 'titulo', encabezado: 'Juego', render: (i: { titulo: string; cantidad: number }) => i.titulo },
+          { clave: 'titulo', encabezado: 'Juego', ajustar: true, render: (i: { titulo: string; cantidad: number }) => i.titulo },
           { clave: 'cantidad', encabezado: 'Ejemplares', alinear: 'derecha', render: (i: { titulo: string; cantidad: number }) => i.cantidad },
         ]}
         filas={p.items}

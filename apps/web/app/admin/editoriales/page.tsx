@@ -127,7 +127,7 @@ export default function AdminEditorialesPage() {
   const columnas: ColumnaTabla<EditorialAdmin>[] = [
     {
       clave: 'nombre',
-      encabezado: 'Editorial',
+      encabezado: 'Editorial', ajustar: true,
       render: (e) => (
         <>
           {e.nombre} {e.marca_propia ? <Insignia variante="marca">Marca propia</Insignia> : null}
@@ -152,7 +152,7 @@ export default function AdminEditorialesPage() {
   return (
     <>
       <SiteNav />
-      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2.2rem' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor contenedor--gestion" style={{ paddingTop: '2.2rem' }}>
         <p className="eyebrow">Gestión de catálogo</p>
         <h1 style={{ fontSize: 'clamp(1.7rem, 5vw, 2.4rem)', margin: '0.3rem 0 1rem' }}>Editoriales</h1>
         {esAdmin === false ? <Alerta tipo="aviso">No tenés permisos de administrador para acceder a esta sección.</Alerta> : null}

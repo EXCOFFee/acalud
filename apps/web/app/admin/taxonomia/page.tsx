@@ -90,8 +90,8 @@ export default function AdminTaxonomiaPage() {
   }
 
   const columnasTermino = (tipo: TipoTaxonomia): ColumnaTabla<TerminoTaxonomia>[] => [
-    { clave: 'nombre', encabezado: 'Nombre', render: (t) => t.nombre },
-    ...(tipo === 'habilidades' ? [{ clave: 'desc', encabezado: 'Descripción', render: (t: TerminoTaxonomia) => t.descripcion ?? '—' }] : []),
+    { clave: 'nombre', encabezado: 'Nombre', ajustar: true, render: (t) => t.nombre },
+    ...(tipo === 'habilidades' ? [{ clave: 'desc', encabezado: 'Descripción', ajustar: true, render: (t: TerminoTaxonomia) => t.descripcion ?? '—' }] : []),
     { clave: 'uso', encabezado: 'En uso', render: (t) => `${t.juegos_que_la_usan} juego(s), ${t.perfiles_que_la_usan} perfil(es)` },
     {
       clave: 'acciones',
@@ -112,7 +112,7 @@ export default function AdminTaxonomiaPage() {
   return (
     <>
       <SiteNav />
-      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2.2rem' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor contenedor--gestion" style={{ paddingTop: '2.2rem' }}>
         <p className="eyebrow">Gestión de catálogo</p>
         <h1 style={{ fontSize: 'clamp(1.7rem, 5vw, 2.4rem)', margin: '0.3rem 0 1rem' }}>Taxonomía pedagógica</h1>
         {esAdmin === false ? <Alerta tipo="aviso">No tenés permisos de administrador para acceder a esta sección.</Alerta> : null}

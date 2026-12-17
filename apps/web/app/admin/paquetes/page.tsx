@@ -128,12 +128,12 @@ export default function AdminPaquetesPage() {
   }
 
   const columnas: ColumnaTabla<PaqueteBase>[] = [
-    { clave: 'nombre', encabezado: 'Paquete', render: (p) => p.nombre },
+    { clave: 'nombre', encabezado: 'Paquete', ajustar: true, render: (p) => p.nombre },
     { clave: 'nivel', encabezado: 'Nivel', render: (p) => p.nivel_nombre },
     { clave: 'mensual', encabezado: 'Mensual (orient.)', alinear: 'derecha', render: (p) => precioARS(p.precio_mensual) },
     { clave: 'anual', encabezado: 'Anual (orient.)', alinear: 'derecha', render: (p) => precioARS(p.precio_anual) },
     { clave: 'jornadas', encabezado: 'Jornadas', alinear: 'derecha', render: (p) => p.jornadas_incluidas },
-    { clave: 'juegos', encabezado: 'Juegos', render: (p) => p.items.map((i) => `${i.producto_nombre} ×${i.cantidad}`).join(', ') },
+    { clave: 'juegos', encabezado: 'Juegos', ajustar: true, render: (p) => p.items.map((i) => `${i.producto_nombre} ×${i.cantidad}`).join(', ') },
     { clave: 'estado', encabezado: 'Estado', render: (p) => <Insignia variante={p.activo ? 'ok' : 'off'}>{p.activo ? 'Activo' : 'Inactivo'}</Insignia> },
     {
       clave: 'acciones',
@@ -149,7 +149,7 @@ export default function AdminPaquetesPage() {
   return (
     <>
       <SiteNav />
-      <main id="contenido" tabIndex={-1} className="contenedor" style={{ paddingTop: '2.2rem' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor contenedor--gestion" style={{ paddingTop: '2.2rem' }}>
         <p className="eyebrow">Gestión de catálogo</p>
         <h1 style={{ fontSize: 'clamp(1.7rem, 5vw, 2.4rem)', margin: '0.3rem 0 1rem' }}>Paquetes base de ludoteca</h1>
         {esAdmin === false ? <Alerta tipo="aviso">No tenés permisos de administrador para acceder a esta sección.</Alerta> : null}
