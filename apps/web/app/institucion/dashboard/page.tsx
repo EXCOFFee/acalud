@@ -138,8 +138,8 @@ export default function DashboardPiPage() {
 
   const columnas: ColumnaTabla<DashboardPi['sesiones'][number]>[] = [
     { clave: 'fecha', encabezado: 'Fecha', render: (s) => fechaDia(s.fecha) },
-    { clave: 'docente', encabezado: 'Docente', render: (s) => s.docente ?? '—' },
-    { clave: 'juego', encabezado: 'Juego', render: (s) => s.titulo },
+    { clave: 'docente', encabezado: 'Docente', ajustar: true, render: (s) => s.docente ?? '—' },
+    { clave: 'juego', encabezado: 'Juego', ajustar: true, render: (s) => s.titulo },
     { clave: 'curso', encabezado: 'Curso', render: (s) => s.curso },
     { clave: 'alumnos', encabezado: 'Alumnos', render: (s) => s.alumnos, alinear: 'derecha' },
     { clave: 'duracion', encabezado: 'Minutos', render: (s) => s.duracion, alinear: 'derecha' },

@@ -266,8 +266,8 @@ export default function AdminProductosPage() {
 
   const columnas: ColumnaTabla<ProductoAdminResumen>[] = [
     { clave: 'sku', encabezado: 'SKU', render: (p) => p.sku ?? <span style={{ color: 'var(--tinta-suave)' }}>Sin SKU</span> },
-    { clave: 'titulo', encabezado: 'Título', render: (p) => p.titulo },
-    { clave: 'editorial', encabezado: 'Editorial', render: (p) => p.editorial_nombre ?? <span style={{ color: 'var(--tinta-suave)' }}>Sin editorial</span> },
+    { clave: 'titulo', encabezado: 'Título', ajustar: true, render: (p) => p.titulo },
+    { clave: 'editorial', encabezado: 'Editorial', ajustar: true, render: (p) => p.editorial_nombre ?? <span style={{ color: 'var(--tinta-suave)' }}>Sin editorial</span> },
     { clave: 'precio', encabezado: 'Precio minorista', alinear: 'derecha', render: (p) => precioARS(p.precio) },
     { clave: 'stock', encabezado: 'Stock B2C', alinear: 'derecha', render: (p) => p.stock },
     {

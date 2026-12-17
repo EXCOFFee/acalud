@@ -21,6 +21,16 @@ async function datosDesbordados(page: Page): Promise<string[]> {
   );
 }
 
+/** Tablas visibles cuyo contenido es más ancho que su marco (con sus encabezados, para el mensaje). */
+async function tablasDesbordadas(page: Page, dentroDeModal = false): Promise<string[]> {
+  return page.evaluate((modal) =>
+    [...document.querySelectorAll<HTMLElement>('.tabla-wrap')]
+      .filter((t) => t.offsetParent !== null && Boolean(t.closest('dialog')) === modal)
+      .filter((t) => t.scrollWidth > t.clientWidth + 1)
+      .map((t) => `${t.scrollWidth}>${t.clientWidth} ${[...t.querySelectorAll('th')].map((th) => th.textContent?.trim()).join('|')}`),
+  dentroDeModal);
+}
+
 async function anchoDePagina(page: Page): Promise<{ scroll: number; visible: number }> {
   return page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, visible: document.documentElement.clientWidth }));
 }
@@ -47,6 +57,34 @@ test.describe('V149–V153 · todo dentro de su marco', () => {
     for (const ancho of [1280, 1440, 1920, 390]) {
       await page.setViewportSize({ width: ancho, height: 900 });
       expect(await datosDesbordados(page), `tarjetas desbordadas a ${ancho}px`).toEqual([]);
+    }
+  });
+
+  const PANTALLAS_ADMIN = ['/admin/productos', '/admin/editoriales', '/admin/taxonomia', '/admin/paquetes', '/admin/cotizaciones', '/admin/inventario', '/admin/ordenes', '/admin/suscripciones', '/admin/resenas', '/admin/metricas'];
+
+  test('V150/V151 · en escritorio las tablas del Backoffice entran en su marco, en todas sus pestañas', async ({ page }) => {
+    test.slow();
+    for (const ruta of PANTALLAS_ADMIN) {
+      await page.setViewportSize({ width: 1280, height: 900 });
+      await page.goto(ruta);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      const pestanas = page.getByRole('tab');
+      const cantidad = await pestanas.count();
+      for (let i = 0; i < Math.max(1, cantidad); i++) {
+        if (cantidad) {
+          await pestanas.nth(i).click();
+          await page.waitForLoadState('networkidle');
+        }
+        for (const ancho of [1280, 1440, 1920]) {
+          await page.setViewportSize({ width: ancho, height: 900 });
+          expect(await tablasDesbordadas(page), `${ruta} pestaña ${i + 1} a ${ancho}px`).toEqual([]);
+        }
+      }
+      // En el celular la tabla puede desplazarse dentro de su marco, pero la página nunca.
+      await page.setViewportSize({ width: 390, height: 844 });
+      const { scroll, visible } = await anchoDePagina(page);
+      expect(scroll, `${ruta} a 390px`).toBeLessThanOrEqual(visible);
     }
   });
 

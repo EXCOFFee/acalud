@@ -56,11 +56,12 @@ export function FichaJuegoLudoteca({ institucionId, productoId, onVolver }: { in
   const s = semaforo(f);
   const columnas: ColumnaTabla<Ejemplar>[] = [
     { clave: 'codigo', encabezado: 'Código', render: (e) => <span translate="no">{e.codigo}</span> },
-    { clave: 'ubicacion', encabezado: 'Ubicación', render: (e) => UBICACION[e.ubicacion] ?? e.ubicacion },
+    { clave: 'ubicacion', encabezado: 'Ubicación', ajustar: true, render: (e) => UBICACION[e.ubicacion] ?? e.ubicacion },
     { clave: 'condicion', encabezado: 'Estado', render: (e) => <Insignia variante={CONDICION[e.condicion]?.variante ?? 'off'}>{CONDICION[e.condicion]?.etiqueta ?? e.condicion}</Insignia> },
     {
       clave: 'prestamo',
       encabezado: 'Préstamo',
+      ajustar: true,
       render: (e) => (e.prestamo ? `${e.prestamo.docente ?? 'Docente'} · ${e.prestamo.curso} · desde ${fechaHora(e.prestamo.desde)}` : '—'),
     },
     { clave: 'tickets', encabezado: 'Tickets abiertos', render: (e) => (e.tickets_abiertos.length ? `${e.tickets_abiertos.length}` : '—') },

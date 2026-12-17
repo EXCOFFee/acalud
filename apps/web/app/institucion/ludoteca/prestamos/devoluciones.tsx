@@ -158,13 +158,14 @@ export function GestionPrestamos({ escuela, abiertos, cerrados, ejemplarADevolve
   }
 
   const columnasActivos: ColumnaTabla<PrestamoAbierto>[] = [
-    { clave: 'juego', encabezado: 'Juego', render: (p) => p.titulo },
+    { clave: 'juego', encabezado: 'Juego', ajustar: true, render: (p) => p.titulo },
     { clave: 'codigo', encabezado: 'Código', render: (p) => <span translate="no">{p.codigo}</span> },
-    { clave: 'docente', encabezado: 'Docente', render: (p) => p.docente ?? '—' },
+    { clave: 'docente', encabezado: 'Docente', ajustar: true, render: (p) => p.docente ?? '—' },
     { clave: 'curso', encabezado: 'Curso', render: (p) => p.curso },
     {
       clave: 'desde',
       encabezado: 'Retiro',
+      ajustar: true,
       render: (p) => {
         const d = diasDesde(p.desde);
         return (
@@ -189,19 +190,19 @@ export function GestionPrestamos({ escuela, abiertos, cerrados, ejemplarADevolve
   ];
 
   const columnasHistorial: ColumnaTabla<PrestamoAbierto>[] = [
-    { clave: 'juego', encabezado: 'Juego', render: (p) => p.titulo },
+    { clave: 'juego', encabezado: 'Juego', ajustar: true, render: (p) => p.titulo },
     { clave: 'codigo', encabezado: 'Código', render: (p) => <span translate="no">{p.codigo}</span> },
-    { clave: 'docente', encabezado: 'Docente', render: (p) => p.docente ?? '—' },
+    { clave: 'docente', encabezado: 'Docente', ajustar: true, render: (p) => p.docente ?? '—' },
     { clave: 'curso', encabezado: 'Curso', render: (p) => p.curso },
-    { clave: 'desde', encabezado: 'Retiro', render: (p) => fechaHora(p.desde) },
-    { clave: 'devuelto', encabezado: 'Devuelto', render: (p) => (p.devuelto_en ? fechaHora(p.devuelto_en) : '—') },
+    { clave: 'desde', encabezado: 'Retiro', ajustar: true, render: (p) => fechaHora(p.desde) },
+    { clave: 'devuelto', encabezado: 'Devuelto', ajustar: true, render: (p) => (p.devuelto_en ? fechaHora(p.devuelto_en) : '—') },
     {
       clave: 'estado',
       encabezado: 'Estado',
       render: (p) => (p.condicion_devolucion ? <Insignia variante={INSIGNIA[p.condicion_devolucion].variante}>{INSIGNIA[p.condicion_devolucion].etiqueta}</Insignia> : '—'),
     },
     { clave: 'sesiones', encabezado: 'Sesiones PI', render: (p) => `${p.sesiones}` },
-    { clave: 'notas', encabezado: 'Observaciones', render: (p) => p.notas_devolucion ?? '—' },
+    { clave: 'notas', encabezado: 'Observaciones', ajustar: true, render: (p) => p.notas_devolucion ?? '—' },
   ];
 
   const sinResultados = <p>Ningún préstamo coincide con los filtros.</p>;

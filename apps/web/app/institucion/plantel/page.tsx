@@ -115,7 +115,7 @@ export default function PlantelPage() {
   const columnas = [
     {
       clave: 'nombre',
-      encabezado: 'Nombre',
+      encabezado: 'Nombre', ajustar: true,
       render: (m: MiembroPlantel) => m.nombre ?? <span style={{ color: 'var(--tinta-suave)' }}>Sin cuenta todavía</span>,
     },
     { clave: 'email', encabezado: 'Correo', render: (m: MiembroPlantel) => m.email },

@@ -167,7 +167,7 @@ export default function SuscripcionPage() {
 
   const columnasCotizacion: ColumnaTabla<Cotizacion>[] = [
     { clave: 'numero', encabezado: 'N.º', alinear: 'derecha', render: (c) => `#${c.numero}` },
-    { clave: 'fecha', encabezado: 'Solicitada', render: (c) => fechaHora(c.solicitada_en) },
+    { clave: 'fecha', encabezado: 'Solicitada', ajustar: true, render: (c) => fechaHora(c.solicitada_en) },
     { clave: 'ciclo', encabezado: 'Ciclo', render: (c) => CICLOS[c.ciclo] },
     { clave: 'estado', encabezado: 'Estado', render: (c) => <Insignia variante={ESTADOS[c.estado].variante}>{ESTADOS[c.estado].etiqueta}</Insignia> },
     { clave: 'vigencia', encabezado: 'Vigente hasta', render: (c) => (c.valida_hasta ? fechaCalendario(c.valida_hasta) : '—') },
@@ -206,7 +206,7 @@ export default function SuscripcionPage() {
         </>
       ),
     },
-    { clave: 'acreditado', encabezado: 'Acreditado', render: (p) => (p.acreditado_en ? fechaHora(p.acreditado_en) : '—') },
+    { clave: 'acreditado', encabezado: 'Acreditado', ajustar: true, render: (p) => (p.acreditado_en ? fechaHora(p.acreditado_en) : '—') },
     {
       clave: 'acciones',
       encabezado: 'Acciones',

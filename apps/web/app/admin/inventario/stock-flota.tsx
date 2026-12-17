@@ -71,8 +71,8 @@ export function PestanaStock({ version }: { version: number }) {
   }
 
   const columnas: ColumnaTabla<StockSegregado>[] = [
-    { clave: 'titulo', encabezado: 'Juego', render: (f) => `${f.titulo}${f.sku ? ` · ${f.sku}` : ''}` },
-    { clave: 'editorial', encabezado: 'Editorial', render: (f) => f.editorial ?? '—' },
+    { clave: 'titulo', encabezado: 'Juego', ajustar: true, render: (f) => `${f.titulo}${f.sku ? ` · ${f.sku}` : ''}` },
+    { clave: 'editorial', encabezado: 'Editorial', ajustar: true, render: (f) => f.editorial ?? '—' },
     { clave: 'b2c', encabezado: 'Stock B2C', alinear: 'derecha', render: (f) => f.stock_b2c },
     { clave: 'deposito', encabezado: 'Comodato en depósito', alinear: 'derecha', render: (f) => f.en_deposito },
     { clave: 'escuelas', encabezado: 'En escuelas', alinear: 'derecha', render: (f) => f.en_escuelas },
@@ -219,9 +219,9 @@ export function PestanaFlota({ version, onCambioStock }: { version: number; onCa
 
   const columnas: ColumnaTabla<CopiaFlota>[] = [
     { clave: 'codigo', encabezado: 'Código', render: (c) => <span translate="no">{c.codigo}</span> },
-    { clave: 'titulo', encabezado: 'Juego', render: (c) => c.titulo },
+    { clave: 'titulo', encabezado: 'Juego', ajustar: true, render: (c) => c.titulo },
     { clave: 'condicion', encabezado: 'Conservación', render: (c) => <Insignia variante={CONDICION[c.condicion].variante}>{CONDICION[c.condicion].etiqueta}</Insignia> },
-    { clave: 'ubicacion', encabezado: 'Ubicación', render: (c) => (c.escuela ? `${UBICACION[c.ubicacion]} · ${c.escuela}` : UBICACION[c.ubicacion]) },
+    { clave: 'ubicacion', encabezado: 'Ubicación', ajustar: true, render: (c) => (c.escuela ? `${UBICACION[c.ubicacion]} · ${c.escuela}` : UBICACION[c.ubicacion]) },
     { clave: 'alta', encabezado: 'Alta', render: (c) => fechaCalendario(c.adquirida_en) },
     {
       clave: 'acciones',

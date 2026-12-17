@@ -90,8 +90,8 @@ export default function AdminTaxonomiaPage() {
   }
 
   const columnasTermino = (tipo: TipoTaxonomia): ColumnaTabla<TerminoTaxonomia>[] => [
-    { clave: 'nombre', encabezado: 'Nombre', render: (t) => t.nombre },
-    ...(tipo === 'habilidades' ? [{ clave: 'desc', encabezado: 'Descripción', render: (t: TerminoTaxonomia) => t.descripcion ?? '—' }] : []),
+    { clave: 'nombre', encabezado: 'Nombre', ajustar: true, render: (t) => t.nombre },
+    ...(tipo === 'habilidades' ? [{ clave: 'desc', encabezado: 'Descripción', ajustar: true, render: (t: TerminoTaxonomia) => t.descripcion ?? '—' }] : []),
     { clave: 'uso', encabezado: 'En uso', render: (t) => `${t.juegos_que_la_usan} juego(s), ${t.perfiles_que_la_usan} perfil(es)` },
     {
       clave: 'acciones',

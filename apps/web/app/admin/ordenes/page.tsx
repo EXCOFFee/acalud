@@ -79,10 +79,10 @@ export default function AdminOrdenesPage() {
 
   const columnas: ColumnaTabla<OrdenAdminFila>[] = [
     { clave: 'numero', encabezado: 'Orden', render: (o) => <span translate="no">{o.numero}</span> },
-    { clave: 'fecha', encabezado: 'Fecha', render: (o) => fechaHora(o.fecha) },
+    { clave: 'fecha', encabezado: 'Fecha', ajustar: true, render: (o) => fechaHora(o.fecha) },
     {
       clave: 'comprador',
-      encabezado: 'Comprador',
+      encabezado: 'Comprador', ajustar: true,
       render: (o) => (
         <>
           {o.comprador}

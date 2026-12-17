@@ -116,7 +116,7 @@ export default function MisSesionesPage() {
 
   const columnas: ColumnaTabla<Fila>[] = [
     { clave: 'fecha', encabezado: 'Fecha', render: (s) => fechaDia(s.fecha) },
-    { clave: 'juego', encabezado: 'Juego', render: (s) => s.titulo },
+    { clave: 'juego', encabezado: 'Juego', ajustar: true, render: (s) => s.titulo },
     { clave: 'curso', encabezado: 'Curso', render: (s) => s.curso },
     { clave: 'alumnos', encabezado: 'Alumnos', render: (s) => s.alumnos, alinear: 'derecha' },
     { clave: 'duracion', encabezado: 'Minutos', render: (s) => s.duracion, alinear: 'derecha' },

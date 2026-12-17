@@ -127,7 +127,7 @@ export default function AdminEditorialesPage() {
   const columnas: ColumnaTabla<EditorialAdmin>[] = [
     {
       clave: 'nombre',
-      encabezado: 'Editorial',
+      encabezado: 'Editorial', ajustar: true,
       render: (e) => (
         <>
           {e.nombre} {e.marca_propia ? <Insignia variante="marca">Marca propia</Insignia> : null}
