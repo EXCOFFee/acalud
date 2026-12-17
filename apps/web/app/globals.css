@@ -3453,8 +3453,12 @@ main:focus {
   border-color: var(--marca);
   color: #fff;
 }
+/* V145 · tilde ✓ escrito como escape ASCII (antes se había corrompido en «¹3»). Es decorativo: la
+   casilla nativa ya anuncia «marcada», así que el texto alternativo vacío lo silencia en lectores
+   de pantalla. La primera línea es el respaldo para navegadores sin la sintaxis «/ alt». */
 .opcion-chip:has(:checked)::before {
-  content: '¹3';
+  content: '\2713';
+  content: '\2713' / '';
   margin-inline-end: 0.4rem;
 }
 .opcion-chip:has(:focus-visible) {

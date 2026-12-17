@@ -25,6 +25,19 @@ test.describe('CU-05/06 · perfil pedagógico y cambio de correo', () => {
     await expect(page.getByRole('group', { name: /Niveles que enseño/ }).getByRole('checkbox').first()).toBeChecked();
   });
 
+  test('V145 · el chip elegido muestra el tilde ✓ (no «¹3») y no lo lee el lector de pantalla', async ({ page }) => {
+    await registrarse(page, correoNuevo());
+    await page.goto('/cuenta');
+    const casilla = page.getByRole('group', { name: /Niveles que enseño/ }).getByRole('checkbox').first();
+    await casilla.check();
+    const contenido = await casilla.evaluate((el) => getComputedStyle(el.closest('label')!, '::before').content);
+    expect(contenido).toContain('✓');
+    expect(contenido).not.toContain('¹');
+    // El nombre accesible de la casilla sigue siendo solo el de la opción, sin el tilde.
+    await expect(casilla).toHaveAccessibleName(/^[^✓]+$/);
+    await sinViolacionesGraves(page, '/cuenta con un chip elegido');
+  });
+
   test('un nombre demasiado corto se rechaza con un mensaje junto al campo', async ({ page }) => {
     await registrarse(page, correoNuevo());
     await page.goto('/cuenta');
