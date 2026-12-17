@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { esCuitValido, normalizarCuit } from './cuit';
+import { esCuitValido, MENSAJES_CUIT, motivoCuitInvalido, normalizarCuit } from './cuit';
 
 describe('CUIT (CU-16 A3: formato + dígito verificador módulo 11)', () => {
   it('acepta un CUIT válido con o sin guiones', () => {
@@ -34,5 +34,21 @@ describe('CUIT (CU-16 A3: formato + dígito verificador módulo 11)', () => {
 
   it('normaliza quitando guiones y espacios', () => {
     expect(normalizarCuit(' 30-71234567-1 ')).toBe('30712345671');
+  });
+
+  it('V148 · distingue formato de dígito verificador', () => {
+    expect(motivoCuitInvalido('30-71234567-1')).toBeNull();
+    expect(motivoCuitInvalido('3012345678912234')).toBe('formato');
+    expect(motivoCuitInvalido('20-123-4')).toBe('formato');
+    expect(motivoCuitInvalido('30-12345678-9')).toBe('verificador');
+    expect(motivoCuitInvalido('30123456789')).toBe('verificador');
+  });
+
+  it('V148 · BUG-054: el ejemplo de cada mensaje es un CUIT válido', () => {
+    for (const mensaje of Object.values(MENSAJES_CUIT)) {
+      const ejemplo = /\d{2}-\d{8}-\d/.exec(mensaje)?.[0];
+      if (ejemplo) expect(esCuitValido(ejemplo), `${ejemplo} en «${mensaje}»`).toBe(true);
+    }
+    expect(MENSAJES_CUIT.formato).toMatch(/\d{2}-\d{8}-\d/);
   });
 });

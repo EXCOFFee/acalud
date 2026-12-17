@@ -73,5 +73,25 @@ test.describe('CU-16/22 · escuela: registro de la institución y su ludoteca', 
     await page.getByLabel('Correo electrónico institucional *').fill(correoNuevo('escuela'));
     await page.getByRole('button', { name: 'Registrar Institución' }).click();
     await expect(page.getByLabel('CUIT *')).toBeFocused();
+    // V148: el mensaje explica que falla el dígito verificador (no la cantidad de dígitos).
+    await expect(page.getByText('Revisá el CUIT: el último dígito no coincide con los anteriores.', { exact: false })).toBeVisible();
+  });
+
+  test('V148 · BUG-054: el CUIT de ejemplo del propio campo pasa la validación y el campo no admite más de 13 caracteres', async ({ page }) => {
+    await registrarse(page, correoNuevo('encargada'));
+    await page.goto('/institucion/registrar');
+    const cuit = page.getByLabel('CUIT *');
+    // Lo que hizo el equipo: tipear 16 dígitos. El campo corta en 13 (11 dígitos y 2 guiones).
+    await cuit.pressSequentially('3012345678912234');
+    await expect(cuit).toHaveValue('3012345678912');
+    // Copiar el ejemplo que muestra el campo: no puede dar error de CUIT.
+    const ejemplo = await cuit.getAttribute('placeholder');
+    expect(ejemplo).toMatch(/^\d{2}-\d{8}-\d$/);
+    await cuit.fill(ejemplo!);
+    await page.getByRole('button', { name: 'Registrar Institución' }).click();
+    // Faltan otros obligatorios (el formulario no se envía), pero el CUIT queda sin error.
+    await expect(page.getByLabel('Nombre legal / Denominación del establecimiento *')).toBeFocused();
+    await expect(cuit).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByText(/El CUIT tiene 11 dígitos|Revisá el CUIT/)).toHaveCount(0);
   });
 });

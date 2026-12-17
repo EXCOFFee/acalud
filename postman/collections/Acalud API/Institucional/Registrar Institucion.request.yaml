@@ -15,7 +15,7 @@ body:
   content: |-
     {
       "nombre_legal": "Escuela N°1 de Buenos Aires",
-      "identificador_tributario": "30-12345678-9",
+      "identificador_tributario": "30-71234567-1",
       "email_institucional": "admin@escuela1.edu.ar",
       "domicilio": {
         "calle": "Av. Corrientes",

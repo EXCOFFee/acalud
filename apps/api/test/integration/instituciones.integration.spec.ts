@@ -170,8 +170,11 @@ describe('CU-16 (v2) · Registrar institución educativa', () => {
     // A3: 11 dígitos pero dígito verificador incorrecto (30-71234567-1 es el válido)
     const cuitMal = await registrar(token, cuerpo({ identificador_tributario: '30-71234567-8' }));
     expect(cuitMal.status).toBe(422);
-    expect(JSON.stringify(cuitMal.body)).toContain('Ingresá un CUIT válido de 11 dígitos');
-    expect((await registrar(token, cuerpo({ identificador_tributario: '20-123-4' }))).status).toBe(422);
+    expect(JSON.stringify(cuitMal.body)).toContain('el último dígito no coincide');
+    // V148: el error de formato tiene su propio mensaje, con un ejemplo válido.
+    const cuitCorto = await registrar(token, cuerpo({ identificador_tributario: '20-123-4' }));
+    expect(cuitCorto.status).toBe(422);
+    expect(JSON.stringify(cuitCorto.body)).toContain('El CUIT tiene 11 dígitos');
     // A4: email inválido
     expect((await registrar(token, cuerpo({ email_institucional: 'no-es-email' }))).status).toBe(422);
   });

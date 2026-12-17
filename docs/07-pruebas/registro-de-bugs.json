@@ -956,6 +956,24 @@
       "verificacion": "E2E nuevo a 360 y 390 px; suite web 23/23.",
       "commit": "b4d1198",
       "estado": "Resuelto"
+    },
+    {
+      "id": "BUG-054",
+      "titulo": "El mensaje de error del CUIT daba como ejemplo un CUIT inválido",
+      "fecha": "2026-12-17",
+      "modulo": "Institucional · registrar institución (CU-16 A3)",
+      "origen": "Equipo (prueba manual)",
+      "tipo": "Funcional",
+      "severidad": "Media",
+      "descripcion": "Al registrar una institución, ningún CUIT que probaba el equipo era aceptado, ni siquiera el del ejemplo del propio mensaje. El mensaje hablaba de «11 dígitos», así que no daba pistas de qué estaba mal.",
+      "pasos": ["Entrar a /institucion/registrar.", "Escribir en CUIT el ejemplo del mensaje, 30-12345678-9 (o 30123456789).", "Tocar «Registrar Institución»."],
+      "esperado": "El ejemplo del mensaje se acepta, y si un CUIT se rechaza, el mensaje dice por qué.",
+      "obtenido": "«Ingresá un CUIT válido de 11 dígitos (ej.: 30-12345678-9)», también con 11 dígitos y con el ejemplo copiado. El campo además dejaba escribir 16 dígitos.",
+      "causa": "La validación funcionaba bien: el último dígito del CUIT es un verificador (módulo 11) y para 30-12345678 corresponde 1, no 9. El ejemplo del mensaje y del campo nunca se había comprobado, y el mismo texto cubría dos errores distintos.",
+      "solucion": "Dos mensajes, uno para la cantidad de dígitos y otro para el dígito verificador, en la web y en la API (motivoCuitInvalido). Ejemplo válido 30-71234567-1 en el mensaje, en el campo y en Postman. Tope de 13 caracteres y teclado numérico en el celular.",
+      "verificacion": "Pruebas unitarias (web y API) que exigen que el ejemplo de cada mensaje sea un CUIT válido; integración de instituciones 14/14; E2E nuevo (el ejemplo del campo pasa y el campo corta en 13); suite web 24/24.",
+      "commit": "V148",
+      "estado": "Resuelto"
     }
   ]
 }
