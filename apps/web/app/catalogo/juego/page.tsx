@@ -39,6 +39,7 @@ import {
   interpretarFallo,
   MENSAJE_CANTIDAD_INVALIDA,
 } from '@/lib/carrito';
+import { normalizarCantidad } from '@/lib/cantidad';
 import { MOTIVOS_REPORTE, NO_DISPONIBLE, promedioTexto, rango, resenasTexto, SIN_STOCK } from '../formato';
 
 const fecha = (iso: string) => new Date(iso).toLocaleDateString('es-AR', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -54,7 +55,10 @@ export default function FichaJuegoPage() {
   const [similares, setSimilares] = useState<JuegoResumen[]>([]);
   const [favoritos, setFavoritos] = useState<FavoritoResumen[]>([]);
 
+  // V143: el texto del campo va aparte del número confirmado, así se puede borrar y reescribir libre.
   const [cantidad, setCantidad] = useState(1);
+  const [cantidadTexto, setCantidadTexto] = useState('1');
+  const [ajusteStock, setAjusteStock] = useState<number | null>(null);
   const [agregando, setAgregando] = useState(false);
   const [errorCarrito, setErrorCarrito] = useState<FalloCarrito | null>(null);
 
@@ -109,8 +113,18 @@ export default function FichaJuegoPage() {
   const volverALaFicha = () => `/login?volver=${encodeURIComponent(`/catalogo/juego?id=${juegoId ?? ''}`)}`;
 
   /** CU-10 pasos 1–9. Sin sesión el carrito queda en el navegador (A1); no se pide iniciar sesión acá. */
+  /** V143: valida lo escrito recién al salir del campo, con Enter o al agregar (no en cada tecla). */
+  function confirmarCantidad(): number {
+    const { valor, ajustada } = normalizarCantidad(cantidadTexto, juego?.stock ?? 1);
+    setCantidad(valor);
+    setCantidadTexto(String(valor));
+    setAjusteStock(ajustada ? valor : null);
+    return valor;
+  }
+
   async function agregarAlCarrito(): Promise<void> {
     if (!juego) return;
+    const cantidad = confirmarCantidad();
     if (!Number.isInteger(cantidad) || cantidad < 1) {
       setErrorCarrito({ tipo: 'invalido', mensaje: MENSAJE_CANTIDAD_INVALIDA }); // A6
       return;
@@ -322,15 +336,32 @@ export default function FichaJuegoPage() {
                       inputMode="numeric"
                       min={1}
                       max={Math.max(1, juego.stock)}
-                      value={cantidad}
+                      value={cantidadTexto}
                       disabled={juego.stock === 0}
-                      onChange={(e) => setCantidad(Math.max(1, Math.min(Math.max(1, juego.stock), Number(e.target.value) || 1)))}
+                      aria-describedby={ajusteStock !== null ? `${uid}-ajuste` : undefined}
+                      onChange={(e) => {
+                        setCantidadTexto(e.target.value);
+                        setAjusteStock(null);
+                      }}
+                      onBlur={confirmarCantidad}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          confirmarCantidad();
+                        }
+                      }}
                     />
                     {/* A3: sin stock no se puede agregar al carrito; favoritos y la consulta siguen disponibles */}
                     <Boton onClick={agregarAlCarrito} cargando={agregando} disabled={juego.stock === 0}>
                       {juego.stock === 0 ? SIN_STOCK : 'Agregar al Carrito'}
                     </Boton>
                   </div>
+                  {/* V143: región viva siempre montada, para que el lector de pantalla anuncie el ajuste al stock. */}
+                  <p className="ficha__ajuste" id={`${uid}-ajuste`} role="status">
+                    {ajusteStock === null
+                      ? ''
+                      : `Hay ${ajusteStock === 1 ? '1 unidad disponible' : `${ajusteStock} unidades disponibles`}; ajustamos la cantidad.`}
+                  </p>
                   {errorCarrito ? (
                     <div style={{ marginTop: '0.7rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                       <Alerta tipo={errorCarrito.tipo === 'error' ? 'error' : 'aviso'}>{errorCarrito.mensaje}</Alerta>

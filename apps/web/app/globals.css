@@ -2551,6 +2551,14 @@ main:focus {
 .ficha__compra-bloque > p {
   margin: 0;
 }
+.ficha__ajuste {
+  font-size: 0.9rem;
+  color: var(--tinta-suave);
+}
+/* Vacía no ocupa lugar, pero sigue montada para que el anuncio del lector de pantalla funcione */
+.ficha__compra-bloque > .ficha__ajuste:empty {
+  margin-top: -0.75rem;
+}
 .ficha__compra-bloque .ficha__envio {
   margin-top: 0.25rem;
   padding-top: 0.25rem;
