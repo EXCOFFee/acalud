@@ -5,12 +5,11 @@ import { useRouter } from 'next/navigation';
 import { Alerta, Boton, Campo, GrupoOpciones, useToast } from '@/components/ui';
 import { SiteNav } from '@/components/site-nav';
 import { api, ApiError } from '@/lib/api';
-import { esCuitValido } from '@/lib/cuit';
+import { EJEMPLO_CUIT, MENSAJES_CUIT, motivoCuitInvalido } from '@/lib/cuit';
 import { NIVELES_B2B } from '@/lib/institucion';
 
 // Mensajes literales de CU-16 (v2).
 const MSJ_OBLIGATORIOS = 'Completá todos los campos obligatorios y seleccioná al menos un nivel educativo.'; // A2
-const MSJ_CUIT = 'Ingresá un CUIT válido de 11 dígitos (ej.: 30-12345678-9).'; // A3
 const MSJ_EMAIL = 'Ingresá un correo electrónico institucional válido.'; // A4
 const MSJ_EXITO =
   '¡Institución registrada con éxito! Ya podés solicitar una cotización de ludoteca y gestionar tu plantel docente.'; // paso 9
@@ -94,7 +93,9 @@ export default function RegistrarInstitucionPage() {
       'email_institucional',
     ];
     for (const c of obligatorios) if (datos[c].trim() === '') er[c] = MSJ_OBLIGATORIOS;
-    if (!esCuitValido(datos.identificador_tributario)) er.identificador_tributario = MSJ_CUIT;
+    // A3 · V148: el mensaje dice si falla la cantidad de dígitos o el dígito verificador.
+    const motivoCuit = motivoCuitInvalido(datos.identificador_tributario);
+    if (motivoCuit) er.identificador_tributario = MENSAJES_CUIT[motivoCuit];
     if (tipoGestion.length === 0) er.tipo_gestion = MSJ_OBLIGATORIOS;
     if (niveles.length === 0) er.niveles = MSJ_OBLIGATORIOS;
     if (datos.email_institucional.trim() !== '' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(datos.email_institucional.trim())) {
@@ -188,8 +189,10 @@ export default function RegistrarInstitucionPage() {
             required
             autoComplete="off"
             spellCheck={false}
-            placeholder="30-12345678-9"
-            ayuda="Formato XX-XXXXXXXX-X."
+            inputMode="numeric"
+            maxLength={13}
+            placeholder={EJEMPLO_CUIT}
+            ayuda="11 dígitos, con o sin guiones (XX-XXXXXXXX-X)."
             value={datos.identificador_tributario}
             onChange={set('identificador_tributario')}
             error={errores.identificador_tributario}

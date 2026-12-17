@@ -1,9 +1,13 @@
 import { z } from 'zod';
-import { esCuitValido } from '../../domain/cuit';
+import { MENSAJES_CUIT, motivoCuitInvalido } from '../../domain/cuit';
 
-/** CU-16 A3: formato XX-XXXXXXXX-X (con o sin guiones) + dígito verificador módulo 11. */
-const cuitSchema = z.string().refine(esCuitValido, {
-  message: 'Ingresá un CUIT válido de 11 dígitos (ej.: 30-12345678-9).',
+/**
+ * CU-16 A3: formato XX-XXXXXXXX-X (con o sin guiones) + dígito verificador módulo 11. V148: el
+ * mensaje dice cuál de las dos cosas falló.
+ */
+const cuitSchema = z.string().superRefine((valor, ctx) => {
+  const motivo = motivoCuitInvalido(valor);
+  if (motivo) ctx.addIssue({ code: 'custom', message: MENSAJES_CUIT[motivo] });
 });
 
 const domicilioSchema = z.object({

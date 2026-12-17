@@ -13,3 +13,21 @@ export function esCuitValido(valor: string): boolean {
   if (resto === 10) return false;
   return (resto === 11 ? 0 : resto) === Number(cuit[10]);
 }
+
+/** V148: por qué no es válido (misma regla que la API): no son 11 dígitos, o el verificador no coincide. */
+export function motivoCuitInvalido(valor: string): 'formato' | 'verificador' | null {
+  if (!/^\d{11}$/.test(valor.replace(/[\s-]/g, ''))) return 'formato';
+  return esCuitValido(valor) ? null : 'verificador';
+}
+
+/**
+ * Mensajes de CU-16 A3, iguales a los de la API. El ejemplo tiene que ser un CUIT válido: antes era
+ * 30-12345678-9, que no pasa la validación (BUG-054). lib/cuit.test.ts lo controla.
+ */
+export const MENSAJES_CUIT = {
+  formato: 'El CUIT tiene 11 dígitos, con o sin guiones (ej.: 30-71234567-1).',
+  verificador: 'Revisá el CUIT: el último dígito no coincide con los anteriores. Copialo tal cual figura en tu constancia de ARCA.',
+} as const;
+
+/** Ejemplo para el texto de ayuda del campo: el mismo del mensaje. */
+export const EJEMPLO_CUIT = '30-71234567-1';

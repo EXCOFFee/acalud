@@ -22,3 +22,21 @@ export function esCuitValido(valor: string): boolean {
   const verificador = resto === 11 ? 0 : resto;
   return verificador === digitos[10];
 }
+
+/**
+ * V148: por qué no es válido, para dar un mensaje que sirva. `formato` = no son 11 dígitos
+ * (con o sin guiones); `verificador` = son 11 dígitos pero el último no coincide con la cuenta.
+ */
+export function motivoCuitInvalido(valor: string): 'formato' | 'verificador' | null {
+  if (!/^\d{11}$/.test(normalizarCuit(valor))) return 'formato';
+  return esCuitValido(valor) ? null : 'verificador';
+}
+
+/**
+ * Mensajes de CU-16 A3. El ejemplo tiene que ser un CUIT válido: antes era 30-12345678-9, que no
+ * pasa la validación, y quien lo copiaba recibía el error (BUG-054). Una prueba lo controla.
+ */
+export const MENSAJES_CUIT = {
+  formato: 'El CUIT tiene 11 dígitos, con o sin guiones (ej.: 30-71234567-1).',
+  verificador: 'Revisá el CUIT: el último dígito no coincide con los anteriores. Copialo tal cual figura en tu constancia de ARCA.',
+} as const;
