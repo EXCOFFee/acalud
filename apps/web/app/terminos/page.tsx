@@ -74,7 +74,7 @@ const secciones: SeccionLegal[] = [
     ),
   },
   {
-    id: 'contenido',
+    id: 'contenido-usuarios', // V157: «contenido» es el destino de «Saltar al contenido»
     titulo: '6. Reseñas y contenido de los usuarios',
     contenido: (
       <>

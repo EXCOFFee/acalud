@@ -48,6 +48,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         />
       </head>
       <body>
+        {/* WCAG 2.4.1 · primer elemento del documento; aparece al recibir foco con Tab. V157: vive acá y no
+            dentro de cada página porque Next, al navegar, enfoca el primer nodo de la página nueva: si ese
+            nodo era este enlace, quedaba enfocado y a la vista tras una redirección. */}
+        <a className="saltar-contenido" href="#contenido">
+          Saltar al contenido
+        </a>
         <ToastProvider>
           {ES_MOVIL ? <GuardaMovil /> : null}
           {children}
