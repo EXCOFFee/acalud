@@ -16,7 +16,7 @@ export function DocumentoLegal({ titulo, resumen, secciones }: { titulo: string;
   return (
     <>
       <SiteNav />
-      <main className="contenedor legal">
+      <main id="contenido" tabIndex={-1} className="contenedor legal">
         <p className="eyebrow">Documento legal</p>
         <h1 className="legal__titulo">{titulo}</h1>
         <p className="legal__meta">

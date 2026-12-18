@@ -45,7 +45,7 @@ export default function CuentaPage() {
     <>
       <SiteNav />
 
-      <div className="contenedor">
+      <main id="contenido" tabIndex={-1} className="contenedor">
         {estado === 'cargando' ? (
           <p style={{ color: 'var(--tinta-suave)' }}>Cargando tu cuenta…</p>
         ) : null}
@@ -87,7 +87,7 @@ export default function CuentaPage() {
             <PerfilPedagogicoForm onNombre={(n) => setNombreSaludo(n.split(' ')[0] ?? n)} />
           </>
         ) : null}
-      </div>
+      </main>
     </>
   );
 }

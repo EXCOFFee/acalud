@@ -254,10 +254,6 @@ export function SiteNav() {
 
   return (
     <>
-      {/* WCAG 2.4.1: primer elemento enfocable; aparece al recibir foco con Tab. */}
-      <a className="saltar-contenido" href="#contenido">
-        Saltar al contenido
-      </a>
       {/* V138: `nav--tienda` = web; en el celular cambia la hamburguesa por la barra inferior. */}
       <header className={ES_MOVIL ? 'nav' : 'nav nav--tienda'}>
         <div className="nav__inicio">

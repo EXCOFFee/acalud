@@ -133,7 +133,7 @@ export default function CambiarCorreoPage() {
   return (
     <>
       <SiteNav />
-      <div className="contenedor" style={{ maxWidth: '40rem' }}>
+      <main id="contenido" tabIndex={-1} className="contenedor" style={{ maxWidth: '40rem' }}>
         <p className="eyebrow">Tu cuenta · Seguridad</p>
         <h1 style={{ fontSize: '2rem', margin: '0.2rem 0 1rem' }}>Cambiar correo electrónico</h1>
 
@@ -230,7 +230,7 @@ export default function CambiarCorreoPage() {
             </form>
           </>
         ) : null}
-      </div>
+      </main>
     </>
   );
 }
