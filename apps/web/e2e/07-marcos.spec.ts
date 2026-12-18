@@ -104,6 +104,21 @@ test.describe('V149–V153 · todo dentro de su marco', () => {
     }
   });
 
+  test('V155 · un correo largo corta línea dentro de su dato en el celular', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const ruta of ['/cuenta/correo']) {
+      await page.goto(ruta);
+      await expect(page.locator('.dato__v').first()).toBeVisible();
+      // Peor caso: una dirección sin espacios más larga que el ancho de la pantalla.
+      await page.evaluate(() => {
+        for (const v of document.querySelectorAll('.dato__v')) v.textContent = 'una.direccion.muy.larga.de.prueba@institucion-educativa.edu.ar';
+      });
+      expect(await datosDesbordados(page), `${ruta}: datos desbordados`).toEqual([]);
+      const { scroll, visible } = await anchoDePagina(page);
+      expect(scroll, `${ruta}: la página se desplaza de costado`).toBeLessThanOrEqual(visible);
+    }
+  });
+
   test('V149 · un texto oculto para lectores dentro de una tabla no estira la página en el celular', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/admin/productos');
