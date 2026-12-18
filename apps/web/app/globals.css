@@ -971,8 +971,13 @@ a {
 .dato__k {
   color: var(--tinta-suave);
 }
+/* V155 · un valor largo sin espacios (un correo) corta línea en vez de salirse de la tarjeta:
+   min-width:0 deja encoger al ítem flex y break-word solo parte la palabra que no entra. */
 .dato__v {
   font-weight: 600;
+  min-width: 0;
+  overflow-wrap: break-word;
+  text-align: end;
 }
 .eyebrow {
   font-size: 0.78rem;
@@ -2149,6 +2154,7 @@ div.thumb:has(> .tapa-juego) {
 .resumen-sesiones .dato__v {
   min-width: 0;
   overflow-wrap: anywhere;
+  text-align: start;
 }
 .kpis-dashboard .dato__v {
   font-size: 1.4rem;
@@ -4126,6 +4132,7 @@ main:focus {
   min-width: 0;
 }
 .kpis-movil .dato__v {
+  text-align: start;
   font-size: 1.4rem;
   line-height: 1.1;
 }
