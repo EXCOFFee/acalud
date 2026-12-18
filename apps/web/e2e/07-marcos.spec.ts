@@ -137,3 +137,25 @@ test.describe('V149–V153 · todo dentro de su marco', () => {
     expect(scroll, 'la página se desplaza de costado').toBeLessThanOrEqual(visible);
   });
 });
+
+test.describe('V156 · cabecera de las pantallas de ingreso', () => {
+  for (const ruta of ['/login', '/registro']) {
+    test(`${ruta}: la flecha «Volver» no queda debajo del logo y se puede tocar`, async ({ page }) => {
+      await page.goto(ruta);
+      const volver = page.getByRole('button', { name: 'Volver' });
+      const marca = page.locator('.auth__panel .marca');
+      await expect(volver).toBeVisible();
+      for (const ancho of [1440, 768, 390]) {
+        await page.setViewportSize({ width: ancho, height: 844 });
+        const [v, m] = [await volver.boundingBox(), await marca.boundingBox()];
+        if (!v || !m) throw new Error('sin caja');
+        const seTocan = v.x < m.x + m.width && m.x < v.x + v.width && v.y < m.y + m.height && m.y < v.y + v.height;
+        expect(seTocan, `flecha sobre el logo a ${ancho}px`).toBe(false);
+        expect(Math.min(v.width, v.height), `área táctil a ${ancho}px`).toBeGreaterThanOrEqual(44);
+        // Un toque en el centro de la flecha cae en la flecha, no en otro elemento encima.
+        const tocado = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label') ?? null, { x: v.x + v.width / 2, y: v.y + v.height / 2 });
+        expect(tocado, `toque en la flecha a ${ancho}px`).toBe('Volver');
+      }
+    });
+  }
+});
