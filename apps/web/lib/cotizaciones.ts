@@ -32,9 +32,10 @@ export function fechaHora(instante: string): string {
     timeZone: 'America/Argentina/Buenos_Aires',
   })
     .format(new Date(instante))
-    // V150: espacio duro entre la hora y «p. m.». En una tabla angosta la fecha se parte solo
-    // después de la coma (fecha arriba, hora abajo) y nunca deja «p. m.» solo en otro renglón.
-    .replace(/ (?=[ap]\.)/, '\u00a0');
+    // V150/V154: espacios duros dentro de la hora («3:52 a. m.»). En una tabla angosta la fecha se
+    // parte solo después de la coma (fecha arriba, hora abajo) y nunca deja «m.» en otro renglón.
+    // Chromium separa «a.» y «m.» con un espacio común (Node, con uno duro): se cubren los dos.
+    .replace(/(\d{1,2}:\d{2})\s([ap])\.\s?m\./, '$1\u00a0$2.\u00a0m.');
 }
 
 /** Hoy en Argentina como AAAA-MM-DD (para el `min` del campo de vigencia; el servidor revalida). */
