@@ -119,6 +119,30 @@ test.describe('V149–V153 · todo dentro de su marco', () => {
     }
   });
 
+  test('V158 · en pantallas anchas el nombre del usuario entra completo en el header', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/admin');
+    const nombre = page.locator('.nav__nombre');
+    await expect(nombre).toBeVisible();
+    // El texto completo queda a mano aunque se recorte: title (mouse) y aria-label del enlace.
+    await expect(nombre).toHaveAttribute('title', (await nombre.textContent()) ?? '');
+    await nombre.evaluate((s) => {
+      s.textContent = 'Administración Acalud (demo)';
+    });
+    const medir = () => page.evaluate(() => {
+      const s = document.querySelector<HTMLElement>('.nav__nombre')!;
+      const h = document.querySelector<HTMLElement>('header')!;
+      return { cortado: s.scrollWidth > s.clientWidth, header: h.scrollWidth <= h.clientWidth };
+    });
+    for (const ancho of [1440, 1920]) {
+      await page.setViewportSize({ width: ancho, height: 900 });
+      expect(await medir(), `a ${ancho}px`).toEqual({ cortado: false, header: true });
+    }
+    // Más angosto puede recortarse con «…», pero el header nunca se desborda.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    expect((await medir()).header, 'header a 1280px').toBe(true);
+  });
+
   test('V149 · un texto oculto para lectores dentro de una tabla no estira la página en el celular', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/admin/productos');

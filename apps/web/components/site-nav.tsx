@@ -239,7 +239,7 @@ export function SiteNav() {
           aria-current={actual('/cuenta')}
           aria-label={nombreVisible ? `${nombreVisible} (Mi cuenta)` : undefined}
         >
-          {nombreVisible ? <span className="nav__nombre">{nombreVisible}</span> : 'Mi cuenta'}
+          {nombreVisible ? <span className="nav__nombre" title={nombreVisible}>{nombreVisible}</span> : 'Mi cuenta'}
         </Link>
       )}
       <Boton variante="fantasma" onClick={pedirSalida} cargando={saliendo}>

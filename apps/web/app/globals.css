@@ -3574,6 +3574,12 @@ main:focus {
   white-space: nowrap;
   vertical-align: bottom;
 }
+/* V158 · en pantallas anchas sobra lugar en el header: el nombre completo entra («Administración Acalud (demo)»). */
+@media (min-width: 90rem) {
+  .nav__nombre {
+    max-inline-size: 28ch;
+  }
+}
 
 /* Textos legales (V89): ancho de lectura acotado y anclas que no quedan tapadas por la barra. */
 .legal {
