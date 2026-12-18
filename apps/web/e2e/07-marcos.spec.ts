@@ -88,6 +88,22 @@ test.describe('V149–V153 · todo dentro de su marco', () => {
     }
   });
 
+  test('V152 · la tabla del detalle de un lote entra en el modal', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/admin/inventario');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    const ver = page.getByRole('button', { name: /^Ver el lote #/ }).first();
+    // El lote lo crea la prueba de etiquetas de 04-backoffice, que corre antes en la misma base.
+    test.skip((await ver.count()) === 0, 'no hay lotes cargados en esta base');
+    await ver.click();
+    await expect(page.getByRole('dialog').locator('.tabla-wrap')).toBeVisible();
+    for (const ancho of [1280, 1440, 1920]) {
+      await page.setViewportSize({ width: ancho, height: 900 });
+      expect(await tablasDesbordadas(page, true), `modal del lote a ${ancho}px`).toEqual([]);
+    }
+  });
+
   test('V149 · un texto oculto para lectores dentro de una tabla no estira la página en el celular', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/admin/productos');
