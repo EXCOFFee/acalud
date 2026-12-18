@@ -777,6 +777,36 @@ a {
 .auth__panel .marca__logo {
   color: currentColor;
 }
+/* V156 · flecha «Volver» y marca en la misma fila: nada se superpone en ningún ancho. El margen
+   negativo alinea el ícono (no el área táctil de 44px) con el lema de abajo. */
+.auth__cabecera {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-inline-start: -10px;
+}
+.auth__volver {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: currentColor;
+  cursor: pointer;
+}
+.auth__volver:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+.auth__volver:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
 .auth__lema {
   position: relative;
   z-index: 1;

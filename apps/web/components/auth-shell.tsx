@@ -33,24 +33,6 @@ export function AuthShell({ titulo, bajada, children, pie }: AuthShellProps) {
         <ThemeToggle />
       </div>
       <aside className="auth__panel">
-        <div style={{ position: 'absolute', top: '1.5rem', left: '1.5rem', zIndex: 10 }}>
-          <button
-            onClick={() => router.back()}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: 'transparent',
-              border: 'none',
-              color: 'currentColor',
-              cursor: 'pointer',
-              padding: '0.4rem',
-            }}
-            aria-label="Volver"
-          >
-            <IconoAtras size={24} />
-          </button>
-        </div>
         <div className="tablero" aria-hidden="true">
           {tokens.map((t, i) => (
             <span
@@ -60,17 +42,23 @@ export function AuthShell({ titulo, bajada, children, pie }: AuthShellProps) {
             />
           ))}
         </div>
-        <Link href="/" className="marca">
-          <LogoAcalud />
-          Acalud
-        </Link>
+        {/* V156: flecha y marca en la misma fila; flotando, la flecha quedaba debajo del logo en el celular. */}
+        <div className="auth__cabecera">
+          <button type="button" className="auth__volver" onClick={() => router.back()} aria-label="Volver">
+            <IconoAtras size={24} />
+          </button>
+          <Link href="/" className="marca">
+            <LogoAcalud />
+            Acalud
+          </Link>
+        </div>
         <div className="auth__lema">
           <h2>Del tablero al aula, con datos.</h2>
           <p>Juegos educativos para docentes e instituciones — y la medición de su uso real en clase.</p>
         </div>
       </aside>
 
-      <main className="auth__form">
+      <main id="contenido" tabIndex={-1} className="auth__form">
         <div className="auth__caja">
           <h1 className="auth__titulo">{titulo}</h1>
           <p className="auth__bajada">{bajada}</p>
